@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block content %}
+{% include "fragments/alerts.html" %}
+
+{% if !has_event %}
+  <section class="card">
+    <div class="card-header"><h1>No event selected</h1></div>
+    <div class="card-body">
+      <p>There is no event in the database yet.</p>
+      <p class="muted">
+        Events arrive from the upstream sync. Until one is loaded there is
+        nothing to scout against.
+      </p>
+    </div>
+  </section>
+{% else %}
+  <section class="card">
+    <div class="card-header">
+      <h1>{{ event_name }}</h1>
+      <p class="card-subtitle">
+        {{ season_label }}{% if !dates.is_empty() %} · {{ dates }}{% endif %}{% if !location.is_empty() %} · {{ location }}{% endif %}
+      </p>
+    </div>
+    <div class="card-body">
+      {% include "fragments/event_summary.html" %}
+      {% if !parent_event_key.is_empty() %}
+        <p class="muted">
+          A division of <a href="/event?event={{ parent_event_key }}">{{ parent_event_key }}</a>.
+        </p>
+      {% endif %}
+      <p><a class="btn btn-primary" href="/submission?event={{ event_key }}">Start scouting</a></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2>Teams ({{ roster.len() }})</h2></div>
+    <div class="card-body">
+      {% if roster.is_empty() %}
+        <p class="muted">No roster has been loaded for this event yet.</p>
+      {% else %}
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th scope="col">Team</th><th scope="col">Name</th><th scope="col">From</th></tr></thead>
+            <tbody>
+              {% for team in roster %}
+                <tr{% if team.is_yours %} class="is-yours"{% endif %}>
+                  <td>{{ team.number }}{% if team.is_yours %} <span class="badge badge-teal">You</span>{% endif %}</td>
+                  <td>{{ team.name }}</td>
+                  <td class="muted">{{ team.location }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

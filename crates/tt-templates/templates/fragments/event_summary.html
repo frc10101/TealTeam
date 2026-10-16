@@ -1,0 +1,29 @@
+{#
+  The counts, on their own so they can also be a polling region.
+
+  `tt-src` names where to refresh from and `tt-poll-interval` how often; the glue
+  script reloads this element and nothing else. During an event these numbers
+  change every few minutes, and re-rendering the whole page to follow them is
+  what the retired implementation did.
+#}
+<dl class="stat-row" id="event-summary"
+    tt-src="/fragments/event-summary?event={{ event_key }}" tt-poll-interval="60">
+  <div class="stat">
+    <dt>Teams</dt>
+    <dd>{{ summary.team_count }}</dd>
+  </div>
+  <div class="stat">
+    <dt>Matches</dt>
+    <dd>{{ summary.played_count }} <span class="muted">of {{ summary.match_count }}</span></dd>
+  </div>
+  <div class="stat">
+    <dt>Observations</dt>
+    <dd>{{ summary.observation_count }}</dd>
+  </div>
+  {% if !summary.synced_line.is_empty() %}
+  <div class="stat">
+    <dt>Upstream</dt>
+    <dd class="muted">{{ summary.synced_line }}</dd>
+  </div>
+  {% endif %}
+</dl>

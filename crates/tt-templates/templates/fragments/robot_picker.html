@@ -1,0 +1,23 @@
+{#
+  The six robots of one match.
+
+  Re-rendered on its own when the match select changes (`tt-change` targets this
+  element by id), so choosing a match does not reload the page or lose anything
+  already typed into the form below.
+#}
+<div id="robot-picker" class="robot-picker">
+  {% if robots.is_empty() %}
+    <p class="muted">Choose a match to see its robots.</p>
+  {% else %}
+    <ul class="robot-list">
+      {% for robot in robots %}
+        <li>
+          <a class="btn btn-alliance btn-{{ robot.alliance }}{% if robot.selected %} is-selected{% endif %}"
+             href="/submission?event={{ event_key }}&match={{ match_key }}&team={{ robot.team_number }}">
+            {{ robot.label }}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>

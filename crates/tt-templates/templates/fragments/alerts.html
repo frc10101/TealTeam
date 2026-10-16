@@ -1,0 +1,10 @@
+{#
+  Every message the app shows a person, in one place (U10).
+
+  The retired code built these as HTML strings inside Rust handlers, which put
+  the markup somewhere no one editing the design would look and left the message
+  text unescaped. Here it is a template, and Askama escapes it.
+#}
+{% for alert in alerts %}
+  <p class="alert alert-{{ alert.kind }}" role="{{ alert.aria_role() }}">{{ alert.message }}</p>
+{% endfor %}

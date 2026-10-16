@@ -1,0 +1,28 @@
+{#
+  The event switcher (U2).
+
+  Event selection is URL state, never session state. Changing it here asks the
+  server where to go and the server answers with a tt:navigate event, so the
+  switcher works on every page without knowing how any of them render.
+
+  Without Unpoly this is an ordinary GET form with a visible Go button, which is
+  why the button is only hidden once the glue script has confirmed it is running
+  (U9).
+#}
+{% if nav.has_events() %}
+<form class="event-switcher" method="get" action="/fragments/switch-event"
+      tt-change="self">
+  <input type="hidden" name="return_to" value="{{ nav.return_to }}">
+  <label class="visually-hidden" for="event-switcher">Event</label>
+  <select class="form-select" id="event-switcher" name="event">
+    {% for group in nav.event_groups %}
+      <optgroup label="{{ group.season }}">
+        {% for choice in group.events %}
+          <option value="{{ choice.key }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>
+        {% endfor %}
+      </optgroup>
+    {% endfor %}
+  </select>
+  <button class="btn btn-secondary btn-sm" type="submit" tt-enhanced-hide>Go</button>
+</form>
+{% endif %}

@@ -1,0 +1,75 @@
+{#
+  The scouting form (U4).
+
+  Every input on this page comes from the season schema. There is no field name,
+  no game vocabulary, and no year anywhere in this file -- hand the renderer next
+  January's schema and it produces next January's form with no change here.
+
+  That is the whole point: the retired implementation had one template per season
+  and rewrote it every January under time pressure (REBUILD_SPEC.md 12.1).
+#}
+<form id="observation-form" class="stack" method="post" action="/api/observations">
+  <input type="hidden" name="event" value="{{ event_key }}">
+  <input type="hidden" name="match" value="{{ match_key }}">
+  <input type="hidden" name="team" value="{{ team_number }}">
+  <input type="hidden" name="alliance" value="{{ alliance }}">
+  {# Minted by the server and carried on the form, so a double submit from a
+     flaky connection de-duplicates instead of recording the match twice (D7). #}
+  <input type="hidden" name="record_id" value="{{ record_id }}">
+
+  {% for section in form.sections %}
+    <fieldset class="card">
+      <legend class="card-header"><h2>{{ section.label }}</h2></legend>
+      <div class="card-body stack">
+        {% for field in section.fields %}
+          <div class="field{% if field.has_error() %} has-error{% endif %}">
+
+            {% if field.kind == "toggle" %}
+              <label class="field-toggle">
+                <input type="checkbox" name="{{ field.key }}" value="on"
+                       {% if field.checked %}checked{% endif %}>
+                <span class="form-label">{{ field.label }}</span>
+              </label>
+
+            {% else if field.kind == "select" %}
+              <label class="form-label" for="f-{{ field.key }}">
+                {{ field.label }}{% if field.required %} <span class="required">*</span>{% endif %}
+              </label>
+              <select class="form-select" id="f-{{ field.key }}" name="{{ field.key }}"
+                      {% if field.required %}required{% endif %}>
+                <option value="">— choose —</option>
+                {% for option in field.options %}
+                  <option value="{{ option.key }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+                {% endfor %}
+              </select>
+
+            {% else if field.kind == "counter" %}
+              <label class="form-label" for="f-{{ field.key }}">
+                {{ field.label }}{% if field.required %} <span class="required">*</span>{% endif %}
+              </label>
+              <input class="form-input form-counter" id="f-{{ field.key }}" name="{{ field.key }}"
+                     type="number" inputmode="numeric" step="1"
+                     min="{{ field.min }}" max="{{ field.max }}" value="{{ field.value }}"
+                     {% if field.required %}required{% endif %}>
+
+            {% else %}
+              <label class="form-label" for="f-{{ field.key }}">
+                {{ field.label }}{% if field.required %} <span class="required">*</span>{% endif %}
+              </label>
+              <textarea class="form-input" id="f-{{ field.key }}" name="{{ field.key }}"
+                        rows="3" maxlength="{{ field.max_len }}"
+                        {% if field.required %}required{% endif %}>{{ field.value }}</textarea>
+            {% endif %}
+
+            {% if field.has_help() %}<p class="form-help">{{ field.help }}</p>{% endif %}
+            {% if field.has_error() %}<p class="form-error" role="alert">{{ field.error }}</p>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+
+  <div class="form-actions">
+    <button class="btn btn-primary btn-lg" type="submit">Submit observation</button>
+  </div>
+</form>
