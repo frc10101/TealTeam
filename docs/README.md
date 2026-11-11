@@ -1,30 +1,44 @@
 # TealTeam documentation
 
-Every document lives in a folder named for what you would open it for. This page
-is the only file at the top: start here.
+Every document lives in a folder named for what you would open it for. Start
+here. Two files sit at the top: this index and [ARCHITECTURE.md](ARCHITECTURE.md),
+how the app is built. The rules for AI assistants are in
+[../CLAUDE.md](../CLAUDE.md).
 
 | Folder | What is in it |
 | --- | --- |
-| [`plan/`](plan/) | What the project is doing: the work list, the spec, the refurbish plan |
+| [`guides/`](guides/) | Step-by-step walk-throughs: a new season, a new form field, event setup |
+| [`plan/`](plan/) | What the project is doing: the open work, the simplify plan, the older spec and refurbish plan |
 | [`design/`](design/) | One design document per larger feature |
-| [`event/`](event/) | Setting up the Pi and laptops, and running the event day |
+| [`event/`](event/) | The Docker reference for the event server |
 | [`dev/`](dev/) | Working on the code: the fake-data dev server, the load test |
-| [`ftc/`](ftc/) | Running FTC from the same code, and the one-event FTC beta |
 | [`reference/`](reference/) | Facts about the outside world (FIRST, TBA, timezones) that outlive any implementation |
-| [`legacy/`](legacy/) | The implementation retired on 2026-08-26; history, not a guide to the code |
+| [`legacy/`](legacy/) | History, not a guide to the code: the implementation retired on 2026-08-26, the full action-item history, the retired Raspberry Pi setup |
 
 ## Find it fast
 
 | I want to… | Open |
 | --- | --- |
-| See what is done and what is next | [plan/ACTION_ITEMS.md](plan/ACTION_ITEMS.md) |
-| Know how a page, route or rule is meant to work | [plan/REBUILD_SPEC.md](plan/REBUILD_SPEC.md) |
-| Set up a fresh Pi or the Chromebooks | [event/SETUP_GUIDE.md](event/SETUP_GUIDE.md) |
-| Run the server on the day | [event/EVENT_DAY_RUNBOOK.md](event/EVENT_DAY_RUNBOOK.md) |
-| Fix the network, the SSD or a backup | [event/PI_NETWORK.md](event/PI_NETWORK.md), [event/PI_STORAGE.md](event/PI_STORAGE.md) |
+| See what is still to do | [plan/ACTION_ITEMS.md](plan/ACTION_ITEMS.md) |
+| Understand how the app is built | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Write the form for a new season | [guides/NEW_SEASON.md](guides/NEW_SEASON.md) |
+| Add or change one form field | [guides/NEW_FORM_FIELD.md](guides/NEW_FORM_FIELD.md) |
+| Set up the laptop server and run an event | [guides/EVENT_SETUP.md](guides/EVENT_SETUP.md) |
+| Look up a Docker command, or restore a backup | [event/DOCKER.md](event/DOCKER.md) |
+| Know how a page, route or rule was meant to work | [plan/REBUILD_SPEC.md](plan/REBUILD_SPEC.md) |
+| Find out why something was done | [legacy/ACTION_ITEMS_HISTORY.md](legacy/ACTION_ITEMS_HISTORY.md) |
 | Click around on fake data | [dev/DEV_ENVIRONMENT.md](dev/DEV_ENVIRONMENT.md) |
 | Call the FIRST or TBA API | [reference/FRC_API_CALLS.md](reference/FRC_API_CALLS.md), then [reference/TBA_SCHEMA_FIX_SUMMARY.md](reference/TBA_SCHEMA_FIX_SUMMARY.md) |
-| Add FTC support | [ftc/FTC_BIOBUZZ_MIGRATION.md](ftc/FTC_BIOBUZZ_MIGRATION.md) |
+
+## Walk-throughs — `guides/`
+
+Each starts with a prompt to paste into an AI assistant, then numbered steps.
+
+| Document | What it is |
+| --- | --- |
+| [NEW_SEASON.md](guides/NEW_SEASON.md) | January: decide what to record, write the season file, check it, try it, and what must not change mid-season |
+| [NEW_FORM_FIELD.md](guides/NEW_FORM_FIELD.md) | One field added or changed after the season started, and what happens to saved forms |
+| [EVENT_SETUP.md](guides/EVENT_SETUP.md) | The laptop server from zero to event-ready, and the event day itself |
 
 ## Plan of record — `plan/`
 
@@ -32,46 +46,38 @@ What the project is doing. Keep these current; if one is wrong, fix it.
 
 | Document | What it is |
 | --- | --- |
-| **[ACTION_ITEMS.md](plan/ACTION_ITEMS.md)** | **The work list.** Both source documents merged into one dependency-ordered set of items across four phases, with open decisions and dropped items. Start here, and use its IDs in commits. |
-| [REBUILD_SPEC.md](plan/REBUILD_SPEC.md) | The authoritative specification: domain, full data model, complete route surface, business rules, upstream API behavior, front-end conventions, configuration, and §12 — the 13 defects not to repeat. Written so the app can be rebuilt from an empty directory. |
+| **[ACTION_ITEMS.md](plan/ACTION_ITEMS.md)** | **The open work**: the first rehearsal, the hardware check, the 2026 form, the maintainer's decisions. The finished history is [legacy/ACTION_ITEMS_HISTORY.md](legacy/ACTION_ITEMS_HISTORY.md). |
+| **[SIMPLIFY_PLAN.md](plan/SIMPLIFY_PLAN.md)** | **The plan that made TealTeam what it is now**: the requirements, the design, what was removed and why, and (in Results) what was built. Where any other document disagrees, this wins. |
+| [REBUILD_SPEC.md](plan/REBUILD_SPEC.md) | The specification written before the simplification (parts about the Pi, the browser database and offline scouting are out of date): domain, full data model, complete route surface, business rules, upstream API behavior, front-end conventions, configuration, and §12 — the 13 defects not to repeat. Written so the app can be rebuilt from an empty directory. |
 | [REFURBISH_PLAN.md](plan/REFURBISH_PLAN.md) | The forward plan: what should be *different* — offline-first client, season-driven schemas, sync design, chat, and the reasoning behind each decision. |
 | [REFURBISH_NOTES.txt](plan/REFURBISH_NOTES.txt) | The team's raw notes, verbatim, that the refurbish plan was worked up from. Source material, not a decision record. |
 
 The spec is the *backward* record — what the app did and why. The refurbish plan
-is the *forward* one. Where they disagree the refurbish plan wins: it was written
-knowing this system's flaws.
+was the *forward* one; much of its offline machinery has since been removed by
+the simplify plan, which wins over both.
 
 ## Feature designs — `design/`
 
-One document per larger item, linked from its row in ACTION_ITEMS.
+One document per larger feature.
 
 | Document | What it is |
 | --- | --- |
-| [SCOUTING_ASSISTANT.md](design/SCOUTING_ASSISTANT.md) | Feasibility and design of the question box that answers from our data (AI1): where a model can run with no uplink, how answers stay grounded, and how to turn it on. |
+| [DATA_REVIEW.md](design/DATA_REVIEW.md) | Compare, Rankings by what scouts recorded, and Graph's right-hand axis: what they show and why, modelled on AdvantageScope. |
 
 ## Running an event — `event/`
 
+The checklist is [guides/EVENT_SETUP.md](guides/EVENT_SETUP.md).
+
 | Document | What it is |
 | --- | --- |
-| [SETUP_GUIDE.md](event/SETUP_GUIDE.md) | A fresh Pi and the team's laptops to event-ready, for someone who is not a developer. |
-| [EVENT_DAY_RUNBOOK.md](event/EVENT_DAY_RUNBOOK.md) | One page for the day itself, to print and tape to the Pi. |
-| [PI_NETWORK.md](event/PI_NETWORK.md) | The wired event LAN the Pi provides. |
-| [HTTPS_SETUP.md](event/HTTPS_SETUP.md) | Getting the app, then HTTPS with the server's own CA, trusted once on each device, so the offline features turn on. |
-| [PI_STORAGE.md](event/PI_STORAGE.md) | The database on the Pi's SSD, and its backups. |
+| [DOCKER.md](event/DOCKER.md) | The two containers (the server and the event network), what they do to the laptop, the day-to-day commands, and restoring a backup. |
 
 ## Developing and testing — `dev/`
 
 | Document | What it is |
 | --- | --- |
-| [DEV_ENVIRONMENT.md](dev/DEV_ENVIRONMENT.md) | `cargo run -- dev` (DEV1): a throwaway server on fake data with every role, and the checks that hold the access and data-sharing rules to it. |
-| [LOAD_TEST.md](dev/LOAD_TEST.md) | Q3: thirty devices saving and syncing against a real server for two hours. |
-
-## FTC — `ftc/`
-
-| Document | What it is |
-| --- | --- |
-| [FTC_BIOBUZZ_MIGRATION.md](ftc/FTC_BIOBUZZ_MIGRATION.md) | The long-term design for running FRC and FTC from one codebase, and the beta-test playbook. |
-| [FTC_BETA_PLAN.md](ftc/FTC_BETA_PLAN.md) | The plan for the one-event FTC beta, built and frozen on the throwaway `ftc-biobuzz` branch. That branch has the rest of the beta's documents; what to bring back is in ACTION_ITEMS (DR1, BR1, PK1, LS1). |
+| [DEV_ENVIRONMENT.md](dev/DEV_ENVIRONMENT.md) | `cargo run -- dev`: a throwaway server on fake data with every role, and the checks that hold the access and data-sharing rules to it. |
+| [LOAD_TEST.md](dev/LOAD_TEST.md) | Thirty devices saving and syncing against a real server for two hours. |
 
 ## Reference — `reference/`
 
@@ -86,9 +92,9 @@ looks like, and unlikely to need rewriting.
 
 ## Historical — `legacy/`
 
-Descriptions of the implementations retired on 2026-08-26. Kept for the domain
-knowledge in them, not as a guide to the current code — **nothing here describes
-what is in this repository now.** Every file carries a banner saying so and, where
+Descriptions of the implementations retired on 2026-08-26, the action-item
+history, and the retired Raspberry Pi setup. Kept for the knowledge in them, not as a guide to the current code —
+**nothing here describes what is in this repository now.** Every file carries a banner saying so and, where
 one exists, a pointer to the live equivalent.
 
 | Document | What it is |
@@ -98,6 +104,9 @@ one exists, a pointer to the live equivalent.
 | [PREDICTIONS_REIMPLEMENTATION.md](legacy/PREDICTIONS_REIMPLEMENTATION.md) | The removed OPR/DPR prediction feature and its formulas |
 | [MATCH_DETECTION.md](legacy/MATCH_DETECTION.md) | One surviving diagram of the match detection flow |
 | [TEALTEAM_OVERVIEW_SOURCE.md](legacy/TEALTEAM_OVERVIEW_SOURCE.md) | Dense synthesis of the pre-rebuild documentation corpus |
+| [ACTION_ITEMS_HISTORY.md](legacy/ACTION_ITEMS_HISTORY.md) | The full action-item list up to 2026-11-09: every item, its notes and test results, the decisions. History, not a to-do list |
+| [SCOUTING_ASSISTANT.md](legacy/SCOUTING_ASSISTANT.md) | Design of a question box that answers from our data. Never built in this code |
+| [pi/](legacy/pi/) | The Raspberry Pi server's guides and scripts, retired 2026-11-09 |
 
 ## Adding a document
 

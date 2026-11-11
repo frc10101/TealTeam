@@ -22,9 +22,7 @@ use chrono::Utc;
 use serde::Deserialize;
 use tt_core::user::{self, Roles};
 use tt_repo::{NewUser, Repo};
-use tt_templates::{
-    AccountPage, HelpPage, LeadScoutPage, LinkChips, Nav, Page, SignInPage, SignUpPage,
-};
+use tt_templates::{AccountPage, HelpPage, LeadScoutPage, Nav, Page, SignInPage, SignUpPage};
 
 use crate::accounts;
 use crate::admin;
@@ -34,10 +32,8 @@ use crate::auth::{
     device_uuid, hash_password, new_session, session_cookie, verify_password,
 };
 use crate::events::{self, EventContext, EventParam};
-use crate::handoff;
 use crate::picklist;
 use crate::ranking::{self, RankingParams};
-use crate::refused::{self, ResolvedParam};
 use crate::review::{self, ReviewedParam};
 use crate::scouting::{self, ScoutQuery};
 use crate::standings;
@@ -69,15 +65,6 @@ fn html(page: impl Page) -> Response {
 pub(crate) async fn nav_for(state: &AppState, user: Option<&tt_core::user::User>) -> Nav {
     let mut nav = Nav::for_user(user, state.repo.health().await.is_ready());
     nav.version = crate::shell::page_version(state);
-    // The chip's "N need review" (C10b): for a lead, every refused entry
-    // waiting; for a scout, their own, which a lead has not got to yet.
-    if let Some(user) = user.filter(|_| nav.storage_ready) {
-        let scouter = (!nav.can_lead).then_some(user.id);
-        match state.repo.open_refusal_count(scouter).await {
-            Ok(count) => nav.link = LinkChips::new(count, nav.can_lead),
-            Err(e) => tracing::warn!("counting refused entries for the chip: {e}"),
-        }
-    }
     nav
 }
 
@@ -493,13 +480,15 @@ pub async fn lead_scout(
     LeadScout(user): LeadScout,
     EventParam(requested): EventParam,
     reviewed: ReviewedParam,
-    resolved: ResolvedParam,
 ) -> Response {
-    let mut notice = reviewed.message();
-    if notice.is_empty() {
-        notice = resolved.message();
-    }
-    lead_scout_page(&state, &user, requested.as_deref(), None, notice).await
+    lead_scout_page(
+        &state,
+        &user,
+        requested.as_deref(),
+        None,
+        reviewed.message(),
+    )
+    .await
 }
 
 // ── Assignments (L1, L2) ────────────────────────────────────────────────────
@@ -648,8 +637,7 @@ async fn lead_scout_page(
     reviewed: String,
 ) -> Response {
     let (nav, context) = event_page(state, Some(user), requested).await;
-    let mut panel = upstream::panel(&state.upstream, outcome, Utc::now());
-    panel.last_bundle = crate::bundle::last_import(state).await;
+    let panel = upstream::panel(&state.upstream, outcome, Utc::now());
     html(LeadScoutPage {
         title: "Lead Scout".into(),
         nav,
@@ -657,7 +645,6 @@ async fn lead_scout_page(
         upstream: panel,
         stored: events::stored(&*state.repo, &context).await,
         queue: review::queue(state, &context).await,
-        refused: refused::list(state, &context).await,
         reviewed,
     })
 }
@@ -715,6 +702,31 @@ pub async fn graph(
             &*state.repo,
             &state.season,
             nav,
+            &context,
+            &query,
+            Utc::now(),
+        )
+        .await,
+    )
+}
+
+// ── Compare (DR1) ───────────────────────────────────────────────────────────
+
+/// `GET /compare`: chosen teams side by side. The query is a list, not a
+/// map: `team` repeats.
+pub async fn compare(
+    State(state): State<AppState>,
+    Auth(user): Auth,
+    EventParam(requested): EventParam,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Response {
+    let (nav, context) = event_page(&state, Some(&user), requested.as_deref()).await;
+    html(
+        tt_pages::compare::page(
+            &*state.repo,
+            &state.season,
+            nav,
+            user.team_number,
             &context,
             &query,
             Utc::now(),
@@ -1012,110 +1024,6 @@ pub async fn decline_observation(
     verdict(state, user, requested, id, pairs, true).await
 }
 
-// ── Refused outbox entries (C10) ────────────────────────────────────────────
-
-/// `GET /lead-scout/refused/{id}`: one entry the Pi refused, in full.
-pub async fn refused_page(
-    State(state): State<AppState>,
-    LeadScout(user): LeadScout,
-    EventParam(requested): EventParam,
-    Path(id): Path<i64>,
-) -> Response {
-    let (nav, context) = event_page(&state, Some(&user), requested.as_deref()).await;
-    match refused::page(&state, nav, &context, &user, id, None, Vec::new()).await {
-        Some(page) => html(page),
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
-}
-
-/// A 303 onwards, or the refused entry again with why not.
-async fn refused_outcome(
-    state: &AppState,
-    user: &tt_core::user::User,
-    requested: Option<&str>,
-    id: i64,
-    outcome: Result<String, refused::Refused>,
-) -> Response {
-    match outcome {
-        Ok(next) => Redirect::to(&next).into_response(),
-        Err(refused::Refused::Missing) => StatusCode::NOT_FOUND.into_response(),
-        Err(refused::Refused::Again { errors, draft }) => {
-            let (nav, context) = event_page(state, Some(user), requested).await;
-            match refused::page(state, nav, &context, user, id, draft.map(|d| *d), errors).await {
-                Some(page) => html(page),
-                None => StatusCode::NOT_FOUND.into_response(),
-            }
-        }
-    }
-}
-
-/// `POST /api/refused/{id}/record`: record it against the posted match and
-/// team.
-pub async fn record_refused(
-    State(state): State<AppState>,
-    LeadScout(user): LeadScout,
-    EventParam(requested): EventParam,
-    Path(id): Path<i64>,
-    Form(pairs): Form<Vec<(String, String)>>,
-) -> Response {
-    let outcome = refused::record(&state, &user, id, &pairs).await;
-    refused_outcome(&state, &user, requested.as_deref(), id, outcome).await
-}
-
-/// `POST /api/refused/{id}/dismiss`.
-pub async fn dismiss_refused(
-    State(state): State<AppState>,
-    LeadScout(user): LeadScout,
-    EventParam(requested): EventParam,
-    Path(id): Path<i64>,
-) -> Response {
-    let outcome = refused::dismiss(&state, &user, id, requested.as_deref()).await;
-    refused_outcome(&state, &user, requested.as_deref(), id, outcome).await
-}
-
-// ── QR handoff (S13) ────────────────────────────────────────────────────────
-
-/// `GET /lead-scout/scan`: the scanner for a tablet's forms.
-pub async fn scan_page(
-    State(state): State<AppState>,
-    LeadScout(user): LeadScout,
-    EventParam(requested): EventParam,
-) -> Response {
-    let (nav, _) = event_page(&state, Some(&user), requested.as_deref()).await;
-    html(handoff::page(nav, None, Vec::new()))
-}
-
-/// `POST /api/handoff`: the frames read, one per line. The answer is a
-/// page, not a redirect: its receipt code is made for this scan and kept
-/// nowhere. Posting it again records nothing twice.
-pub async fn receive_handoff(
-    State(state): State<AppState>,
-    LeadScout(user): LeadScout,
-    EventParam(requested): EventParam,
-    Form(pairs): Form<Vec<(String, String)>>,
-) -> Response {
-    let field = |wanted: &str| {
-        pairs
-            .iter()
-            .find(|(name, _)| name == wanted)
-            .map(|(_, value)| value.as_str())
-    };
-    let query = requested
-        .as_deref()
-        .map(|key| format!("?event={key}"))
-        .unwrap_or_default();
-    // A scout's saved file (C15), or the codes off their screen (S13).
-    let outcome = match field("file") {
-        Some(file) => handoff::receive_file(&state, &user, file, &query).await,
-        None => handoff::receive(&state, &user, field("frames").unwrap_or_default(), &query).await,
-    };
-    let (nav, _) = event_page(&state, Some(&user), requested.as_deref()).await;
-    match outcome {
-        Ok(result) => html(handoff::page(nav, Some(result), Vec::new())),
-        Err(errors) => html(handoff::page(nav, None, errors)),
-    }
-}
-
 /// Whether the caller is a browser expecting a page, rather than a script
 /// expecting data. Browsers put `text/html` in `Accept` on every navigation and
 /// form post; `fetch` and `curl` send `*/*`.
@@ -1128,23 +1036,30 @@ pub(crate) fn wants_html(headers: &HeaderMap) -> bool {
 
 // ── Scouting (U4) ───────────────────────────────────────────────────────────
 
-/// `GET /submission/download`: the scouting page as one file, for this
-/// scout on this tablet, to open with no server (C15).
-pub async fn download_scout_file(
+/// `GET /paper`: the season's form as a sheet to print, for when a
+/// Chromebook or the server is out of action.
+pub async fn paper(State(state): State<AppState>, Auth(user): Auth) -> Response {
+    html(tt_templates::PaperPage {
+        title: "Paper scouting sheet".into(),
+        nav: nav_for(&state, Some(&user)).await,
+        season_name: state.season.name.clone(),
+        form_version: state.season.version,
+        sections: tt_templates::form_sections(
+            &state.season,
+            &tt_core::form::RawAnswers::default(),
+            &tt_core::form::FormErrors::default(),
+        ),
+    })
+}
+
+/// `GET /submission/mine`: what the signed-in scout has recorded here.
+pub async fn my_submissions(
     State(state): State<AppState>,
     Auth(user): Auth,
     EventParam(requested): EventParam,
-    headers: HeaderMap,
-    uri: axum::http::Uri,
-    tls: Option<axum::Extension<crate::tls::OverTls>>,
 ) -> Response {
-    let (_, context) = event_page(&state, Some(&user), requested.as_deref()).await;
-    let reached = crate::scout_file::Reached {
-        uri: &uri,
-        headers: &headers,
-        tls: tls.is_some(),
-    };
-    crate::scout_file::download(&state, &user, &context, &reached).await
+    let (nav, context) = event_page(&state, Some(&user), requested.as_deref()).await;
+    html(review::mine(&state, nav, &user, &context).await)
 }
 
 pub async fn submission(

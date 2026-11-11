@@ -1,11 +1,6 @@
 {#
-  Minimal render-path proof for the wasm32 gate.
-
-  Askama compiles templates at build time, so this file existing and compiling
-  for wasm32-unknown-unknown is what demonstrates the render layer can move
-  browser-side later (ACTION_ITEMS.md C5/C6) with no framework and no rewrite.
-
-  The real layout arrives with U1.
+  The status page (/status): whether the server and its storage are up. It
+  stands alone, with no layout, so it still shows when the rest cannot.
 #}
 <!doctype html>
 <html lang="en">

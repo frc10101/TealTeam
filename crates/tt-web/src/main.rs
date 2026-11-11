@@ -13,29 +13,22 @@ mod assets;
 mod assignments;
 mod auth;
 mod backups;
-mod bundle;
 mod config;
 mod dev;
 mod errors;
 mod events;
 mod handlers;
-mod handoff;
 mod picklist;
-mod push;
 mod ranking;
-mod refused;
 mod review;
-mod scout_file;
+mod saved;
 mod scouting;
 mod shell;
-mod snapshot;
 mod standings;
 mod startup;
 mod sync;
 mod teams;
-mod tether;
 mod tls;
-mod token;
 mod upstream;
 
 use std::path::PathBuf;
@@ -56,6 +49,10 @@ commands:
   check-backup [file]
               restore file (default: the newest timed backup) into a fresh
               database and say what is in it. The restore test.
+  check-season [file]
+              read a season file (default: the one built into this program,
+              crates/tt-core/seasons/season.json) and say in plain words what
+              form it makes, or what is wrong with it. Changes nothing.
   dev [--fresh] [--check] [--port N]
               a throwaway server on fake data in ./dev-data: every role, two
               teams, a schedule, and the access rules checked first. --fresh
@@ -75,6 +72,7 @@ enum Command {
     BulkLoad,
     Backup(Option<PathBuf>),
     CheckBackup(Option<PathBuf>),
+    CheckSeason(Option<PathBuf>),
     Dev(dev::Options),
     Help,
 }
@@ -86,6 +84,7 @@ impl Command {
             Some("bulk-load") => Self::BulkLoad,
             Some("backup") => Self::Backup(args.next().map(PathBuf::from)),
             Some("check-backup") => Self::CheckBackup(args.next().map(PathBuf::from)),
+            Some("check-season") => Self::CheckSeason(args.next().map(PathBuf::from)),
             Some("dev") => return dev::Options::parse(args).map(Self::Dev),
             Some("help" | "-h" | "--help") => Self::Help,
             Some(other) => return Err(format!("unknown command {other:?}")),
@@ -97,6 +96,42 @@ impl Command {
     }
 }
 
+/// `tt-web check-season [file]`: is this season file usable, and what form
+/// does it make? Reads no configuration and touches no database, so it is
+/// safe to run anywhere, any time.
+fn check_season(file: Option<PathBuf>) -> anyhow::Result<()> {
+    use anyhow::Context;
+    use tt_core::season::{CURRENT_SEASON_JSON, SeasonSchema};
+
+    let (json, named) = match &file {
+        Some(path) => (
+            std::fs::read_to_string(path)
+                .with_context(|| format!("could not read {}", path.display()))?,
+            path.display().to_string(),
+        ),
+        None => (
+            CURRENT_SEASON_JSON.to_string(),
+            "the season built into this program".to_string(),
+        ),
+    };
+    let season = SeasonSchema::parse(&json)
+        .map_err(|e| anyhow::anyhow!("{named} is not a usable season file: {e}"))?;
+    // The same answers the fake-data server makes: if these do not fit, a
+    // field's own limits contradict each other.
+    for n in 0..25 {
+        season
+            .validate_payload(&season.sample_payload(n, "a note"))
+            .map_err(|e| anyhow::anyhow!("{named}: sample answers do not fit the form: {e}"))?;
+    }
+    println!("OK: {named} is a usable season file.\n");
+    print!("{}", season.describe());
+    println!(
+        "\nIf that is the form you meant, run ./check.sh next. To try it by hand on\n\
+         fake data: cargo run -- dev --fresh"
+    );
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let result = match Command::parse(std::env::args().skip(1)) {
@@ -104,6 +139,7 @@ async fn main() -> ExitCode {
         Ok(Command::BulkLoad) => startup::bulk_load().await,
         Ok(Command::Backup(to)) => startup::backup(to).await,
         Ok(Command::CheckBackup(file)) => startup::check_backup(file).await,
+        Ok(Command::CheckSeason(file)) => check_season(file),
         Ok(Command::Dev(options)) => dev::run(options).await,
         Ok(Command::Help) => {
             println!("{USAGE}");

@@ -230,7 +230,7 @@ pub fn read_weights(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::season::{Value, current_season};
+    use crate::season::{Value, fixture_season};
 
     fn payload(pairs: &[(&str, Value)]) -> Payload {
         pairs
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn a_score_is_an_average_not_a_sum() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         // teleop is 2 points a piece.
         let heavy: Vec<Payload> = (0..4)
             .map(|_| payload(&[("teleop_scored", Value::Count(5))]))
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn another_form_version_is_left_out_and_overrides_apply() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let p = payload(&[("teleop_scored", Value::Count(5))]);
         let observations = [
             Scored {
@@ -306,7 +306,7 @@ mod tests {
 
     #[test]
     fn a_team_seen_only_on_another_form_has_no_score_rather_than_zero() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let p = payload(&[("teleop_scored", Value::Count(5))]);
         let observations = [Scored {
             team_number: 254,
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn an_average_keeps_its_fraction_and_can_go_negative() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let (three, four) = (
             payload(&[("teleop_scored", Value::Count(3))]),
             payload(&[("teleop_scored", Value::Count(4))]),
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn every_scored_value_has_a_weight_and_text_has_none() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let slots = weight_slots(&schema);
         let teleop = slots
             .iter()
@@ -416,7 +416,7 @@ mod tests {
 
     #[test]
     fn a_weights_form_stores_only_what_changed() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let overrides = read_weights(
             &schema,
             &form(&[
@@ -436,7 +436,7 @@ mod tests {
 
     #[test]
     fn one_bad_weight_rejects_the_whole_form() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         for bad in ["101", "-101", "2.5", "lots", ""] {
             let errors = read_weights(
                 &schema,

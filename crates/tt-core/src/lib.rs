@@ -11,6 +11,7 @@
 
 pub mod assignments;
 pub mod coach;
+pub mod compare;
 pub mod connectivity;
 pub mod error;
 pub mod form;
@@ -18,10 +19,8 @@ pub mod graph;
 pub mod link;
 pub mod matches;
 pub mod notes;
-pub mod outbox;
 pub mod picklist;
 pub mod profile;
-pub mod qr;
 pub mod ranking;
 pub mod record_id;
 pub mod records;
@@ -29,7 +28,6 @@ pub mod review;
 pub mod season;
 pub mod standings;
 pub mod timezone;
-pub mod token;
 pub mod upstream;
 pub mod user;
 

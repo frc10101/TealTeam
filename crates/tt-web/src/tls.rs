@@ -7,7 +7,7 @@
 //! server is its own: on first start it makes a CA (ten years) and a server
 //! certificate signed by it for every name a device might type, and keeps
 //! both in `TLS_DIR`. Each device trusts `ca.crt` once, downloaded from
-//! `/ca.crt` (docs/event/HTTPS_SETUP.md). Plain HTTP keeps serving beside it,
+//! `/ca.crt` (docs/guides/EVENT_SETUP.md). Plain HTTP keeps serving beside it,
 //! so a device without the CA still works.
 //!
 //! `TLS_CERT` and `TLS_KEY` replace all of that with a certificate from

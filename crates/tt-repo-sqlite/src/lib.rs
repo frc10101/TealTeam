@@ -19,18 +19,12 @@ pub mod accounts;
 pub mod admin;
 mod assignments;
 pub mod backup;
-pub mod bundle;
 mod competition;
 pub mod migrate;
 mod observations;
 mod picklist;
-pub mod refused;
-pub mod replication;
-pub mod scratch;
-pub mod snapshot;
 mod standings;
 pub mod storage;
-pub mod token_key;
 mod upstream;
 mod users;
 mod weights;
@@ -658,7 +652,7 @@ mod tests {
             "uncommitted is not in it"
         );
 
-        // And put back the way PI_STORAGE.md says: copied into place, then
+        // And put back the way docs/guides/EVENT_SETUP.md says: copied into place, then
         // opened as the server opens it.
         let fresh = db.0.join("restored.db");
         std::fs::copy(&taken, &fresh).unwrap();

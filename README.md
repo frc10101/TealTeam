@@ -1,67 +1,55 @@
 # TealTeam
 
-An FRC scouting and analytics application for team 10101 — manual scouting observations merged with official FIRST and Blue Alliance competition data, served from a Raspberry Pi at the event on a LAN with no reliable internet.
+The FRC scouting app of team 10101. Scouts record what each robot does in
+each match on wired Chromebooks; the lead scout reviews the forms, hands out
+robots and builds the pick list; the drive team reads the numbers on phones,
+from a copy saved while the phone was plugged in. Official data comes from the
+FIRST Events API and The Blue Alliance. One Linux laptop is the server,
+running in Docker, on a wired network with no internet at the event.
 
-## Status: active Rust implementation
-
-The current implementation is Rust-based and is organized as a Cargo workspace. The retired Go, .NET, and Render ports are no longer part of this repository.
-
-The application is functional end to end: the server, SQLite repository, season-driven scouting forms, upstream sync, offline client pieces, QR handoff, and browser-side read-only pages are implemented and covered by Rust and browser tests. The remaining software work is tracked at the top of [docs/plan/ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md).
-
-### Quick start
-
-Install the Rust toolchain specified by [rust-toolchain.toml](rust-toolchain.toml), then:
-
-```sh
-cp .env.example .env
-cargo run -p tt-web
-```
-
-To click around with fake data instead (every role, two teams, a schedule, the access rules checked first): `cargo run -- dev`. See [docs/dev/DEV_ENVIRONMENT.md](docs/dev/DEV_ENVIRONMENT.md).
-
-The server listens on `http://127.0.0.1:8080` by default. Check it with:
-
-```sh
-curl http://127.0.0.1:8080/health
-```
-
-Run the local verification suite with:
-
-```sh
-./check.sh
-```
-
-Use `./check.sh --fast` to skip the wasm32 builds. The browser tests under `crates/tt-web/tests/browser/` require their documented browser-test tooling and are separate from the default Rust test command. `./check.sh` (without `--fast`) also builds the service-worker client bundle. To build it alone, or the release binary a Pi runs with it embedded:
-
-```sh
-deploy/build-client.sh     # the bundle, into crates/tt-web/static/client/
-deploy/build-release.sh    # the bundle, then target/release/tt-web
-```
+Rust, axum, Askama templates, SQLite. Pages are made on the server and work
+without JavaScript; a few small scripts add to them.
 
 ## Start here
 
 | Document | What it is |
 | --- | --- |
-| **[docs/plan/ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md)** | Current status, remaining work, implementation history, and resolved decisions. |
-| [docs/plan/REBUILD_SPEC.md](docs/plan/REBUILD_SPEC.md) | Domain, data model, route surface, business rules, upstream API behavior, front-end conventions, configuration, and deployment constraints. |
-| [RefurbishInstructions.md](RefurbishInstructions.md) | The rationale for the offline-first client, season-driven schemas, and sync design. |
+| [CLAUDE.md](CLAUDE.md) | The rules for an AI assistant working on this code (read by Claude Code at the start of every session) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app is built, in one short page |
+| [docs/guides/NEW_SEASON.md](docs/guides/NEW_SEASON.md) | January: the new game's scouting form |
+| [docs/guides/NEW_FORM_FIELD.md](docs/guides/NEW_FORM_FIELD.md) | Add or change one form field mid-season |
+| [docs/guides/EVENT_SETUP.md](docs/guides/EVENT_SETUP.md) | The laptop server, from zero to event day |
+| [docs/plan/ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md) | What is still to do |
+| [docs/README.md](docs/README.md) | Every other document |
 
-Work from the action items. Read the rebuild spec for what the app *did*, and the refurbish plan for why the target design is what it is. Where the two disagree, the refurbish plan wins — it was written knowing this system's flaws.
+## Quick start
 
-### Everything else
+Install Rust with `rustup`; [rust-toolchain.toml](rust-toolchain.toml) picks
+the version. Then:
 
-[docs/README.md](docs/README.md) indexes every document: feature designs, setting up and running the Pi at an event, the dev environment and load test, upstream API reference (FIRST, TBA, timezones), and the historical notes on the retired implementation.
+```sh
+cargo run -- dev          # a throwaway server on fake data: http://localhost:8080, every password "dev"
+cargo run -- check-season # the season's scouting form, in plain words
+./check.sh                # every check: formatting, lint, tests, build
+./check.sh --browser      # the same, plus the browser tests (needs chromium, node 20+, sqlite3)
+```
 
-## Target stack
+## Running an event
 
-Rust + axum + Askama + sqlx, over SQLite, on a Raspberry Pi 5 at the event. One server, and it lives at the event — no cloud tier.
+The event server runs in Docker on a Linux laptop:
 
-Pages are server-rendered HTML that works without JavaScript, styled by one hand-written stylesheet. A few small scripts in `crates/tt-web/static/js/` add to them, with no build step. The retired app's Unpoly and Tailwind are deliberately gone; [ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md) (U8, and the Phase 1 notes) says why.
+```sh
+cp docker.env.example docker.env      # set LAN_INTERFACE and the API keys
+sudo docker compose up -d --build
+```
 
-The one structural rule to get right on the first commit: split the workspace into a pure `tt-core` / `tt-templates` layer that compiles to `wasm32`, behind a `Repo` trait, with a CI job enforcing it. See [REBUILD_SPEC.md §9](docs/plan/REBUILD_SPEC.md#9-crate-layout-for-the-rebuild). Retrofitting that split was the single largest item in the refurbish plan; building it in costs almost nothing.
+The whole checklist is [docs/guides/EVENT_SETUP.md](docs/guides/EVENT_SETUP.md);
+the Docker reference is [docs/event/DOCKER.md](docs/event/DOCKER.md). The
+Docker setup has not yet been tried on the real event laptop: that rehearsal
+is the first item in [docs/plan/ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md).
 
-## Rust toolchain
+A plain release build is `cargo build --release --locked -p tt-web`, which
+makes the single file `target/release/tt-web`.
 
-The repository pins Rust in [rust-toolchain.toml](rust-toolchain.toml). `rustup` will select the same compiler locally, and CI uses the same version. Do not change the pinned version casually: update the toolchain file and CI together, then run `./check.sh`.
-
-The `wasm32-unknown-unknown` target is included by the toolchain file. The client bundle also needs `wasm-bindgen-cli` at exactly the `wasm-bindgen` version pinned in `Cargo.toml` (0.2.127); `deploy/build-client.sh` installs it with cargo into `~/.cargo/wasm-bindgen-0.2.127/` the first time, without replacing any other `wasm-bindgen` on the PATH.
+Do not change the pinned Rust version casually: change `rust-toolchain.toml`
+and CI together, then run `./check.sh`.

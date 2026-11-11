@@ -17,7 +17,6 @@ use tt_core::user::Roles;
 use tt_repo::Result;
 
 use crate::SqliteRepo;
-use crate::token_key::end_everywhere;
 use crate::users::{from_sql, query_err, to_sql};
 
 /// One row of the account list.
@@ -113,16 +112,21 @@ impl SqliteRepo {
         })
     }
 
-    /// Give `id` a new password hash and end every session and offline token
-    /// it holds (as [`SqliteRepo::sign_out_everywhere`] does), in one
-    /// transaction. `false` if there is no such account.
-    pub async fn reset_password(
-        &self,
-        id: i64,
-        hash: &str,
-        by: i64,
-        now: DateTime<Utc>,
-    ) -> Result<bool> {
+    /// Sign `user_id` out everywhere: every session of theirs is deleted, so
+    /// each device they used asks for the password again. How many ended.
+    pub async fn sign_out_everywhere(&self, user_id: i64) -> Result<u64> {
+        let ended = sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+            .bind(user_id)
+            .execute(self.pool())
+            .await
+            .map_err(|e| query_err("signing out everywhere", e))?;
+        Ok(ended.rows_affected())
+    }
+
+    /// Give `id` a new password hash and end every session it holds (as
+    /// [`SqliteRepo::sign_out_everywhere`] does), in one transaction. `false`
+    /// if there is no such account.
+    pub async fn reset_password(&self, id: i64, hash: &str, now: DateTime<Utc>) -> Result<bool> {
         let mut tx = self
             .pool()
             .begin()
@@ -139,7 +143,11 @@ impl SqliteRepo {
         if updated.rows_affected() == 0 {
             return Ok(false);
         }
-        end_everywhere(&mut tx, id, by, now).await?;
+        sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| query_err("resetting a password", e))?;
         tx.commit()
             .await
             .map_err(|e| query_err("resetting a password", e))?;
@@ -243,7 +251,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_reset_password_ends_every_session_and_token_of_that_account_only() {
+    async fn a_reset_password_ends_every_session_of_that_account_only() {
         let repo = repo_with(&[(1, "Sam", true), (2, "Kim", false)]).await;
         let now = Utc::now();
         for id in [1, 2] {
@@ -259,19 +267,20 @@ mod tests {
             .unwrap();
         }
 
-        assert!(repo.reset_password(2, "new-hash", 1, now).await.unwrap());
+        assert!(repo.reset_password(2, "new-hash", now).await.unwrap());
         assert_eq!(
             repo.password_hash_impl(2).await.unwrap().as_deref(),
             Some("new-hash")
         );
-        assert_eq!(repo.token_epoch(2).await.unwrap(), 1);
         let left: Vec<i64> = sqlx::query_scalar("SELECT user_id FROM sessions")
             .fetch_all(repo.pool())
             .await
             .unwrap();
         assert_eq!(left, [1], "only Kim's sessions end");
-        assert_eq!(repo.token_epoch(1).await.unwrap(), 0);
 
-        assert!(!repo.reset_password(99, "x", 1, now).await.unwrap());
+        assert!(!repo.reset_password(99, "x", now).await.unwrap());
+
+        assert_eq!(repo.sign_out_everywhere(1).await.unwrap(), 1);
+        assert_eq!(repo.sign_out_everywhere(1).await.unwrap(), 0);
     }
 }

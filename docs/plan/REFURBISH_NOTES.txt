@@ -6,7 +6,7 @@ about it, kept verbatim: typos, shorthand, and all. Formerly
 RefurbishInstructions.txt at the repository root.
 
 These are the SOURCE. The worked-up version is REFURBISH_PLAN.md, and the list
-of work actually derived from it is ACTION_ITEMS.md. Read either of those to
+of work actually derived from it is docs/legacy/ACTION_ITEMS_HISTORY.md. Read either of those to
 decide anything; read this one to see what was originally meant.
 
 --------------------------------------------------------------------------------

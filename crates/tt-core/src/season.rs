@@ -9,7 +9,7 @@
 //! the scoring, under time pressure, days before the first event
 //! (REBUILD_SPEC.md 12.1).
 //!
-//! Here, a season is **data**. `seasons/2026.json` declares the fields; the form
+//! Here, a season is **data**. `seasons/season.json` declares the fields; the form
 //! renderer, the payload validator, and the scorer all read that declaration.
 //! Next January is a new JSON file and a migration, not a rewrite.
 //!
@@ -476,22 +476,140 @@ impl FromIterator<((String, String), i64)> for WeightOverrides {
 
 // ── The shipped schema ──────────────────────────────────────────────────────
 
-/// The current season's schema, embedded in the binary at compile time.
+/// The season the app runs: `seasons/season.json`, compiled in.
 ///
-/// Embedded rather than read from disk for three reasons: the Pi deploy is a
-/// single binary with no data directory to resolve (REBUILD_SPEC.md 10), a
-/// malformed schema becomes a failing test rather than an event-day surprise,
-/// and the deployed build can never drift from the schema it was tested against
-/// -- which is what makes the version handshake in phase 3 (S11) meaningful.
+/// Compiled in rather than read from disk at start: the server is one file
+/// with nothing beside it to lose, a malformed season is a failed check
+/// rather than an event-day surprise, and the running build can never drift
+/// from the form it was tested with -- which is what makes the version
+/// handshake between a page and the server mean something.
 ///
-/// Editing it is a rebuild. At Kickoff that is the right trade.
-pub const CURRENT_SEASON_JSON: &str = include_str!("../seasons/2026.json");
+/// Changing the season is: edit that file, `tt-web check-season`,
+/// `./check.sh`, rebuild. See `docs/guides/NEW_SEASON.md`.
+pub const CURRENT_SEASON_JSON: &str = include_str!("../seasons/season.json");
 
-/// Parse the embedded schema.
+/// Parse the compiled-in season.
 ///
 /// Call once at startup and keep the result; parsing is cheap but not free.
 pub fn current_season() -> Result<SeasonSchema> {
     SeasonSchema::parse(CURRENT_SEASON_JSON)
+}
+
+/// A frozen form for tests, `seasons/fixture.json`: never the season the app
+/// runs. Tests that name fields (`teleop_scored`, `penalties`) use this, so a
+/// new game's `season.json` cannot break them.
+pub const FIXTURE_SEASON_JSON: &str = include_str!("../seasons/fixture.json");
+
+/// Parse the test fixture. For tests only.
+pub fn fixture_season() -> Result<SeasonSchema> {
+    SeasonSchema::parse(FIXTURE_SEASON_JSON)
+}
+
+impl SeasonSchema {
+    /// A valid set of answers to this form, whatever its fields are: sample
+    /// data for the fake-data server and the load test, which must work with
+    /// any season. `n` varies the answers; `note` goes in the first text
+    /// field, and any other text field is left blank.
+    pub fn sample_payload(&self, n: u64, note: &str) -> Payload {
+        let mut payload = Payload::new();
+        let mut noted = false;
+        for (i, field) in self.fields().enumerate() {
+            let turn = n.wrapping_add(i as u64);
+            let value = match &field.kind {
+                FieldKind::Select { options } => {
+                    match options.get((turn % options.len().max(1) as u64) as usize) {
+                        Some(option) => Value::Text(option.key.clone()),
+                        None => continue,
+                    }
+                }
+                FieldKind::Counter { min, max, .. } => {
+                    let room = (max - min).clamp(0, 9) as u64;
+                    Value::Count(min + (turn % (room + 1)) as i64)
+                }
+                // Mostly no: a form's toggles are its exceptions (no-show,
+                // broke down).
+                FieldKind::Toggle { .. } => Value::Flag(turn.is_multiple_of(7)),
+                FieldKind::Text { .. } if !noted => {
+                    noted = true;
+                    Value::Text(note.to_string())
+                }
+                FieldKind::Text { .. } => continue,
+            };
+            payload.insert(field.key.clone(), value);
+        }
+        payload
+    }
+
+    /// [`Self::sample_payload`] as a scouting form would post it: `f.<key>`
+    /// pairs, a ticked box as `on` and an unticked one left out.
+    pub fn sample_form(&self, n: u64, note: &str) -> Vec<(String, String)> {
+        self.sample_payload(n, note)
+            .into_iter()
+            .filter_map(|(key, value)| {
+                let value = match value {
+                    Value::Text(text) => text,
+                    Value::Count(count) => count.to_string(),
+                    Value::Flag(true) => "on".to_string(),
+                    Value::Flag(false) => return None,
+                };
+                Some((format!("f.{key}"), value))
+            })
+            .collect()
+    }
+
+    /// The form in plain words, a line a section: what `tt-web check-season`
+    /// prints so a person can see the file says what they meant.
+    pub fn describe(&self) -> String {
+        let mut out = format!(
+            "{} {} (form version {}): {} fields in {} sections\n",
+            self.season,
+            self.name,
+            self.version,
+            self.fields().count(),
+            self.sections.len()
+        );
+        for section in &self.sections {
+            out.push_str(&format!("  {}\n", section.label));
+            for field in &section.fields {
+                let kind = match &field.kind {
+                    FieldKind::Select { options } => format!(
+                        "choose one of: {}",
+                        options
+                            .iter()
+                            .map(|o| o.label.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    FieldKind::Counter {
+                        min,
+                        max,
+                        points_each,
+                    } => format!(
+                        "count from {min} to {max}{}",
+                        match points_each {
+                            0 => String::new(),
+                            p => format!(", {p} points each"),
+                        }
+                    ),
+                    FieldKind::Toggle { points } => match points {
+                        0 => "yes or no".to_string(),
+                        p => format!("yes or no, {p} points for yes"),
+                    },
+                    FieldKind::Text { max_len } => format!("text, up to {max_len} characters"),
+                };
+                out.push_str(&format!(
+                    "    {}{}: {kind}\n",
+                    field.label,
+                    if field.required {
+                        " (must be answered)"
+                    } else {
+                        ""
+                    }
+                ));
+            }
+        }
+        out
+    }
 }
 
 #[cfg(test)]
@@ -499,7 +617,7 @@ mod tests {
     use super::*;
 
     /// A schema exercising every field kind. Small on purpose -- the real
-    /// 2026 schema lives in seasons/2026.json and is checked by its own test.
+    /// season the app runs lives in seasons/season.json and is checked by its own test.
     fn schema() -> SeasonSchema {
         SeasonSchema::parse(
             r#"{
@@ -812,21 +930,46 @@ mod tests {
         assert!(once.starts_with(r#"{"climbed""#), "keys should be sorted");
     }
 
-    // ── The shipped 2026 schema ─────────────────────────────────────────────
+    // ── The season the app runs, whatever game it is ────────────────────────
 
     #[test]
-    fn shipped_season_schema_is_valid() {
-        // seasons/2026.json is the 2026 game, Rebuilt.
-        // This is the test that turns a Kickoff-day typo into a red build.
-        let s = current_season().expect("seasons/2026.json must parse and validate");
-        assert_eq!(s.season, 2026);
-        assert_eq!(s.name, "Rebuilt");
+    fn the_season_file_is_valid_and_its_own_sample_answers_pass() {
+        // This is the test that turns a Kickoff-day typo into a failed check.
+        // It names no field: it must hold for next year's game too.
+        let s = current_season().expect("seasons/season.json must parse and validate");
+        assert!(s.fields().count() >= 3, "a form with almost nothing in it");
+        for n in 0..25 {
+            let p = s.sample_payload(n, "a note");
+            s.validate_payload(&p)
+                .unwrap_or_else(|e| panic!("sample answers {n} do not fit the form: {e}"));
+            // Scoring any valid answers must not panic, whatever the points.
+            let _ = s.score(&p, &WeightOverrides::new());
+        }
+        assert_eq!(
+            s.sample_form(3, "x").len(),
+            s.sample_payload(3, "x")
+                .values()
+                .filter(|v| !matches!(v, Value::Flag(false)))
+                .count(),
+            "an unticked box is left out of a posted form"
+        );
+        let said = s.describe();
+        for field in s.fields() {
+            assert!(said.contains(&field.label), "{}", field.label);
+        }
+    }
+
+    // ── The frozen fixture the other tests are written against ──────────────
+
+    #[test]
+    fn the_fixture_is_valid() {
+        let s = fixture_season().expect("seasons/fixture.json must parse and validate");
         assert!(s.fields().count() >= 5);
     }
 
     #[test]
     fn shipped_schema_scores_a_realistic_payload() {
-        let s = current_season().expect("schema");
+        let s = fixture_season().expect("schema");
         let p = payload(&[
             ("starting_position", Value::Text("center".into())),
             ("auto_scored", Value::Count(2)),        //  2 * 4  =   8
@@ -847,7 +990,7 @@ mod tests {
     fn shipped_schema_penalises_unreliability() {
         // A robot that scores well but breaks down should rank below one that
         // scores the same and finishes. Reliability is what alliance picks turn on.
-        let s = current_season().expect("schema");
+        let s = fixture_season().expect("schema");
         let base = [
             ("starting_position", Value::Text("left".into())),
             ("teleop_scored", Value::Count(10)),
@@ -867,7 +1010,7 @@ mod tests {
     fn shipped_schema_ignores_the_comment_block() {
         // The file carries a "_comment" array of Kickoff instructions; unknown
         // top-level keys must not break parsing.
-        assert!(CURRENT_SEASON_JSON.contains("_comment"));
-        assert!(current_season().is_ok());
+        assert!(FIXTURE_SEASON_JSON.contains("_comment"));
+        assert!(fixture_season().is_ok());
     }
 }

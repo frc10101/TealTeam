@@ -35,7 +35,7 @@
     <meta name="tt-form" content="{{ nav.version.form }}">
     {% endif %}
   </head>
-  <body{% if nav.signed_in || nav.from_device %} class="has-tabs"{% endif %}>
+  <body{% if nav.signed_in %} class="has-tabs"{% endif %}>
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="nav">
@@ -74,10 +74,8 @@
 
         {# The sections. On a phone they are a tab bar along the bottom of the
            screen, where a thumb reaches (U16); wider, they sit in the header.
-           Signed out there is nowhere to go but here, so there is no bar. A
-           page made on the device (C5) has one: the others it can make are a
-           tap away, and the rest get the offline shell. #}
-        {% if nav.signed_in || nav.from_device %}
+           Signed out there is nowhere to go but here, so there is no bar. #}
+        {% if nav.signed_in %}
           <nav class="nav-links" aria-label="Main">
             <a href="/{{ nav.event.query() }}">Home</a>
             <a href="/submission{{ nav.event.query() }}">Scout</a>
@@ -116,7 +114,7 @@
             </form>
           {% else %}
             <button type="button" class="btn btn-secondary" data-theme-cycle>Theme: Auto</button>
-            {% if !nav.offline_shell && !nav.from_device %}<a href="/sign-in" class="btn btn-secondary">Sign in</a>{% endif %}
+            {% if !nav.offline_shell %}<a href="/sign-in" class="btn btn-secondary">Sign in</a>{% endif %}
           {% endif %}
         </div>
       </div>
@@ -142,16 +140,15 @@
     </div>
 
     <main id="main" class="page">
-      {# C5: the service worker made this page from the device's copy, since
-         the server did not answer. static/js/link.js sees #device-page and
-         reloads into the server's page once it does. #}
-      {% if nav.from_device %}
-        <p class="alert alert-warning" id="device-page" role="status">
-          The server can't be reached, so this page was made on this device from
-          its own copy of the data, which may be behind. It reloads from the server
-          as soon as the server answers.
-        </p>
-      {% endif %}
+      {# The service worker showed this page from the device's saved copy,
+         since the server did not answer (src/sw.js marks <html> with
+         data-saved-at). static/js/saved.js shows this and fills in the time;
+         static/js/link.js reloads from the server once it answers. #}
+      <p class="alert alert-warning" id="saved-page" role="status" hidden>
+        <strong>Saved copy from <span data-saved-when>earlier</span>.</strong>
+        The server can't be reached, so this is the page as this device last saved it.
+        It can be read, not changed, and it reloads by itself when the server answers.
+      </p>
       {# Q6: a device too full to keep the offline shell (C1). static/js/shell.js
          shows the one that applies; without a service worker, neither. #}
       <p class="alert alert-warning" data-shell-full="none" role="status" hidden>
@@ -162,7 +159,7 @@
       </p>
       <p class="alert alert-warning" data-shell-full="partial" role="status" hidden>
         <strong>This device is nearly out of space.</strong> It keeps TealTeam's offline
-        page, but can't make pages from its own copy of the data with no server. Free
+        page, but may not have room to save pages for reading with no server. Free
         some space and it fills in the rest.
       </p>
       {% block content %}{% endblock %}
@@ -185,19 +182,13 @@
     <script src="/static/js/shell.js" defer></script>
     <script src="/static/js/tabs.js" defer></script>
     {% if nav.signed_in %}<script src="/static/js/persist.js" defer></script>{% endif %}
-    {% if nav.signed_in || nav.offline_shell || nav.from_device %}<script src="/static/js/agenda.js" defer></script>{% endif %}
-    {# C9: every page, so signing in or out drops the kept token (T1); only a
-       signed-in page fetches one. #}
-    <script src="/static/js/token.js" data-user="{{ nav.user_id }}" defer></script>
+    {% if nav.signed_in || nav.offline_shell %}<script src="/static/js/agenda.js" defer></script>{% endif %}
     {# C13: what the scouting form could not send, held on this device and
-       pushed when the server answers. Every signed-in page sends it. #}
+       sent when the server answers. Every signed-in page sends it. #}
     {% if nav.signed_in %}<script src="/static/js/outbox.js" data-user="{{ nav.user_id }}" defer></script>{% endif %}
-    {% if nav.signed_in || nav.offline_shell %}<script src="/static/js/courier.js" data-lead="{{ nav.can_lead }}" defer></script>{% endif %}
-    {# The device's sync loop (C7, C12): only on a live page with a session
-       worth syncing for -- not the shell or a page already made from the
-       device's own copy, which has no Pi to sync with. #}
-    {% if nav.signed_in %}<script src="/static/js/snapshot.js" defer></script>{% endif %}
-    {% if nav.signed_in %}<script src="/static/js/sync.js" defer></script>{% endif %}
+    {# Keeps the event's pages on this device for reading with no server,
+       and says so on a page shown from that copy. https only. #}
+    <script src="/static/js/saved.js" data-user="{{ nav.user_id }}" defer></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>

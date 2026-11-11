@@ -1,0 +1,36 @@
+name: Release
+
+# Pushing a tag that starts with "v" (v2027.1, say) builds the server for
+# 64-bit Linux and attaches it to a GitHub release of that name, so an event
+# laptop can download a ready program instead of building one. Not yet tried:
+# the first tag will show whether it works.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and attach tt-web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@1.98.1
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: cargo test --workspace --locked
+
+      - name: Build
+        run: cargo build --release --locked -p tt-web
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp target/release/tt-web tt-web-linux-x86_64
+          gh release create "$GITHUB_REF_NAME" tt-web-linux-x86_64 --generate-notes

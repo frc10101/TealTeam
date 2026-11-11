@@ -234,7 +234,7 @@ pub fn choose<T: PartialEq + Clone>(asked: &[T], offered: &[T], max: usize) -> (
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::season::current_season;
+    use crate::season::fixture_season;
 
     fn payload(pairs: &[(&str, Value)]) -> Payload {
         pairs
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn metrics_are_what_scouts_count_then_tbas() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let keys: Vec<String> = metrics(&schema).into_iter().map(|m| m.key).collect();
         assert_eq!(
             keys,
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn a_value_is_a_count_a_flag_or_a_choices_weighted_points() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let mut weights = WeightOverrides::new();
         weights.set("endgame", "full", 10);
         let p = payload(&[
@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn a_line_is_a_teams_matches_in_order_with_two_scouts_averaged() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let none = WeightOverrides::new();
         let wanted = [metric(&schema, "f.teleop_scored"), metric(&schema, "opr")];
         let (a, b, c, d, old) = (

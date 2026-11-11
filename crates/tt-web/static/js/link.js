@@ -1,21 +1,17 @@
-// The connection chip (I11): can THIS device reach the TealTeam server?
+// The connection chip: can THIS device reach the TealTeam server?
 //
 // The layout renders every state the chip can be in, one shown; this only
 // picks which. The words and the rule live in tt_core::link -- this is the
-// same order as Link::classify: unreachable, then sending, then what needs
-// review, then synced. The review count is the server's, as of this page
-// (C10b); only a page that has it renders that state. What is held is the
-// device's, counted from where it is kept, on every page -- the server's,
-// one the worker made, and the offline shell alike (OF1): the page outboxes
-// in localStorage (C13, outbox.js; every scout's, since the shell knows no
-// one), and the device's outbox in its copy (C7), which only the worker can
-// read. The chip reads "Offline · n held" while the server is gone, or
+// same order as Link::classify: unreachable, then sending, then synced. What
+// is held is the device's, counted from where outbox.js keeps it in
+// localStorage, on every page (every scout's, since a saved page knows no
+// one). The chip reads "Offline · n held" while the server is gone, or
 // Syncing while it is there and they are on their way.
 //
 // Offline is observed, never a mode. Nothing here can be switched on or off.
 //
 // The server's own internet is a separate question (the lead scout page's
-// "Server's internet"); a Pi with no uplink still takes every save.
+// "Server's internet"); a server with no uplink still takes every save.
 (function () {
   "use strict";
 
@@ -35,14 +31,12 @@
   // the scout gets the server's page. At /offline itself there is nothing
   // better to reload into, and doing so would reload forever.
   var shell =
-    (!!document.getElementById("offline-shell") || !!document.getElementById("device-page")) &&
+    (!!document.getElementById("offline-shell") || !!document.documentElement.dataset.savedAt) &&
     location.pathname !== "/offline";
   var reachable = !shell;
   var sending = false;
   var review = !!chip.querySelector('[data-link="review"]');
   var held = 0;
-  // What each queue holds: "local" is localStorage's, "device" the worker's.
-  var counts = { local: 0, device: 0 };
   var timer = null;
   var checking = false;
 
@@ -52,10 +46,10 @@
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var name = localStorage.key(i);
-        if (!name || name.indexOf("tt-outbox:v1:") !== 0) continue;
+        if (!name || name.indexOf("tt-outbox:v2:") !== 0) continue;
         var kept = JSON.parse(localStorage.getItem(name) || "null");
-        if (!kept || !Array.isArray(kept.observations)) continue;
-        kept.observations.forEach(function (entry) {
+        if (!kept || !Array.isArray(kept.forms)) continue;
+        kept.forms.forEach(function (entry) {
           if (!entry.refused) n++;
         });
       }
@@ -63,32 +57,12 @@
     return n;
   }
 
-  // The device's outbox, which only the worker reads. 0 without one.
-  function deviceHeld() {
-    var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
-    if (!worker) return Promise.resolve(0);
-    return new Promise(function (resolve) {
-      var channel = new MessageChannel();
-      var late = setTimeout(function () { resolve(counts.device); }, 3000);
-      channel.port1.onmessage = function (event) {
-        clearTimeout(late);
-        resolve(Number(event.data) || 0);
-      };
-      worker.postMessage({ type: "tt-queued" }, [channel.port2]);
-    });
-  }
-
   function recount() {
-    counts.local = localHeld();
+    held = localHeld();
     show();
-    return deviceHeld().then(function (n) {
-      counts.device = n;
-      show();
-    });
   }
 
   function show() {
-    held = counts.local + counts.device;
     var key = !reachable
       ? held ? "held" : "offline"
       : sending || held ? "syncing" : review ? "review" : "synced";
@@ -214,10 +188,6 @@
   // no answer, which is worth a look at once.
   window.ttLink = {
     recount: recount,
-    held: function (n, source) {
-      counts[source || "device"] = Number(n) || 0;
-      show();
-    },
     sending: function (on) {
       sending = on;
       show();
@@ -225,15 +195,10 @@
     check: check,
   };
 
-  // Another tab changed a page outbox; the worker saved a form (OF1).
+  // Another tab changed an outbox.
   window.addEventListener("storage", function (event) {
-    if (!event.key || event.key.indexOf("tt-outbox:v1:") === 0) recount();
+    if (!event.key || event.key.indexOf("tt-outbox:v2:") === 0) recount();
   });
-  if (navigator.serviceWorker) {
-    navigator.serviceWorker.addEventListener("message", function (event) {
-      if (event.data && event.data.type === "tt-queued") recount();
-    });
-  }
 
   if (navigator.onLine === false) reachable = false;
   recount();

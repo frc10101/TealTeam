@@ -55,7 +55,11 @@ impl ReviewedParam {
 }
 
 /// `"Q14 · 254 · Red 2"`, or the alliance alone when the match is gone.
-fn heading(o: &StoredObservation, record: Option<&MatchRecord>, team_word: bool) -> String {
+pub(crate) fn heading(
+    o: &StoredObservation,
+    record: Option<&MatchRecord>,
+    team_word: bool,
+) -> String {
     let team = if team_word {
         format!("Team {}", o.team_number)
     } else {
@@ -85,7 +89,7 @@ fn capitalised(word: &str) -> String {
         .unwrap_or_default()
 }
 
-fn ago(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> String {
+pub(crate) fn ago(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> String {
     at.map(|t| describe_age(now - t))
         .unwrap_or_else(|| "at an unknown time".into())
 }
@@ -384,4 +388,57 @@ pub async fn reopen(state: &AppState, user: &User, id: i64) -> Result<String, Re
         detail_href(id, &o.event_key),
         ReviewState::Pending.as_str()
     ))
+}
+
+/// `/submission/mine`: everything `viewer` recorded at `context`'s event,
+/// newest first, with what a lead made of each. The scout's own notes show.
+pub async fn mine(
+    state: &AppState,
+    nav: Nav,
+    viewer: &User,
+    context: &EventContext,
+) -> tt_templates::MySubmissionsPage {
+    let mut page = tt_templates::MySubmissionsPage {
+        title: "My submissions".into(),
+        nav,
+        event_name: String::new(),
+        unavailable: false,
+        items: Vec::new(),
+    };
+    let Some(event) = context.selected.as_ref() else {
+        return page;
+    };
+    page.event_name = event.name.clone();
+    let loaded = async {
+        let mine = state.repo.observations_by(&event.key, viewer.id).await?;
+        let matches = state.repo.event_matches(&event.key).await?;
+        tt_repo::Result::Ok((mine, matches))
+    };
+    let (mine, matches) = match loaded.await {
+        Ok(loaded) => loaded,
+        Err(e) => {
+            warn!("submissions of user {} at {}: {e}", viewer.id, event.key);
+            page.unavailable = true;
+            return page;
+        }
+    };
+    let now = Utc::now();
+    page.items = mine
+        .iter()
+        .map(|o| tt_templates::MySubmission {
+            heading: heading(o, matches.iter().find(|m| m.key == o.match_key), true),
+            when: ago(o.observed_at, now),
+            state: o.review_state.as_str(),
+            state_label: o.review_state.label(),
+            reason: match o.review_state {
+                ReviewState::Declined => o
+                    .review_note
+                    .clone()
+                    .unwrap_or_else(|| "no reason given".into()),
+                _ => String::new(),
+            },
+            answers: review::answers(&state.season, &o.payload, Notes::Shown),
+        })
+        .collect();
+    page
 }

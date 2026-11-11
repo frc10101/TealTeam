@@ -4,9 +4,8 @@
 //! build error rather than a runtime 500 -- worth a great deal on a team of
 //! high-school students (REBUILD_SPEC.md 7).
 //!
-//! This crate has no server dependencies and is held to the wasm32 gate along
-//! with `tt-core`, because that is what allows rendering to move into a service
-//! worker later without rewriting the UI (ACTION_ITEMS.md C5/C6).
+//! This crate has no server dependencies: a page is a struct and a template,
+//! and can be rendered and tested without a database or a web server.
 //!
 //! View models live beside their templates: handlers assemble a struct, the
 //! template consumes it, and no template ever reaches back into storage.
@@ -19,6 +18,10 @@ pub use admin::{
 };
 mod coach;
 pub use coach::{AllianceView, CoachCard, CoachTeam, DriveCoachPage};
+mod compare;
+pub use compare::{
+    AddOption, BoxPlot, Choice, CompareCell, CompareColumn, CompareGroup, ComparePage, CompareRow,
+};
 mod graph;
 pub use graph::{Chip, GraphPage, TableRow, TeamTable};
 mod notes;
@@ -71,8 +74,8 @@ impl<T: Template> Page for T {
 #[derive(Debug, Clone, Default)]
 pub struct Nav {
     pub signed_in: bool,
-    /// 0 when signed out. For `static/js/token.js`, to tell whose token the
-    /// device holds (C9).
+    /// 0 when signed out. For `static/js/outbox.js` and `saved.js`, to tell
+    /// whose held forms and whose saved pages the device has.
     pub user_id: i64,
     pub name: String,
     pub can_lead: bool,
@@ -90,11 +93,6 @@ pub struct Nav {
     /// The offline shell (C1), which cannot know who is looking: no account
     /// links at all, rather than a "Sign in" to someone who is signed in.
     pub offline_shell: bool,
-    /// Made on this device by the service worker, from its own copy, because
-    /// the server did not answer (C5). Says so on the page, has no account
-    /// links for the same reason as the shell, and reloads into the server's
-    /// page once it answers.
-    pub from_device: bool,
     /// What this page was built by (S11), for `static/js/link.js` to compare
     /// with `/health`. Empty build: not stamped, nothing compared.
     pub version: PageVersion,
@@ -133,7 +131,6 @@ impl Nav {
                 event: EventSwitcher::default(),
                 link: LinkChips::default(),
                 offline_shell: false,
-                from_device: false,
                 version: PageVersion::default(),
             },
             None => Self::anonymous(storage_ready),
@@ -481,10 +478,7 @@ pub struct LeadScoutPage {
     pub stored: Option<StoredCounts>,
     /// The review queue (L8). `None` with no event selected.
     pub queue: Option<ReviewQueue>,
-    /// Outbox entries the Pi refused, waiting for a lead (C10). From every
-    /// event, since one may name a match no event has.
-    pub refused: RefusedList,
-    /// What the review, or the refusal dealt with, that led here did.
+    /// What the review that led here did.
     pub reviewed: String,
 }
 
@@ -665,119 +659,47 @@ pub struct ReviewPage {
     pub back_href: String,
 }
 
-/// A lead scout reading a tablet's forms off its screen (S13), and what the
-/// Pi made of them.
+/// The scouting form as a sheet of paper: `/paper`. Made from the season file,
+/// so it always asks what the form asks. Printed before an event, for when a
+/// Chromebook or the server is out of action.
 #[derive(Template)]
-#[template(path = "pages/scan.html")]
-pub struct ScanPage {
+#[template(path = "pages/paper.html")]
+pub struct PaperPage {
     pub title: String,
     pub nav: Nav,
-    /// Why the codes read were not recorded.
-    pub errors: Vec<String>,
-    pub post_href: String,
-    pub back_href: String,
-    /// What came of the last scan; `None` shows the scanner.
-    pub result: Option<HandoffResult>,
-}
-
-#[derive(Debug, Clone)]
-pub struct HandoffResult {
-    /// `"Recorded 3 of 4 forms from Sam's tablet"`.
-    pub heading: String,
-    pub all_recorded: bool,
-    /// The scout's name, for "Show this to Sam".
-    pub scout: String,
-    pub rows: Vec<HandoffRow>,
-    /// The refused list on the lead-scout page.
-    pub refused_href: String,
-    /// The receipt, for the tablet to scan back: one code, or a few shown
-    /// in turn.
-    pub receipt: Vec<QrFrame>,
-    pub again_href: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct HandoffRow {
-    /// `"Q14 · Team 254"`.
-    pub heading: String,
-    pub recorded: bool,
-    /// The refusal's reason; empty when recorded.
-    pub reason: String,
-}
-
-/// One QR code, drawn by `tt_core::qr::symbol`.
-#[derive(Debug, Clone)]
-pub struct QrFrame {
-    /// Modules a side, quiet zone included: the SVG's viewBox.
-    pub size: usize,
-    /// The dark modules, as SVG path data.
-    pub path: String,
-    /// `"Part 1 of 2"`.
-    pub label: String,
-}
-
-/// Outbox entries the Pi refused (C10), for the lead-scout page.
-#[derive(Debug, Clone, Default)]
-pub struct RefusedList {
-    pub items: Vec<RefusedItem>,
-    /// Storage could not say.
-    pub unavailable: bool,
-}
-
-#[derive(Debug, Clone)]
-pub struct RefusedItem {
-    /// `"Q99 · Team 254"`, or the match key as sent when it is not on the
-    /// schedule.
-    pub heading: String,
-    /// `"Sam on Red tablet, 5 minutes ago"`.
-    pub byline: String,
-    /// The Pi's words, as the scout's tablet has them.
-    pub reason: String,
-    pub href: String,
-}
-
-/// One refused entry in full: why, the answers, and what a lead can do.
-#[derive(Template)]
-#[template(path = "pages/refused.html")]
-pub struct RefusedPage {
-    pub title: String,
-    pub nav: Nav,
-    pub id: i64,
-    pub heading: String,
-    pub byline: String,
-    pub reason: String,
-    /// `"Recorded by Kim, 2 minutes ago."`. Empty while it waits.
-    pub resolution: String,
-    /// The observation it was recorded as, once it was.
-    pub observation_href: String,
-    /// The answers to read, once a lead has dealt with it.
-    pub answers: Vec<tt_core::review::AnswerGroup>,
-    pub hidden_notes: String,
-    pub other_version: String,
-    /// The answers to correct, while it waits (C10b): the entry's, or what
-    /// was just tried, with what is wrong with them.
+    pub season_name: String,
+    pub form_version: i64,
+    /// The season's form, blank.
     pub sections: Vec<FormSection>,
-    /// Some answer does not fit the form.
-    pub answers_invalid: bool,
-    /// Problems with the answers that belong to no one field.
-    pub answer_errors: Vec<String>,
-    /// The selected event's matches, to record it against another. Empty
-    /// with no event, and the match key is typed instead.
-    pub matches: Vec<MatchChoice>,
-    /// What the form holds: the entry's, or what was just tried.
-    pub match_key: String,
-    /// `match_key` is one of `matches`; if not, it is offered as sent.
-    pub match_listed: bool,
-    pub team_number: String,
-    pub errors: Vec<String>,
-    pub back_href: String,
+}
+
+/// Everything the signed-in scout has recorded at the event, for them to read
+/// back: `/submission/mine`. Read-only, so a device may keep a copy of it.
+#[derive(Template)]
+#[template(path = "pages/my_submissions.html")]
+pub struct MySubmissionsPage {
+    pub title: String,
+    pub nav: Nav,
+    /// Empty with no event selected.
+    pub event_name: String,
+    /// Storage could not say. Distinct from having recorded nothing.
+    pub unavailable: bool,
+    pub items: Vec<MySubmission>,
 }
 
 #[derive(Debug, Clone)]
-pub struct MatchChoice {
-    pub key: String,
-    /// `"Q14 · Red 254 1678 971 · Blue 2 3 4"`.
-    pub label: String,
+pub struct MySubmission {
+    /// `"Q14 · Team 254 · Red 2"`.
+    pub heading: String,
+    /// `"5 minutes ago"`.
+    pub when: String,
+    /// `"pending"`, `"approved"` or `"declined"`.
+    pub state: &'static str,
+    /// `"Waiting for review"`, and so on.
+    pub state_label: &'static str,
+    /// Why a lead declined it. Empty otherwise.
+    pub reason: String,
+    pub answers: Vec<tt_core::review::AnswerGroup>,
 }
 
 /// A scout's record that the lead scout declined, and how to answer it (L10).
@@ -817,12 +739,6 @@ pub struct UpstreamPanel {
     pub result_headline: String,
     pub result_ok: bool,
     pub result_problems: Vec<String>,
-    /// Who pushed the newest upstream bundle, from where, when, and what it
-    /// brought (S5). Empty when nobody has.
-    pub last_bundle: String,
-    /// "plugged in (usb0)" or "not plugged in" (S6). Empty when the server
-    /// is not watching for a tethered phone.
-    pub tether: String,
 }
 
 // ── Assignments (L1) ────────────────────────────────────────────────────────
@@ -1596,44 +1512,6 @@ impl ScoutForm {
     }
 }
 
-/// The downloadable scouting page (C15): one file, with everything it needs
-/// inside it, that a scout saves on their tablet and opens with no server.
-/// `static/js/scout-file.js` runs it from `data`.
-#[derive(Template)]
-#[template(path = "pages/scout_file.html")]
-pub struct ScoutFilePage {
-    pub scout: String,
-    pub event_name: String,
-    /// When it was saved from the server, on the event's clock.
-    pub made: String,
-    /// When its token runs out, on the event's clock.
-    pub expires: String,
-    /// The season form's version, as the scouting page's `tt-form`.
-    pub form_version: i64,
-    /// The season's form, blank.
-    pub sections: Vec<FormSection>,
-    pub notes_unshared: bool,
-    /// The stylesheet, inlined.
-    pub css: String,
-    /// What the page knows, as JSON safe inside a `<script>` element
-    /// ([`json_in_script`]).
-    pub data: String,
-    /// The scripts it runs, in order, each [`script_safe`].
-    pub scripts: Vec<String>,
-}
-
-/// A script's text as it can sit inside an inline `<script>` element: no
-/// `</` to end it early. `<\/` means `</` wherever a script can say it.
-pub fn script_safe(text: &str) -> String {
-    text.replace("</", "<\\/")
-}
-
-/// JSON as it can sit inside a `<script type="application/json">`: every
-/// `<`, which JSON only has inside strings, as `\u003c`.
-pub fn json_in_script(json: &str) -> String {
-    json.replace('<', "\\u003c")
-}
-
 /// The schema's sections and fields, filled in with any answers so far.
 ///
 /// With no answer yet a counter shows its minimum, so leaving it alone records
@@ -1991,7 +1869,7 @@ mod tests {
     }
 
     fn season() -> SeasonSchema {
-        tt_core::season::current_season().expect("shipped schema")
+        tt_core::season::fixture_season().expect("shipped schema")
     }
 
     fn scouting_page(picker: Option<MatchPicker>, form: Option<ScoutForm>) -> String {
@@ -2682,7 +2560,6 @@ mod tests {
             },
             stored: None,
             queue: None,
-            refused: RefusedList::default(),
             reviewed: String::new(),
         };
 

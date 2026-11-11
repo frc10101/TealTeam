@@ -286,7 +286,7 @@ fn missing_message(field: &Field) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::season::current_season;
+    use crate::season::fixture_season;
 
     fn schema() -> SeasonSchema {
         SeasonSchema::parse(
@@ -439,7 +439,7 @@ mod tests {
 
     #[test]
     fn the_shipped_schema_reads_a_form_a_scout_would_submit() {
-        let season = current_season().expect("schema");
+        let season = fixture_season().expect("schema");
         let payload = read_answers(
             &season,
             &raw(&[

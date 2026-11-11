@@ -74,7 +74,7 @@ fn describe(dir: &Path) {
         warn!(
             "backing up every 10 minutes to {} -- the SD card, which is what the \
              backups are meant to survive. Set BACKUP_DIR to a folder on the SSD: \
-             docs/event/PI_STORAGE.md",
+             docs/guides/EVENT_SETUP.md",
             at.describe()
         );
     } else {

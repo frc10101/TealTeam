@@ -4,9 +4,10 @@
 #   deploy/event/prep-event.sh deploy/profiles/frc-standard.env
 #   deploy/event/prep-event.sh <profile> --url http://10.101.0.1
 #
-# The main way: on the Pi itself, over SSH (the scouts' Chromebooks cannot run
-# shell scripts). Run on a Pi named tealteam, it talks to http://127.0.0.1:8080
-# by itself. From a Linux/macOS laptop on the switch, give --url.
+# Run it on the server laptop, in the checkout, with
+# --url http://127.0.0.1:8080 (the scouts' Chromebooks cannot run shell
+# scripts). On a machine named tealteam it uses http://127.0.0.1:8080 by
+# itself. From another Linux/macOS laptop on the switch, give its --url.
 # It drives the same forms a person would, with curl:
 #   1. signs in as the admin (asks for the password, no echo);
 #   2. makes an account for each person in the roster (PREP_ROSTER) that has
@@ -92,7 +93,7 @@ get() { curl -sS --max-time 30 -b "$jar" -c "$jar" "$url$1"; }
 
 # ── The server ──────────────────────────────────────────────────────────────
 say "server at $url"
-health="$(curl -sS --max-time 10 "$url/health")" || die "nothing answers at $url. Is the Pi on, and this laptop on the switch? Try --url http://10.101.0.1"
+health="$(curl -sS --max-time 10 "$url/health")" || die "nothing answers at $url. Is the server running, and this laptop on the switch? Try --url http://10.101.0.1"
 [[ "$health" == *'"storage":"ready"'* ]] || die "the server is up but its storage is not ready: $health"
 echo "    $health"
 
@@ -233,7 +234,7 @@ if [[ "$schedule" == sync ]]; then
     result="$(curl -sS --max-time 120 -b "$jar" -X POST "$url/api/frc/sync?event=$event_key" || true)"
     echo "    sync: ${result:-no answer}"
     if [[ "$result" != *'"ok":true'* ]]; then
-        echo "    The sync did not fully work. The Pi has no internet at the venue: that is expected there."
+        echo "    The sync did not fully work. The server has no internet at the venue: that is expected there."
         echo "    What matters is whether the matches were already loaded (tt-web bulk-load, at the shop)."
     fi
     # The pass that loads matches runs in the background after the sync.
@@ -242,7 +243,7 @@ if [[ "$schedule" == sync ]]; then
         sleep 3
     done
 fi
-has_matches || die "$event_key has no matches on the server. Load them with 'tt-web bulk-load' at the shop or over a wired uplink, then run this again (docs/event/SETUP_GUIDE.md)"
+has_matches || die "$event_key has no matches on the server. Load them with 'tt-web bulk-load' at the shop, with internet, then run this again (docs/guides/EVENT_SETUP.md)"
 echo "    matches are loaded"
 
 # ── Assignments ─────────────────────────────────────────────────────────────

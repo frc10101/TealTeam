@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{DomainError, Result};
 
-/// How long a session lasts. Matches the retired implementation: an event day is
-/// long, and being logged out mid-match is worse than the marginal risk on a
-/// LAN nobody outside the venue can reach.
-pub const SESSION_DURATION: TimeDelta = TimeDelta::hours(24);
+/// How long a session lasts: a whole event, setup day to the last match, with
+/// room to spare. Being signed out mid-match is worse than the marginal risk
+/// on a wired LAN nobody outside the venue can reach, and a form held on a
+/// Chromebook overnight (`static/js/outbox.js`) must still be this scout's to
+/// send in the morning. A lost device is signed out from the Assignments page.
+pub const SESSION_DURATION: TimeDelta = TimeDelta::days(7);
 
 /// Shortest password we accept.
 pub const MIN_PASSWORD_LEN: usize = 8;

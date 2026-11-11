@@ -203,7 +203,7 @@ pub fn missing_notes(schema: &SeasonSchema, payload: &Payload) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::season::current_season;
+    use crate::season::fixture_season;
 
     fn payload(pairs: &[(&str, Value)]) -> Payload {
         pairs
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn answers_read_as_the_form_did() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let groups = answers(
             &schema,
             &payload(&[
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn answers_from_an_older_form_are_still_shown() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let groups = answers(
             &schema,
             &payload(&[("hang_level", Value::Text("l3".into()))]),
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn another_teams_notes_are_held_back_and_their_numbers_are_not() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let groups = answers(
             &schema,
             &payload(&[
@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn unwritten_notes_are_not_marked_hidden() {
         // Nothing to hold back: the page says "—", not "hidden".
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let groups = answers(&schema, &payload(&[]), Notes::Hidden);
         let notes = groups
             .iter()
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn notes_are_missing_when_every_text_field_is_blank() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         assert!(missing_notes(&schema, &payload(&[])));
         assert!(missing_notes(
             &schema,

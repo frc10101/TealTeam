@@ -130,7 +130,7 @@ impl Filter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::season::current_season;
+    use crate::season::fixture_season;
 
     #[test]
     fn only_the_writing_team_reads_its_notes() {
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn written_notes_are_the_filled_in_text_fields() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let mut payload = Payload::new();
         payload.insert("teleop_scored".into(), Value::Count(9));
         assert!(written(&schema, &payload).is_empty(), "no text at all");
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn redacting_keeps_numbers_and_choices_and_drops_every_kind_of_prose() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let mut payload: Payload = [
             ("starting_position", Value::Text("left".into())),
             ("teleop_scored", Value::Count(4)),

@@ -153,22 +153,19 @@ pub async fn pull(
     }
 }
 
-/// A random but valid set of answers.
+/// A random but valid set of answers to the season's form, as a form posts
+/// them. Any season: the fields come from the season file.
 fn answers() -> String {
-    let mut rng = rand::rng();
-    let position = ["left", "center", "right"][rng.random_range(0..3)];
-    let broke = if rng.random_bool(0.1) {
-        "&f.broke_down=on"
-    } else {
-        ""
-    };
-    format!(
-        "f.starting_position={position}&f.auto_scored={}&f.teleop_scored={}\
-         &f.penalties={}&f.notes=load+test{broke}",
-        rng.random_range(0..=20),
-        rng.random_range(0..=60),
-        rng.random_range(0..=3),
-    )
+    static SEASON: std::sync::OnceLock<tt_core::season::SeasonSchema> = std::sync::OnceLock::new();
+    let season =
+        SEASON.get_or_init(|| tt_core::season::current_season().expect("the compiled-in season"));
+    let n: u64 = rand::rng().random_range(0..1_000_000);
+    season
+        .sample_form(n, "load test")
+        .into_iter()
+        .map(|(name, value)| format!("{name}={}", value.replace(' ', "+")))
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 /// Scout `index` works until the plan says stop. `navigated` tells its

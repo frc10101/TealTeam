@@ -11,7 +11,7 @@
 //!   `./dev-data/`, always.
 //! - It refuses to start when `TEALTEAM_ENV=prod` is in the process
 //!   environment, or when the data directory is, or is inside, `/srv/tealteam`.
-//! - Upstream is off: no sync, no tether watch, no backups, and no client that
+//! - Upstream is off: no sync, no backups, and no client that
 //!   could make a network request ([`Upstream::disabled`]).
 //! - It listens on 127.0.0.1 only. Every account's password is `dev`.
 //!
@@ -143,11 +143,11 @@ pub const USERS: &[DevUser] = &[
     },
     DevUser {
         key: "scout2",
-        name: "Sofia Scout",
+        name: "Dave Scout",
         email: "scout2@dev.test",
         team: Some(OUR_TEAM),
         roles: Roles::SCOUT,
-        label: "scout (has a refused entry waiting)",
+        label: "scout",
     },
     DevUser {
         key: "scout3",
@@ -171,7 +171,7 @@ pub const USERS: &[DevUser] = &[
         email: "signedout@dev.test",
         team: Some(OUR_TEAM),
         roles: Roles::SCOUT,
-        label: "scout signed out everywhere (offline tokens before now are dead)",
+        label: "scout signed out everywhere (every device asks for the password again)",
     },
     DevUser {
         key: "lead2",
@@ -187,7 +187,7 @@ pub const USERS: &[DevUser] = &[
         email: "scout5@dev.test",
         team: Some(OTHER_TEAM),
         roles: Roles::SCOUT,
-        label: "scout of the other team (has a refused entry waiting)",
+        label: "scout of the other team",
     },
     DevUser {
         key: "scout6",
@@ -281,8 +281,6 @@ pub async fn open(dir: &Path) -> anyhow::Result<AppState> {
         repo: Arc::new(repo),
         season: Arc::new(season::current_season().context("embedded season schema")?),
         upstream: Arc::new(Upstream::disabled()),
-        snapshots: Default::default(),
-        tokens: Default::default(),
     };
     if !dir.join(SEEDED).exists() {
         seed::seed(&state).await.context("seeding the dev data")?;

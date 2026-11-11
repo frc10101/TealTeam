@@ -17,10 +17,9 @@ use tt_repo::Result;
 use crate::users::query_err;
 
 /// Never listed, and never queryable by name, however it is asked for: a
-/// session id is a bearer credential good for the rest of its life, and
-/// `token_key` is the secret that signs offline tokens (C9). Showing either
-/// would recreate the exact leak this item exists to close.
-pub const HIDDEN_TABLES: &[&str] = &["sessions", "token_key"];
+/// session id is a bearer credential good for the rest of its life. Showing
+/// it would recreate the exact leak this item exists to close.
+pub const HIDDEN_TABLES: &[&str] = &["sessions"];
 
 /// Replaced with [`MASK`] wherever one of these appears, by column name: a
 /// password hash is secret regardless of which table holds it, and a
@@ -191,7 +190,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sessions_and_the_token_key_never_appear_or_answer() {
+    async fn sessions_never_appear_or_answer() {
         let pool = migrated().await;
         let names: Vec<String> = tables(&pool)
             .await

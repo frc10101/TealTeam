@@ -1,13 +1,11 @@
-# The load test (Q3)
+# The load test
 
 Run this before the season, and again after any change to how saving or
 syncing works. Thirty scouts' devices save observations, pull changes, and hold
 live streams against a real `tt-web` for two hours. Meanwhile the cable is
-pulled and the power cut, on purpose. A third check, separate from the
-server's, fills a browser's storage.
+pulled and the power cut, on purpose.
 
-Everything here is `crates/tt-load` (the server side) and
-`crates/tt-web/tests/browser/storage-full.mjs` (the phone).
+Everything here is `crates/tt-load`.
 
 ## What a simulated scout does
 
@@ -73,47 +71,28 @@ report to `report.txt` beside the database and `server.log`. The exit status
 is 0 only if every verdict passed. Run `tt-load help` for the options:
 `--duration 20m` and `--faults-every 4m` make a quick check.
 
-## Against the Pi
+## Against the event laptop
 
-The numbers that matter come from the Pi, on its SSD, over the event
-network. Never point this at the event database:
+The numbers that matter come from the event laptop, over the event network.
+**Never point this at the event database.** Ask the maintainer before doing
+this on the event laptop.
 
-1. On the Pi, stop the service and start `tt-web` by hand on a scratch
-   database on the SSD:
-   `DATABASE_URL=sqlite:///srv/tealteam/data/loadtest.db?mode=rwc`.
-2. Seed it: `tt-load seed sqlite:///srv/tealteam/data/loadtest.db`. Build
-   `tt-load` the same way you build `tt-web` for the Pi.
-3. From a laptop on the event network:
-   `tt-load run --url http://<pi>:<port>`.
-4. Do the faults by hand. At 15 minutes, pull the Pi's Ethernet cable for 45
-   seconds. At 30 minutes, pull its power, then plug it back in. Repeat. The
+1. On the laptop, stop the event server (`sudo docker compose stop`) and
+   start `tt-web` by hand from the checkout on a scratch database:
+   `DATABASE_URL=sqlite://./loadtest.db?mode=rwc TEALTEAM_ENV=prod cargo run --release -p tt-web`.
+2. Seed it: `cargo run --release -p tt-load -- seed sqlite://./loadtest.db`.
+3. From another computer on the event network:
+   `tt-load run --url http://10.101.0.1:8080`.
+4. Do the faults by hand. At 15 minutes, pull the laptop's Ethernet cable for
+   45 seconds. At 30 minutes, stop the server and start it again. Repeat. The
    report lists every failed request with its time, so each fault shows up.
    The "nothing failed outside a fault" verdict is skipped, because the tool
    cannot know when you pulled what.
-5. Delete `loadtest.db` and start the service again.
+5. Delete `loadtest.db` and start the event server again
+   (`sudo docker compose up -d`).
 
-## A phone with full storage
-
-```
-cargo build -p tt-web -p tt-load && mkdir -p /tmp/full
-cp target/debug/tt-web target/debug/tt-load /tmp/full/
-node --experimental-websocket crates/tt-web/tests/browser/storage-full.mjs /tmp/full
-```
-
-This runs in headless Chromium. It fills localStorage until it refuses, turns
-the origin's quota down to 4 MB, and fills that with OPFS files. Then it
-checks the following:
-
-- The scouting page works.
-- The draft (C3) fails quietly.
-- The save reaches the server.
-- The offline shell (C1) does not install and nothing breaks, and the page
-  warns that the device has no offline copy (Q6).
-- A snapshot (S10) that does not fit is refused with reason `full`.
-- With about 768 KB freed, the worker keeps only the shell page and the files
-  it loads, marks the cache as partial, and the page says it is nearly full.
-- Once space is freed, both the snapshot and the shell succeed, the rest of
-  the shell is added, and the warning goes.
+The browser storage-full test that used to be here was removed with the
+browser database (see [../plan/SIMPLIFY_PLAN.md](../plan/SIMPLIFY_PLAN.md)).
 
 ## Results
 
@@ -156,14 +135,13 @@ backup was due after the run ended.
 
 The assignment grid is the slowest page, and it grows with the schedule. Its
 p95 was 7 ms with 135 matches and 85 ms with the two-hour run's 610. Watch
-that number on the Pi.
+that number on the event laptop.
 
-**The Pi has not been tested.** The desktop numbers show the design holds:
-nothing was lost, duplicated, or missed, and every stream recovered. They say
-little about the Pi's latency. Run the section above on the Pi before the
-first event.
+**The event laptop has not been tested.** The desktop numbers show the design
+holds: nothing was lost, duplicated, or missed, and every stream recovered.
+Run the section above on the event laptop before the first event.
 
-## `synchronous=FULL` (Q3b)
+## `synchronous=FULL`
 
 The server used to run SQLite with `synchronous=NORMAL`, and under that
 setting a power cut can roll back the last commits: a scout told "saved"
@@ -182,15 +160,15 @@ commit to the disk before answering. The cost is an fsync per commit.
 
 Both runs passed every verdict (1,197 and 1,206 saves). A save costs about
 two milliseconds more, against a 500 ms bar, at a hundred times event load.
-The Pi's SSD will be slower to fsync than this desktop's drive. Read the save
-row when running the test on the Pi.
+The event laptop's disk may be slower to flush than this desktop's drive.
+Read the save row when running the test there.
 
 ## What this does not test
 
 - **A real power cut.** SIGKILL loses what the process held, but not data
   the kernel had yet to write to disk. The database now runs
   `synchronous=FULL` (above), so a confirmed save should be on the disk
-  before the scout hears about it. Only pulling the plug on the Pi proves it,
+  before the scout hears about it. Only cutting the power to the event laptop proves it,
   and only if the SSD honours the flush.
 - Wi-Fi, a phone's CPU, or iOS Safari.
 - More than one lead editing assignments or the pick list. The scouts here

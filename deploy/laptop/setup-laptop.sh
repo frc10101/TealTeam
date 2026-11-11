@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Get a Linux or macOS laptop (the lead's or the admin's) ready for the event
-# LAN (SK1). The scouts' Chromebooks cannot run this: see docs/event/SETUP_GUIDE.md.
+# LAN. The scouts' Chromebooks cannot run this: see docs/guides/EVENT_SETUP.md.
 #
 #   deploy/laptop/setup-laptop.sh [--url http://tealteam.local] [--dry-run]
 #   deploy/laptop/setup-laptop.sh --undo     put Wi-Fi and sleep back
@@ -69,7 +69,7 @@ say "the server at $url"
 if status="$(curl -fsS --max-time 5 "$url/health" 2>&1)"; then
     echo "    answers: $status"
 else
-    echo "    does not answer. Try --url http://10.101.0.1 ; if that fails, check the cable and the Pi"
+    echo "    does not answer. Try --url http://10.101.0.1 ; if that fails, check the cable and the server"
 fi
 
 say "shortcut on the desktop"

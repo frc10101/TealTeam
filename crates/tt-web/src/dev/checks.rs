@@ -12,7 +12,7 @@
 //!
 //! **To add a check:** a route goes in [`routes`]; a rule about what a page or
 //! the sync carries goes in one of the `async fn`s `Harness::run` calls
-//! (`sharing`, `sync_scope`, `tokens`, `writes`, `admin_viewer`, `logins`),
+//! (`sharing`, `sync_scope`, `writes`, `admin_viewer`, `logins`),
 //! using `Harness::expect` and the markers from `seed`. Checks must leave the
 //! data as they found it: a request that would change something is sent only
 //! as a user who is refused, or with an id that is not there, and `matrix`
@@ -22,17 +22,14 @@ use std::collections::BTreeMap;
 
 use axum::body::Body;
 use axum::http::{Request, header};
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::Utc;
 use tower::ServiceExt;
 use tt_core::picklist::PickDoc;
 use tt_core::review::ReviewState;
-use tt_core::token::{self, Claims, Holder};
 use tt_core::user::{Roles, User};
 use tt_repo::Repo;
 
-use super::seed::{self, EVENT, TABLET, robots};
+use super::seed::{self, EVENT, robots};
 use super::{OTHER_TEAM, OUR_TEAM, PASSWORD, USERS};
 use crate::auth::{SESSION_COOKIE, new_session};
 use crate::startup::{AppState, router};
@@ -128,7 +125,6 @@ struct Call {
     body: Vec<u8>,
     content_type: Option<&'static str>,
     cookie: Vec<String>,
-    bearer: Option<String>,
     /// Do not read the body: it never ends (a live stream).
     stream: bool,
 }
@@ -141,7 +137,6 @@ impl Call {
             body: Vec::new(),
             content_type: None,
             cookie: Vec::new(),
-            bearer: None,
             stream: false,
         }
     }
@@ -156,19 +151,8 @@ impl Call {
         self
     }
 
-    fn json(mut self, body: serde_json::Value) -> Self {
-        self.content_type = Some("application/json");
-        self.body = body.to_string().into_bytes();
-        self
-    }
-
     fn cookie(mut self, pair: impl Into<String>) -> Self {
         self.cookie.push(pair.into());
-        self
-    }
-
-    fn bearer(mut self, credential: impl Into<String>) -> Self {
-        self.bearer = Some(credential.into());
         self
     }
 }
@@ -220,10 +204,8 @@ enum Access {
     Strategist,
     /// An admin (`Admin`).
     Admin,
-    /// A session or an offline credential; 401 without (`sync_user`).
+    /// A session; 401 without, since a script is asking, not a person.
     Sync,
-    /// As `Sync`, and a lead scout or admin; 403 for anyone else.
-    SyncLead,
 }
 
 /// What a request should get.
@@ -256,11 +238,6 @@ impl Access {
             Access::Sync => match roles {
                 None => Want::Status(401),
                 Some(_) => Want::Through,
-            },
-            Access::SyncLead => match roles {
-                None => Want::Status(401),
-                Some(r) if r.can_lead() => Want::Through,
-                Some(_) => Want::Status(403),
             },
         }
     }
@@ -301,7 +278,7 @@ fn r(
 
 /// Every route in `startup::router`, but the three that sign people in and
 /// out and are checked on their own (`logins`).
-fn routes(waiting: i64, refused: i64) -> Vec<Route> {
+fn routes(waiting: i64) -> Vec<Route> {
     use Access::*;
     let mut table = vec![
         r("GET", "/", Public, true, ""),
@@ -310,24 +287,21 @@ fn routes(waiting: i64, refused: i64) -> Vec<Route> {
         r("GET", "/account", Member, true, ""),
         r("GET", "/help", Public, true, ""),
         r("GET", "/submission", Member, true, ""),
-        r("GET", "/submission/download", Member, true, ""),
         r("GET", "/teams", Member, true, ""),
         r("GET", "/notes", Member, true, ""),
         r("GET", "/graph", Member, true, ""),
+        r("GET", "/compare", Member, true, ""),
         r("GET", "/lead-scout", Lead, true, ""),
         r("GET", "/lead-scout/assignments", Lead, true, ""),
         r("GET", "/lead-scout/submissions/{id}", Lead, true, ""),
-        r("GET", "/lead-scout/refused/{id}", Lead, true, ""),
         r("GET", "/lead-scout/rankings", Lead, true, ""),
         r("GET", "/lead-scout/rankings/enter", Lead, true, ""),
         r("GET", "/lead-scout/weights", Lead, true, ""),
-        r("GET", "/lead-scout/scan", Lead, true, ""),
         r("GET", "/drive-coach", Coach, true, ""),
         r("GET", "/pick-list", Strategist, true, ""),
         r("GET", "/admin/db", Admin, true, ""),
         r("GET", "/admin/users", Admin, true, ""),
         // Forms. An empty body or an id that is not there changes nothing.
-        r("POST", "/api/auth/token", Member, true, ""),
         r("POST", "/api/account/change-password", Member, true, ""),
         r("POST", "/api/submission", Member, true, ""),
         r("POST", "/api/device/heartbeat", Public, true, ""),
@@ -347,15 +321,10 @@ fn routes(waiting: i64, refused: i64) -> Vec<Route> {
         r("GET", "/api/pick-list/doc", Strategist, true, ""),
         r("POST", "/api/pick-list/doc", Strategist, true, ""),
         r("GET", "/api/sync/pull", Sync, true, ""),
-        // A live stream is a page's: it takes a session, not an offline token.
+        r("GET", "/api/offline/pages", Member, true, ""),
+        r("GET", "/submission/mine", Member, true, ""),
+        r("GET", "/paper", Member, true, ""),
         r("GET", "/api/sync/stream", Member, true, ""),
-        r("GET", "/api/sync/snapshot", Member, true, ""),
-        r("POST", "/api/sync/push", Sync, true, ""),
-        r("POST", "/api/sync/bundle", SyncLead, true, ""),
-        r("GET", "/api/upstream/key", SyncLead, true, ""),
-        r("POST", "/api/refused/{id}/record", Lead, true, ""),
-        r("POST", "/api/refused/{id}/dismiss", Lead, true, ""),
-        r("POST", "/api/handoff", Lead, true, ""),
         r("POST", "/api/observations/{id}/approve", Lead, true, ""),
         r("POST", "/api/observations/{id}/decline", Lead, true, ""),
         r("POST", "/api/observations/{id}/reopen", Lead, true, ""),
@@ -367,11 +336,7 @@ fn routes(waiting: i64, refused: i64) -> Vec<Route> {
     ];
     for route in &mut table {
         let id = if route.method == "GET" {
-            if route.pattern.contains("refused") {
-                refused
-            } else {
-                waiting
-            }
+            waiting
         } else {
             999_999
         };
@@ -397,7 +362,7 @@ fn unlisted_routes() -> Vec<String> {
         .nth(1)
         .and_then(|s| s.split("async fn health_page").next())
         .unwrap_or_default();
-    let listed: Vec<&str> = routes(0, 0).iter().map(|r| r.pattern).collect::<Vec<_>>();
+    let listed: Vec<&str> = routes(0).iter().map(|r| r.pattern).collect::<Vec<_>>();
     let listed: Vec<String> = listed.iter().map(|s| s.to_string()).collect();
     let mut missing = Vec::new();
     for chunk in router.split(".route(").skip(1) {
@@ -430,9 +395,6 @@ struct Harness<'a> {
     /// A waiting observation of ours, and one of the other team's.
     ours_waiting: i64,
     theirs_waiting: i64,
-    /// A refused entry of ours, and one of the other team's.
-    ours_refused: i64,
-    theirs_refused: i64,
 }
 
 /// Run every check against the data in `state`. Leaves the data as it was.
@@ -454,7 +416,6 @@ pub async fn run(state: &AppState) -> Report {
     harness.sharing().await;
     harness.sync_scope().await;
     harness.admin_viewer().await;
-    harness.tokens().await;
     harness.writes().await;
     harness.logins().await;
     harness.accounts().await;
@@ -494,22 +455,12 @@ impl<'a> Harness<'a> {
                 .map(|o| o.id)
                 .ok_or_else(|| anyhow::anyhow!("no waiting observation of team {team}"))
         };
-        let refusals = state.repo.open_refusals().await?;
-        let refused_of = |team| {
-            refusals
-                .iter()
-                .find(|r| r.submitting_team == Some(team))
-                .map(|r| r.id)
-                .ok_or_else(|| anyhow::anyhow!("no refused entry of team {team}"))
-        };
         Ok(Self {
             state,
             actors,
             report: Default::default(),
             ours_waiting: waiting_of(OUR_TEAM)?,
             theirs_waiting: waiting_of(OTHER_TEAM)?,
-            ours_refused: refused_of(OUR_TEAM)?,
-            theirs_refused: refused_of(OTHER_TEAM)?,
         })
     }
 
@@ -552,9 +503,6 @@ impl<'a> Harness<'a> {
         if let Some(kind) = call.content_type {
             request = request.header(header::CONTENT_TYPE, kind);
         }
-        if let Some(credential) = &call.bearer {
-            request = request.header(header::AUTHORIZATION, format!("Bearer {credential}"));
-        }
         let response = router(self.state.clone())
             .oneshot(request.body(Body::from(call.body)).expect("a request"))
             .await
@@ -596,7 +544,7 @@ impl<'a> Harness<'a> {
 
     async fn matrix(&self) {
         let before = fingerprint(self.state).await;
-        let table = routes(self.ours_waiting, self.ours_refused);
+        let table = routes(self.ours_waiting);
         for route in &table {
             for actor in self.matrix_users() {
                 let roles = actor.map(Actor::roles);
@@ -722,25 +670,6 @@ impl<'a> Harness<'a> {
         self.shows("lead", "/lead-scout", &[], &[&theirs]).await;
         self.shows("lead2", "/lead-scout", &[], &[&ours]).await;
 
-        // The same for entries the Pi refused.
-        let (o, t) = (self.ours_refused, self.theirs_refused);
-        self.shows(
-            "lead",
-            &format!("/lead-scout/refused/{o}"),
-            &[&ours],
-            &[&theirs],
-        )
-        .await;
-        self.shows("lead", &format!("/lead-scout/refused/{t}"), &[], &[&theirs])
-            .await;
-        self.shows(
-            "lead2",
-            &format!("/lead-scout/refused/{t}"),
-            &[&theirs],
-            &[&ours],
-        )
-        .await;
-
         // A scout is told of their own declines, and only those.
         let s3 = seed::decline_reason("s3", 8);
         let s6 = seed::decline_reason("s6", 7);
@@ -838,7 +767,11 @@ impl<'a> Harness<'a> {
             for c in changes.iter().filter(|c| c["entity"] == "observation") {
                 let row = &c["row"];
                 let writer = row["submitting_team"].as_i64().map(|t| t as i32);
-                let has_notes = row["payload"]["notes"].is_string();
+                // Whatever the season calls its free-text fields.
+                let has_notes = self.state.season.fields().any(|f| {
+                    matches!(f.kind, tt_core::season::FieldKind::Text { .. })
+                        && row["payload"][f.key.as_str()].is_string()
+                });
                 match (has_notes, writer.is_some() && writer == team) {
                     (true, true) => own_notes += 1,
                     (true, false) => foreign_notes += 1,
@@ -886,107 +819,6 @@ impl<'a> Harness<'a> {
                 format!("{sent}"),
             );
         }
-
-        // Snapshots are cut the same way.
-        for key in ["scout1", "scout5", "noteam", "lead"] {
-            self.snapshot(key).await;
-        }
-    }
-
-    async fn snapshot(&self, key: &str) {
-        let actor = self.actor(key);
-        let (label, team, session) = (
-            actor.label.clone(),
-            actor.user.team_number,
-            actor.session.clone(),
-        );
-        let resp = self
-            .send(
-                Who(Some(actor)),
-                Call::get(format!("/api/sync/snapshot?event={EVENT}")),
-            )
-            .await;
-        let is_sqlite = resp.bytes.starts_with(b"SQLite format 3");
-        self.expect(
-            &label,
-            "GET /api/sync/snapshot is a database",
-            resp.status == 200 && is_sqlite,
-            resp.describe(),
-        );
-        let raw = String::from_utf8_lossy(&resp.bytes).into_owned();
-        let other = match team {
-            Some(OUR_TEAM) => Some(OTHER_TEAM),
-            Some(_) => Some(OUR_TEAM),
-            None => None,
-        };
-        let mut hidden = vec!["$argon2id$".to_string(), session, "@dev.test".to_string()];
-        match other {
-            Some(t) => hidden.push(format!("N{t}-")),
-            None => {
-                hidden.push(format!("N{OUR_TEAM}-"));
-                hidden.push(format!("N{OTHER_TEAM}-"));
-            }
-        }
-        for h in &hidden {
-            let shown = if h.len() > 12 {
-                "a session id"
-            } else {
-                h.as_str()
-            };
-            self.expect(
-                &label,
-                format!("snapshot bytes do not contain {shown}"),
-                !raw.contains(h.as_str()),
-                "found",
-            );
-        }
-        // And by its tables, opened as the device would.
-        let path =
-            std::env::temp_dir().join(format!("tt-dev-snapshot-{}-{key}.db", std::process::id()));
-        let opened = async {
-            std::fs::write(&path, &resp.bytes)?;
-            let repo = tt_repo_sqlite::SqliteRepo::connect(&format!("sqlite://{}?mode=rwc", path.display()))?;
-            let count = |sql: &'static str| {
-                let pool = repo.pool().clone();
-                async move { sqlx::query_scalar::<_, i64>(sql).fetch_one(&pool).await }
-            };
-            anyhow::Ok((
-                count("SELECT COUNT(*) FROM sessions").await?,
-                count("SELECT COUNT(*) FROM token_key").await?,
-                count("SELECT COUNT(*) FROM devices").await?,
-                count("SELECT COUNT(*) FROM refused_entries").await?,
-                count("SELECT COUNT(*) FROM users WHERE password_hash IS NOT NULL AND password_hash <> ''").await.unwrap_or(0),
-                sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pick_list_entries WHERE owning_team IS NOT ?")
-                    .bind(team)
-                    .fetch_one(repo.pool())
-                    .await?,
-            ))
-        }
-        .await;
-        let _ = std::fs::remove_file(&path);
-        match opened {
-            Ok((sessions, keys, devices, refused, hashes, others_picks)) => {
-                self.expect(
-                    &label,
-                    "snapshot has no sessions, keys, devices or refused entries",
-                    sessions + keys + devices + refused == 0,
-                    format!("{sessions} {keys} {devices} {refused}"),
-                );
-                self.expect(
-                    &label,
-                    "snapshot has no password hashes",
-                    hashes == 0,
-                    format!("{hashes}"),
-                );
-                self.expect(
-                    &label,
-                    "snapshot has only the viewer's team's pick list",
-                    others_picks == 0,
-                    format!("{others_picks} rows"),
-                );
-            }
-            Err(e) => self.expect(&label, "snapshot opens as a database", false, e.to_string()),
-        }
     }
 
     // ── The database viewer ─────────────────────────────────────────────
@@ -998,7 +830,6 @@ impl<'a> Harness<'a> {
             "/admin/db",
             "/admin/db?table=users",
             "/admin/db?table=sessions",
-            "/admin/db?table=token_key",
             "/admin/db?table=devices",
             "/admin/users",
         ] {
@@ -1031,8 +862,8 @@ impl<'a> Harness<'a> {
         let listing = self.page("admin", "/admin/db").await;
         self.expect(
             &label,
-            "the viewer does not list sessions or token_key",
-            !listing.contains("table=sessions") && !listing.contains("table=token_key"),
+            "the viewer does not list sessions",
+            !listing.contains("table=sessions"),
             "listed",
         );
         let users = self.page("admin", "/admin/db?table=users").await;
@@ -1059,117 +890,6 @@ impl<'a> Harness<'a> {
         );
     }
 
-    // ── Offline tokens ──────────────────────────────────────────────────
-
-    async fn credential(&self, user: &User, device: &str, epoch: Option<i64>) -> String {
-        match epoch {
-            None => {
-                let issued = crate::token::issue_to(self.state, user, device)
-                    .await
-                    .expect("a token");
-                format!(
-                    "{}{}{}",
-                    issued.token,
-                    token::CREDENTIAL_SEPARATOR,
-                    issued.key
-                )
-            }
-            Some(epoch) => {
-                let seed = crate::token::seed(self.state).await.expect("the seed");
-                let claims = Claims::new(user, device, epoch, Utc::now());
-                let key = URL_SAFE_NO_PAD.encode(token::device_key(&seed, &Holder::of(&claims)));
-                format!(
-                    "{}{}{}",
-                    token::sign(&seed, &claims),
-                    token::CREDENTIAL_SEPARATOR,
-                    key
-                )
-            }
-        }
-    }
-
-    async fn tokens(&self) {
-        let scout = self.actor("scout1").user.clone();
-        let lead = self.actor("lead").user.clone();
-        let signedout = self.actor("signedout").user.clone();
-        let nobody = Who(None);
-        let device = format!("tt_device={TABLET}");
-        let pull = "/api/sync/pull";
-        let good = self.credential(&scout, TABLET, None).await;
-        let epoch = self.state.repo.token_epoch(signedout.id).await.unwrap_or(0);
-
-        let cases: Vec<(String, Call, u16)> = vec![
-            ("a token with its key, from its device".into(), Call::get(pull).bearer(good.clone()).cookie(device.clone()), 200),
-            ("a token with its key, from the downloaded page (no device cookie)".into(), Call::get(pull).bearer(good.clone()), 200),
-            ("a token without its key (T1)".into(), Call::get(pull).bearer(good.split(token::CREDENTIAL_SEPARATOR).next().unwrap_or_default()), 401),
-            ("a token with another device's key (T1)".into(), Call::get(pull).bearer(format!("{}{}{}", good.split(token::CREDENTIAL_SEPARATOR).next().unwrap_or_default(), token::CREDENTIAL_SEPARATOR, self.credential(&lead, TABLET, None).await.split(token::CREDENTIAL_SEPARATOR).nth(1).unwrap_or_default())), 401),
-            ("a token shown with another device's cookie".into(), Call::get(pull).bearer(good.clone()).cookie("tt_device=some-other-tablet"), 401),
-            ("a token from before the user was signed out everywhere".into(), Call::get(pull).bearer(self.credential(&signedout, TABLET, Some(epoch - 1)).await), 401),
-            ("a token made after, at the new epoch".into(), Call::get(pull).bearer(self.credential(&signedout, TABLET, Some(epoch)).await), 200),
-            ("a token signed by some other key".into(), Call::get(pull).bearer("v4.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA~AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), 401),
-            ("a scout's token on a lead-only route".into(), Call::get("/api/upstream/key").bearer(good.clone()), 403),
-            ("a lead's token on a lead-only route".into(), Call::get("/api/upstream/key").bearer(self.credential(&lead, TABLET, None).await), 200),
-            ("a scout's token on a bundle push".into(), Call::new("POST", "/api/sync/bundle").bearer(good.clone()), 403),
-        ];
-        for (what, call, want) in cases {
-            let uri = call.uri.clone();
-            let got = self.send(nobody, call).await;
-            self.expect(
-                "offline token",
-                format!("{what}: GET {uri} -> {want}"),
-                got.status == want,
-                format!("got {}", got.describe()),
-            );
-        }
-        // The signed-out-everywhere user's old token is refused on a push as well.
-        let old = self.credential(&signedout, TABLET, Some(epoch - 1)).await;
-        let got = self
-            .send(
-                nobody,
-                Call::new("POST", "/api/sync/push")
-                    .bearer(old)
-                    .json(serde_json::json!({"observations": []})),
-            )
-            .await;
-        self.expect(
-            "offline token",
-            "an old-epoch token on POST /api/sync/push -> 401",
-            got.status == 401,
-            got.describe(),
-        );
-        let got = self
-            .send(
-                nobody,
-                Call::new("POST", "/api/sync/push")
-                    .bearer(good.clone())
-                    .json(serde_json::json!({"observations": []})),
-            )
-            .await;
-        self.expect(
-            "offline token",
-            "a good token on POST /api/sync/push -> 200",
-            got.status == 200,
-            got.describe(),
-        );
-        // A token signs no one in: pages need a session.
-        let got = self
-            .send(nobody, Call::get("/lead-scout").bearer(good.clone()))
-            .await;
-        self.expect(
-            "offline token",
-            "a token is not a session: GET /lead-scout -> 303 /sign-in",
-            got.status == 303 && got.location.as_deref() == Some("/sign-in"),
-            got.describe(),
-        );
-        let got = self.send(nobody, Call::get("/").bearer(good)).await;
-        self.expect(
-            "offline token",
-            "a token is not a session: GET / shows no account",
-            !got.text().contains("Sam Scout"),
-            "signed in",
-        );
-    }
-
     // ── Writes ──────────────────────────────────────────────────────────
 
     async fn writes(&self) {
@@ -1180,7 +900,15 @@ impl<'a> Harness<'a> {
 
         // A robot not in the match is refused with a reason, not stored.
         let body = |m: &str, team: i32, id: &str| {
-            format!("match={m}&team={team}&record_id={id}&f.starting_position=center")
+            // Valid answers to whatever the season's form asks.
+            let answers: String = self
+                .state
+                .season
+                .sample_form(1, "check")
+                .iter()
+                .map(|(name, value)| format!("&{name}={value}"))
+                .collect();
+            format!("match={m}&team={team}&record_id={id}{answers}")
         };
         let got = self
             .send(
@@ -1230,41 +958,6 @@ impl<'a> Harness<'a> {
             "a scout cannot record the same robot in the same match twice",
             got.status == 200 && got.text().contains("one observation per robot per match"),
             got.describe(),
-        );
-
-        // A push refuses what the schedule does not hold, and says why.
-        let entry = |m: &str, team: i32| {
-            serde_json::json!({"observations": [{
-                "client_record_id": "0191f7ac-0000-7000-8000-00000000d004",
-                "match_key": m, "team_number": team, "payload": {"starting_position": "center"},
-                "schema_version": self.state.season.version, "observed_at": Utc::now(),
-            }]})
-        };
-        let got = self
-            .send(
-                scout,
-                Call::new("POST", "/api/sync/push").json(entry("2026devevt_qm99", first)),
-            )
-            .await;
-        let refused = got.json()["receipts"][0]["outcome"] == "refused";
-        self.expect(
-            &label,
-            "a push for a match not on the schedule is refused",
-            got.status == 200 && refused,
-            got.text(),
-        );
-        let got = self
-            .send(
-                scout,
-                Call::new("POST", "/api/sync/push").json(entry(&m1, 9999)),
-            )
-            .await;
-        let refused = got.json()["receipts"][0]["outcome"] == "refused";
-        self.expect(
-            &label,
-            "a push for a robot not in the match is refused",
-            got.status == 200 && refused,
-            got.text(),
         );
 
         // Only a lead reviews: nobody else can approve, decline or undo.
@@ -1627,8 +1320,7 @@ async fn fingerprint(state: &AppState) -> BTreeMap<String, String> {
     let mut accounts = String::new();
     for account in state.repo.accounts().await.unwrap_or_default() {
         let hash = state.repo.password_hash(account.id).await.ok().flatten();
-        let epoch = state.repo.token_epoch(account.id).await.ok();
-        accounts.push_str(&format!("{account:?}{hash:?}{epoch:?}"));
+        accounts.push_str(&format!("{account:?}{hash:?}"));
     }
     seen.insert("accounts".to_string(), accounts);
     for table in [
@@ -1637,8 +1329,6 @@ async fn fingerprint(state: &AppState) -> BTreeMap<String, String> {
         "pick_list_entries",
         "pick_list_docs",
         "scouting_point_weights",
-        "refused_entries",
-        "token_epochs",
         "matches",
         "event_teams",
     ] {
@@ -1695,7 +1385,6 @@ mod tests {
         assert_eq!(Access::Coach.want(lead), Want::Redirect("/"));
         assert_eq!(Access::Strategist.want(coach), Want::Through);
         assert_eq!(Access::Admin.want(lead), Want::Redirect("/"));
-        assert_eq!(Access::SyncLead.want(scout), Want::Status(403));
         assert_eq!(Access::Sync.want(None), Want::Status(401));
     }
 

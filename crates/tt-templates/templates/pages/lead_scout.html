@@ -8,7 +8,6 @@
       <a class="btn btn-primary" href="/lead-scout/rankings{{ nav.event.query() }}">Rankings</a>
       <a class="btn btn-primary" href="/pick-list{{ nav.event.query() }}">Pick list</a>
       <a class="btn btn-secondary" href="/lead-scout/weights{{ nav.event.query() }}">Point values</a>
-      <a class="btn btn-secondary" href="/lead-scout/scan{{ nav.event.query() }}">Scan a tablet's forms</a>
     </p>
     <p class="hint">Who scouts which robot, how teams compare, who to pick, and what each answer is worth.</p>
     <p class="muted">Season: {{ season_name }}</p>
@@ -16,32 +15,6 @@
 </section>
 
 {% if !reviewed.is_empty() %}<p class="alert alert-success" role="status">{{ reviewed }}</p>{% endif %}
-
-{# Only when there is something: a scout's tablet sent it, and the Pi said
-   no (C10). Usually a match not on the schedule yet, or the wrong robot. #}
-{% if refused.unavailable || !refused.items.is_empty() %}
-  <section class="card" id="refused">
-    <div class="card-header"><h2>Refused when sent</h2></div>
-    <div class="card-body">
-      {% if refused.unavailable %}
-        <p>Could not read what the server refused. Reload to try again.</p>
-      {% else %}
-        <p><strong>{{ refused.items.len() }}</strong> saved on a tablet and refused by the server, oldest first. Record each against the right match, or dismiss it.</p>
-        <ul class="queue">
-          {% for item in refused.items %}
-            <li>
-              <a class="queue-item" href="{{ item.href }}">
-                <strong>{{ item.heading }}</strong>
-                <span class="muted">{{ item.byline }}</span>
-                <span>{{ item.reason }}</span>
-              </a>
-            </li>
-          {% endfor %}
-        </ul>
-      {% endif %}
-    </div>
-  </section>
-{% endif %}
 
 {% if let Some(queue) = queue %}
   <section class="card" id="review">
@@ -95,16 +68,8 @@
     <dl class="detail" id="upstream-status" data-live="/lead-scout{{ nav.event.query() }}" data-live-every="30">
       <dt>Server's internet</dt>
       <dd><span class="badge {{ upstream.uplink_class }}">{{ upstream.uplink_label }}</span></dd>
-      {% if !upstream.tether.is_empty() %}
-        <dt>Phone tether</dt>
-        <dd>{{ upstream.tether }}</dd>
-      {% endif %}
       <dt>Last sync</dt>
       <dd>{{ upstream.last_sync }}{% if upstream.stale %} <span class="badge badge-amber">stale</span>{% endif %}</dd>
-      {% if !upstream.last_bundle.is_empty() %}
-        <dt>Last bundle</dt>
-        <dd>{{ upstream.last_bundle }}</dd>
-      {% endif %}
       {% if let Some(stored) = stored %}
         <dt>Stored</dt>
         <dd>{{ stored.event_name }}: {{ stored.teams }} teams · {{ stored.matches }} matches{% if stored.matches > 0 %}, {{ stored.played }} played{% endif %}</dd>

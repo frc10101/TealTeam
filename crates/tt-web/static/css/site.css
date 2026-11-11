@@ -570,6 +570,60 @@ textarea.form-input { min-height: 6rem; resize: vertical; font: inherit; }
 .graph-tables caption { text-align: left; font-weight: 600; padding: 0.5rem 0; }
 .graph-source { margin: 0; }
 
+/* ── Compare (DR1) ───────────────────────────────────────────────────────── */
+
+.compare-options { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.compare-options .form-label { display: grid; gap: 0.25rem; margin: 0; }
+.card-body:has(> .compare) { overflow-x: auto; }
+.data-table.compare { min-width: 36rem; }
+.data-table.compare caption { text-align: left; caption-side: bottom; padding-top: 0.75rem; }
+.data-table.compare thead th, .data-table.compare thead th:not(:first-child) { vertical-align: bottom; text-align: left; min-width: 8.5rem; }
+/* The row names stay in view while the teams scroll sideways on a phone. */
+.data-table.compare tbody th[scope="row"], .data-table.compare thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--gray-900); }
+.data-table.compare thead th:first-child { min-width: 0; }
+.data-table.compare thead th > * { display: block; }
+.data-table.compare thead th .swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; background: var(--series); margin-bottom: 0.25rem; }
+.data-table.compare thead th a:not(.cmp-remove) { font-size: 1rem; font-weight: 700; }
+.data-table.compare thead th.reference { box-shadow: inset 0 -3px 0 var(--teal-500); }
+.cmp-name { color: var(--gray-100); overflow-wrap: anywhere; }
+.cmp-head { display: flex !important; align-items: center; justify-content: space-between; }
+.cmp-remove { display: inline-flex; align-items: center; min-height: 2rem; padding: 0 0.625rem;
+  font-size: 0.8125rem; font-weight: 500; text-decoration: none; color: var(--gray-300);
+  border: 1px solid var(--gray-700); border-radius: var(--radius); }
+.cmp-remove:hover, .cmp-remove:focus-visible { background: var(--gray-800); color: #fca5a5; border-color: #fca5a5; }
+@media (pointer: coarse) { .cmp-remove { min-height: var(--tap); } }
+.cmp-add { flex-basis: 100%; }
+.cmp-add > summary { display: inline-flex; list-style: none; cursor: pointer; }
+.cmp-add > summary::-webkit-details-marker { display: none; }
+.cmp-add-panel { margin-top: 0.75rem; display: grid; gap: 0.5rem; max-width: 36rem; }
+.cmp-add-list { list-style: none; margin: 0; padding: 0; max-height: 18rem; overflow-y: auto;
+  border: 1px solid var(--gray-700); border-radius: var(--radius); }
+.cmp-add-list li + li { border-top: 1px solid var(--gray-800); }
+.cmp-add-item { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; width: 100%;
+  min-height: var(--tap); padding: 0.5rem 0.75rem; background: none; border: 0; color: var(--gray-100);
+  text-align: left; font: inherit; cursor: pointer; }
+.cmp-add-item:hover, .cmp-add-item:focus-visible { background: var(--gray-800); }
+.cmp-add-item .muted { flex-basis: 100%; font-size: 0.8125rem; }
+.data-table.compare tbody th[scope="row"] { font-weight: 500; min-width: 9rem; }
+.cmp-hint { display: block; font-size: 0.75rem; font-weight: 400; }
+.cmp-group th { background: var(--gray-800); font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-300); }
+.data-table.compare td { text-align: left; vertical-align: top; }
+.cmp-main { font-weight: 600; font-size: 1rem; }
+.cmp-detail { display: block; font-size: 0.75rem; }
+.cmp-delta { margin-left: 0.375rem; font-size: 0.8125rem; font-weight: 600; color: var(--gray-300); }
+.cmp-delta.ahead { color: #86efac; }
+.cmp-delta.behind { color: #fca5a5; }
+.cmp-best, .cmp-best-key { box-shadow: inset 3px 0 0 var(--teal-500); }
+.cmp-best .cmp-main { color: var(--teal-300); }
+.cmp-best-key { padding-left: 0.375rem; }
+.cmp-box { display: block; width: 100%; height: 0.625rem; margin: 0.25rem 0; overflow: visible; }
+.cmp-box .whisker { stroke: var(--gray-500); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cmp-box .box { fill: color-mix(in srgb, var(--teal-500) 35%, transparent); stroke: var(--teal-500); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cmp-box .median { stroke: var(--gray-100); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.compare-tick { text-align: center; width: 3rem; }
+.compare-tick input { width: 1.25rem; height: 1.25rem; accent-color: var(--teal-500); }
+#rank-compare { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
+
 /* ── Notes (U22) ─────────────────────────────────────────────────────────── */
 
 .note-filters { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
@@ -797,4 +851,25 @@ details.card:not([open]) > summary { border-bottom: 0; }
 @media (min-width: 40rem) {
   h1, h2 { font-size: 1.5rem; }
   .page { padding: 1.5rem; }
+}
+
+/* ── The paper scouting sheet (/paper) ─────────────────────────────────── */
+.paper { max-width: 48rem; margin: 0 auto; }
+.paper h2 small { font-weight: normal; font-size: 0.6em; }
+.paper h3 { margin: 0.9rem 0 0.3rem; border-bottom: 1px solid currentColor; }
+.paper-who { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.paper-who i { display: inline-block; width: 8rem; border-bottom: 1px solid currentColor; }
+.paper-field { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem; padding: 0.35rem 0; break-inside: avoid; }
+.paper-field strong { min-width: 14rem; }
+.paper-field small { flex-basis: 100%; opacity: 0.75; }
+.paper-choices { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
+.paper-count i { display: inline-block; width: 12rem; border-bottom: 1px solid currentColor; }
+.paper-count b { display: inline-block; width: 2.5rem; height: 1.6rem; border: 1px solid currentColor; vertical-align: middle; }
+.paper-lines { flex: 1 1 100%; display: block; }
+.paper-lines i { display: block; height: 1.7rem; border-bottom: 1px solid currentColor; }
+.paper-foot { margin-top: 0.8rem; font-size: 0.85em; }
+@media print {
+  .nav, .footer, .no-print, .update-banner, .alert, .skip-link { display: none !important; }
+  body, .page { background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; }
+  .paper { max-width: none; font-size: 11pt; }
 }

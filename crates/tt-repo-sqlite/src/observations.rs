@@ -262,6 +262,29 @@ impl SqliteRepo {
         Ok(done.rows_affected() == 1)
     }
 
+    /// Everything one scout recorded at an event, newest first, whatever a
+    /// lead made of it: what the scout's own "My submissions" page lists.
+    pub async fn observations_by(
+        &self,
+        event_key: &str,
+        scouter_id: i64,
+    ) -> Result<Vec<StoredObservation>> {
+        let rows = sqlx::query(
+            "SELECT o.*, s.name AS scouter_name, r.name AS reviewer_name \
+             FROM observations o \
+             LEFT JOIN users s ON s.id = o.scouter_id \
+             LEFT JOIN users r ON r.id = o.reviewed_by \
+             WHERE o.event_key = ? AND o.scouter_id = ? \
+             ORDER BY o.observed_at DESC, o.id DESC",
+        )
+        .bind(event_key)
+        .bind(scouter_id)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| query_err("listing a scout's observations", e))?;
+        Ok(rows.iter().map(stored_from_row).collect())
+    }
+
     pub(crate) async fn declined_for_impl(
         &self,
         event_key: &str,

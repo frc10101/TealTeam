@@ -80,15 +80,14 @@ pub(crate) fn schema_mismatch(
 /// `GET /api/sync/pull?changes=<cursor>&upstream=<cursor>`. Cursors default to
 /// 0, which is everything.
 ///
-/// Signed in, or with this device's offline token (C9); otherwise 401, which
-/// the device reads as signed out, as it did the redirect.
+/// Signed in; otherwise 401, which a client reads as signed out.
 pub async fn pull(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    crate::auth::MaybeAuth(viewer): crate::auth::MaybeAuth,
     uri: Uri,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    let Some(viewer) = crate::token::sync_user(&state, &headers).await else {
+    let Some(viewer) = viewer else {
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({ "error": "sign in to sync this device" })),

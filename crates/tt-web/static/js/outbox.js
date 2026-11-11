@@ -1,45 +1,40 @@
-// What the scouting form could not send, held on this device until the
-// server answers (C13).
+// A scouting form the server did not answer, held on this device and sent
+// again by itself until the server has it.
 //
-// Over the event LAN's plain http there is no service worker, OPFS, or wasm
-// worker (sync.js, snapshot.js), so this is page script and localStorage,
-// like draft.js and agenda.js.
+// The scout presses Save once. This script only steps in when nothing
+// answers: page script and localStorage, so it works over plain http.
 //
 // Saving. The form's own post goes by fetch. When the server answers, the
 // page is the server's: a save (its redirect to the confirmation) is followed
 // there, and a form shown again with errors is posted the ordinary way to
-// show it. When nothing answers -- the network dropped, the Pi is restarting
-// -- or something in between answers 502-504 for it, the entry is held: typed
-// as the push wants it, kept here, and the scout is told it is held, not
-// saved. A sign-in page in place of an answer (the session ran out) holds it
-// too, and it goes at once with the offline token (C9).
+// show it. When nothing answers -- the cable is out, the server is
+// restarting -- or something in between answers 502-504 for it, the form is
+// held: its post is kept here exactly as it would have been sent, and the
+// scout is told it is held, not saved.
 //
-// Sending. What is held goes to POST /api/sync/push when a page loads, when
-// link.js sees the server again, when the browser says it is online, every
-// 10 s while anything is held, and before an update reloads the page (S11).
-// A "recorded" receipt clears the entry and its draft (C3): a page has no
-// change log to wait on, and a reply lost on the way only sends it again,
-// which its record id makes harmless (D7). A refusal stays, with the reason,
-// and is not sent again; the server has kept it for the lead scout (C10).
+// Sending. What is held goes to the same address the form posts to
+// (POST /api/submission), as the same signed-in scout, when a page loads,
+// when link.js sees the server again, when the browser says it is online,
+// every 10 s while anything is held, and before an update reloads the page.
+// The server's redirect to the confirmation means it is recorded: the entry
+// and its draft (draft.js) are dropped. Sending one twice is harmless, since
+// the form's record id makes the second a repeat the server ignores. A form
+// the server shows again instead (something in it is wrong, or the robot is
+// already recorded) stays here marked "not taken", with a link that opens it
+// for the scout to fix; the draft still has the answers.
 //
-// The format, which C15's downloadable page shares. localStorage key
-// "tt-outbox:v1:{user id}", one per scout, so a shared tablet never pushes one
-// scout's entries as another's. The value is an exported outbox, the shape
-// tt_client::outbox's export_outbox writes, which the push takes as it is:
+// The format. localStorage key "tt-outbox:v2:{user id}", one per scout, so a
+// shared Chromebook never sends one scout's forms as another's:
 //
-//   { "format": "tealteam-outbox", "version": 1, "observations": [{
-//       "client_record_id", "match_key", "team_number", "payload",
-//       "schema_version", "observed_at",       <- tt_core::outbox::QueuedObservation
+//   { "version": 2, "forms": [{
+//       "record_id",              the form's own id
+//       "action",                 where it posts: /api/submission?event=...
+//       "body",                   the post, url-encoded, as the form made it
+//       "match_key", "team_number",
 //       "queued_at", "attempts", "tried_at",
-//       "refused",                             <- the server's reason, or null
-//       "draft"                                <- the C3 draft to drop once recorded
+//       "refused",                why the server would not take it, or null
+//       "draft"                   the draft.js key to drop once recorded
 //   }] }
-//
-// "payload" is {field key: answer}, typed as tt_core::form::read_answers
-// types a post: a counter a number, a toggle true or false, a choice or notes
-// a string, and a blank left out. "schema_version" is the form's version (the
-// page's tt-form), and "observed_at" the device's clock, which the server
-// corrects (S12).
 (function () {
   "use strict";
 
@@ -47,23 +42,15 @@
   var user = script ? Number(script.dataset.user) : 0;
   if (!user || !window.fetch) return;
 
-  var KEY = "tt-outbox:v1:" + user;
-  var FORMAT = "tealteam-outbox";
-  var MAX_PER_PUSH = 100;
+  var KEY = "tt-outbox:v2:" + user;
   var RETRY_MS = 10000;
   var SAVE_TIMEOUT_MS = 10000;
-  var FIELD_PREFIX = "f.";
-  var WIRE = ["client_record_id", "match_key", "team_number", "payload", "schema_version", "observed_at"];
-
-  function meta(name) {
-    var el = document.querySelector('meta[name="' + name + '"]');
-    return el ? el.content : "";
-  }
+  var NOT_TAKEN = "The server would not take it as it is.";
 
   function load() {
     try {
       var kept = JSON.parse(window.localStorage.getItem(KEY) || "null");
-      if (kept && kept.format === FORMAT && Array.isArray(kept.observations)) return kept.observations;
+      if (kept && kept.version === 2 && Array.isArray(kept.forms)) return kept.forms;
     } catch (e) {}
     return [];
   }
@@ -71,7 +58,7 @@
   function store(list) {
     try {
       if (list.length) {
-        window.localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, version: 1, observations: list }));
+        window.localStorage.setItem(KEY, JSON.stringify({ version: 2, forms: list }));
       } else {
         window.localStorage.removeItem(KEY);
       }
@@ -86,7 +73,7 @@
     });
   }
 
-  // 2026now_qm14 -> Q14 · 254, as handoff.js names a form.
+  // 2026now_qm14 -> Q14 · 254.
   function label(entry) {
     var m = /_(qm|ef|qf|sf|f)(\d+)(?:m(\d+))?$/.exec(entry.match_key || "");
     var match = !m ? entry.match_key : m[1] === "qm" ? "Q" + m[2] : m[1].toUpperCase() + m[2] + (m[3] ? "-" + m[3] : "");
@@ -95,12 +82,25 @@
   function when(iso) {
     return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
+  function eventOf(entry) {
+    return encodeURIComponent((entry.match_key || "").split("_")[0]);
+  }
+  // The form for this robot again, where the draft puts the answers back.
+  function formHref(entry) {
+    return "/submission?event=" + eventOf(entry) + "&match=" + encodeURIComponent(entry.match_key) +
+      "&team=" + entry.team_number;
+  }
+  function savedHref(entry) {
+    return "/submission?event=" + eventOf(entry) + "&match=" + encodeURIComponent(entry.match_key) +
+      "&saved=" + entry.team_number;
+  }
 
   // ── The chip and the card ───────────────────────────────────────────────
 
   var box = document.getElementById("outbox");
+  var form = document.getElementById("scout-form");
   // Why what is held has not gone yet: null while it simply waits for an
-  // answer, or the server's word for why it would not take them.
+  // answer, or "signin" when the server wants the password first.
   var why = null;
   var delivered = [];
   var noRoom = false;
@@ -112,12 +112,6 @@
     return el;
   }
 
-  var WHY = {
-    signin: "The server wants you to sign in again before it takes them. Sign in, then open the scouting page and they go.",
-    update: "The server was updated. Reload this page and they go.",
-    refused: "The server would not take them just now. Trying again.",
-  };
-
   function render() {
     var list = load();
     var held = waiting(list);
@@ -127,16 +121,17 @@
 
     if (noRoom) {
       box.appendChild(element("p", "alert alert-error",
-        "Not saved: the server did not answer, and this tablet had no room to hold it. " +
+        "Not saved: the server did not answer, and this device had no room to hold it. " +
         "Keep this page open and press Save again once the chip says Synced."));
     }
     if (held.length) {
       var note = element("div", "alert alert-warning");
       note.setAttribute("role", "status");
-      note.appendChild(element("p", "", null)).appendChild(element("strong", "", "Held on this tablet, not saved."));
-      note.appendChild(element("p", "", WHY[why] ||
-        "The server did not answer. " + (held.length === 1 ? "It is" : "They are") +
-        " sent as soon as it does; keep this page open."));
+      note.appendChild(element("p", "", null)).appendChild(element("strong", "", "Held on this device, not saved."));
+      note.appendChild(element("p", "", why === "signin"
+        ? "The server wants you to sign in again before it takes them. Sign in, and they go."
+        : "The server did not answer. " + (held.length === 1 ? "It is" : "They are") +
+          " sent as soon as it does. You can carry on."));
       var rows = element("ul", "");
       held.forEach(function (entry) {
         rows.appendChild(element("li", "", label(entry) + ", held at " + when(entry.queued_at)));
@@ -148,10 +143,9 @@
       var done = element("div", "alert alert-success");
       done.setAttribute("role", "status");
       done.appendChild(element("p", "", "Saved to the server: " + label(entry) + "."));
-      if (form && entry.client_record_id === form.elements.record_id.value) {
+      if (form && entry.record_id === form.elements.record_id.value) {
         var next = element("a", "btn btn-primary", "Continue");
-        next.href = "/submission?event=" + encodeURIComponent(entry.match_key.split("_")[0]) +
-          "&match=" + encodeURIComponent(entry.match_key) + "&saved=" + entry.team_number;
+        next.href = savedHref(entry);
         done.appendChild(element("p", "", null)).appendChild(next);
       }
       box.appendChild(done);
@@ -159,31 +153,27 @@
     list.forEach(function (entry) {
       if (!entry.refused) return;
       var refused = element("div", "alert alert-error");
-      refused.appendChild(element("p", "", "Refused by the server: " + label(entry) + ". " + entry.refused));
-      refused.appendChild(element("p", "", "A lead scout decides what happens to it."));
-      var dismiss = element("button", "btn btn-secondary", "Dismiss");
+      refused.appendChild(element("p", "", "Not saved: " + label(entry) + ". " + entry.refused));
+      var actions = element("p", "actions");
+      var open = element("a", "btn btn-primary", "Open it to fix");
+      open.href = formHref(entry);
+      actions.appendChild(open);
+      var dismiss = element("button", "btn btn-secondary", "Throw it away");
       dismiss.type = "button";
       dismiss.addEventListener("click", function () {
         store(load().filter(function (e) {
-          return e.client_record_id !== entry.client_record_id;
+          return e.record_id !== entry.record_id;
         }));
         render();
       });
-      refused.appendChild(dismiss);
+      actions.appendChild(dismiss);
+      refused.appendChild(actions);
       box.appendChild(refused);
     });
     box.hidden = !box.firstChild;
   }
 
   // ── Sending ─────────────────────────────────────────────────────────────
-
-  function wire(entry) {
-    var out = {};
-    WIRE.forEach(function (name) {
-      out[name] = entry[name];
-    });
-    return out;
-  }
 
   function forgetDraft(key) {
     if (!key) return;
@@ -196,116 +186,98 @@
     }
   }
 
-  // What the server said of each entry, onto what is kept now (which may
-  // have gained an entry while the push was on its way).
-  function settle(sent, receipts) {
-    var answered = {};
-    receipts.forEach(function (receipt) {
-      answered[receipt.client_record_id] = receipt;
-    });
+  // What became of one entry, onto what is kept now (which may have gained
+  // an entry while this one was on its way).
+  function settle(entry, outcome) {
     var now = new Date().toISOString();
-    var tried = {};
-    sent.forEach(function (entry) {
-      tried[entry.client_record_id] = true;
-    });
     var kept = [];
-    load().forEach(function (entry) {
-      var receipt = answered[entry.client_record_id];
-      if (tried[entry.client_record_id]) {
-        entry.attempts = (entry.attempts || 0) + 1;
-        entry.tried_at = now;
-      }
-      if (receipt && receipt.outcome === "recorded") {
-        forgetDraft(entry.draft);
-        delivered.push(entry);
+    load().forEach(function (e) {
+      if (e.record_id !== entry.record_id) return kept.push(e);
+      e.attempts = (e.attempts || 0) + 1;
+      e.tried_at = now;
+      if (outcome === "recorded") {
+        forgetDraft(e.draft);
+        delivered.push(e);
         return;
       }
-      if (receipt && receipt.outcome === "refused") entry.refused = receipt.reason || "Refused.";
-      kept.push(entry);
+      if (outcome === "refused") e.refused = NOT_TAKEN;
+      kept.push(e);
     });
     store(kept);
+  }
+
+  // "recorded", "refused", "signin", or "later" when nothing answered.
+  function classify(response) {
+    var url = new URL(response.url, window.location.href);
+    if (response.redirected && url.pathname === "/sign-in") return "signin";
+    if (response.status >= 500) return "later";
+    if (response.redirected && response.ok && url.pathname === "/submission" && url.searchParams.has("saved")) {
+      return "recorded";
+    }
+    return "refused";
+  }
+
+  function send(entry) {
+    return fetch(entry.action, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: entry.body,
+      credentials: "same-origin",
+      redirect: "follow",
+      cache: "no-store",
+    }).then(classify, function () {
+      return "later";
+    });
   }
 
   var flushing = null;
   function flush() {
     if (flushing) return flushing;
-    var batch = waiting(load()).slice(0, MAX_PER_PUSH);
+    var batch = waiting(load());
     if (!batch.length) return Promise.resolve();
 
-    var headers = { "content-type": "application/json" };
-    // A lapsed session is no reason to keep them (C9), but only this scout's
-    // token says who they are.
-    var token = window.ttToken && window.ttToken.token();
-    var claims = window.ttToken && window.ttToken.claims();
-    if (token && claims && Number(claims.sub) === user) headers.authorization = "Bearer " + token;
-
     if (window.ttLink) window.ttLink.sending(true);
-    var more = false;
-    flushing = fetch("/api/sync/push?schema=" + encodeURIComponent(meta("tt-schema")), {
-      method: "POST",
-      headers: headers,
-      body: JSON.stringify({ observations: batch.map(wire) }),
-      credentials: "same-origin",
-      redirect: "manual",
-      cache: "no-store",
-    })
-      .then(
-        function (response) {
-          if (response.ok) {
-            return response.json().then(function (reply) {
-              settle(batch, reply.receipts || []);
-              why = null;
-              more = waiting(load()).length > 0 && batch.length === MAX_PER_PUSH;
-            });
+    why = null;
+    // One at a time, oldest first, stopping at the first that gets no answer:
+    // the rest would not get one either.
+    var turn = Promise.resolve(true);
+    batch.forEach(function (entry) {
+      turn = turn.then(function (go) {
+        if (!go) return false;
+        return send(entry).then(function (outcome) {
+          if (outcome === "later") {
+            if (window.ttLink) window.ttLink.check();
+            return false;
           }
-          settle(batch, []);
-          why = response.status === 401 ? "signin" : response.status === 409 ? "update" : "refused";
-        },
-        function () {
-          why = null;
-          if (window.ttLink) window.ttLink.check();
-        }
-      )
+          if (outcome === "signin") {
+            why = "signin";
+            return false;
+          }
+          settle(entry, outcome);
+          return true;
+        });
+      });
+    });
+    flushing = turn
       .catch(function () {})
       .then(function () {
         flushing = null;
         if (window.ttLink) window.ttLink.sending(false);
         render();
-        if (more) return flush();
       });
     return flushing;
   }
 
   // ── Holding the form ────────────────────────────────────────────────────
 
-  var form = document.getElementById("scout-form");
-
-  function entryOf() {
-    var payload = {};
-    Array.prototype.forEach.call(form.elements, function (el) {
-      if (!el.name || el.name.indexOf(FIELD_PREFIX) !== 0 || el.disabled) return;
-      var key = el.name.slice(FIELD_PREFIX.length);
-      if (el.type === "checkbox") {
-        payload[key] = el.checked;
-      } else if (el.type === "radio") {
-        if (el.checked) payload[key] = el.value;
-      } else if (el.type === "number") {
-        var n = el.value.trim();
-        // Not a whole number goes as typed, for the server to refuse with why.
-        if (n !== "") payload[key] = /^-?\d+$/.test(n) ? Number(n) : n;
-      } else {
-        var text = el.value.replace(/\r\n/g, "\n").trim();
-        if (text) payload[key] = text;
-      }
-    });
+  function entryOf(body) {
     var now = new Date().toISOString();
     return {
-      client_record_id: form.elements.record_id.value,
+      record_id: form.elements.record_id.value,
+      action: form.getAttribute("action"),
+      body: body,
       match_key: form.elements.match.value,
       team_number: Number(form.elements.team.value),
-      payload: payload,
-      schema_version: Number(meta("tt-form")),
-      observed_at: now,
       queued_at: now,
       attempts: 0,
       tried_at: null,
@@ -317,18 +289,17 @@
   function hold(entry, reason) {
     // The same form saved twice is one entry, the newer answers.
     var list = load().filter(function (e) {
-      return e.client_record_id !== entry.client_record_id;
+      return e.record_id !== entry.record_id;
     });
     list.push(entry);
     noRoom = !store(list);
     why = reason || null;
     delivered = delivered.filter(function (e) {
-      return e.client_record_id !== entry.client_record_id;
+      return e.record_id !== entry.record_id;
     });
     render();
     if (box && !box.hidden) box.scrollIntoView({ block: "start" });
-    if (reason === "signin") flush();
-    else if (window.ttLink) window.ttLink.check();
+    if (window.ttLink) window.ttLink.check();
   }
 
   if (form) {
@@ -338,7 +309,8 @@
       event.preventDefault();
       if (posting) return;
       posting = true;
-      var entry = entryOf();
+      var body = new URLSearchParams(new FormData(form)).toString();
+      var entry = entryOf(body);
       var abort = window.AbortController ? new AbortController() : null;
       var giveUp = setTimeout(function () {
         if (abort) abort.abort();
@@ -347,25 +319,27 @@
       var away = false;
       fetch(form.action, {
         method: "POST",
-        body: new URLSearchParams(new FormData(form)),
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: body,
         credentials: "same-origin",
         redirect: "follow",
         signal: abort && abort.signal,
       })
         .then(
           function (response) {
-            // OF1: no server, and the service worker saved it into the
-            // device's outbox instead. Its confirmation is made there too.
-            var saved = response.headers.get("x-tealteam-saved");
-            if (saved) {
-              away = true;
-              return window.location.assign(saved);
-            }
             var path = new URL(response.url, window.location.href).pathname;
             if (response.redirected && path === "/sign-in") return hold(entry, "signin");
             if (response.status >= 502 && response.status <= 504) return hold(entry);
             away = true;
-            if (response.redirected && response.ok) return window.location.assign(response.url);
+            // Saved: nothing held for this robot in this match is waiting any
+            // more, whether this form or an earlier try the server refused.
+            if (response.redirected && response.ok) {
+              store(load().filter(function (e) {
+                return e.record_id !== entry.record_id &&
+                  !(e.match_key === entry.match_key && e.team_number === entry.team_number);
+              }));
+              return window.location.assign(response.url);
+            }
             // The server's own answer, most likely the form with what is
             // wrong with it: post it the ordinary way to show it.
             HTMLFormElement.prototype.submit.call(form);
@@ -385,22 +359,7 @@
 
   // ── When to send ────────────────────────────────────────────────────────
 
-  window.ttOutbox = {
-    entries: load,
-    flush: flush,
-    // The outbox as a file, in tt_client's export shape.
-    exportText: function () {
-      var list = load();
-      if (!list.length) return null;
-      return JSON.stringify({
-        format: FORMAT,
-        version: 1,
-        exported_at: new Date().toISOString(),
-        schema: Number(meta("tt-schema")) || null,
-        observations: list,
-      }, null, 2);
-    },
-  };
+  window.ttOutbox = { entries: load, flush: flush };
 
   render();
   flush();
@@ -409,7 +368,7 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) flush();
   });
-  // S11: send what is held before the page reloads into a new build.
+  // Send what is held before the page reloads into a new build.
   document.addEventListener("tt:before-update", function (event) {
     if (event.detail && event.detail.waitFor) event.detail.waitFor.push(flush());
   });

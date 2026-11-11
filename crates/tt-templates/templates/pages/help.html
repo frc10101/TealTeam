@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {# U5: public, so it can be read before signing in. Keep it to what the app
    does now: the chip's words come from tt_core::link, the notices from
-   outbox.js, submission.html and handoff.html. #}
+   outbox.js and submission.html. #}
 {% block content %}
 <section class="card narrow">
   <div class="card-header"><h1>Help</h1></div>
@@ -18,18 +18,17 @@
       <dt>Synced</dt><dd>Everything you have entered is on the server.</dd>
       <dt>Syncing…</dt><dd>Connected, and sending what you entered.</dd>
       <dt>Offline · nothing unsent</dt><dd>This device can't reach the server. Everything saved before is on it.</dd>
-      <dt>Offline · 2 held</dt><dd>Forms you sent while the server was out of reach are <strong>held on this device, not saved</strong>. They are sent when the server answers; keep the page open and do not clear the browser.</dd>
-      <dt>1 needs review</dt><dd>The server refused something saved on a tablet. A lead scout decides what happens to it.</dd>
+      <dt>Offline · 2 held</dt><dd>Forms you sent while the server was out of reach are <strong>held on this device, not saved</strong>. They send themselves when the server answers; do not clear the browser. If the server will not take one, the Scout page says so and opens it for you to fix.</dd>
     </dl>
 
     <h2>Declined</h2>
     <p>A lead scout can decline a record. The Scout page then says who declined it and why, with a <strong>Record it again</strong> button.</p>
 
-    <h2>Server out of reach for a while</h2>
-    <p>On the Scout page, open <strong>Server out of reach?</strong> and press <strong>Show the code</strong>. A lead scout who can reach the server scans it with <strong>Scan a tablet's forms</strong>, then shows you a receipt; scan it back with <strong>Scan the receipt</strong>. The tablet keeps your forms until the receipt says the server has them.</p>
-
     <h2>The padlock (HTTPS)</h2>
-    <p>Over <strong>https://</strong> this device keeps working while the server is out of reach: a reload shows the page with what it holds. That needs this server's certificate trusted once: download <a href="/ca.crt">the TealTeam certificate</a>, import it as a certificate authority (on a Chromebook: <code>chrome://certificate-manager</code>, <strong>Local certificates</strong>, <strong>Import</strong>, tick <strong>Trust this certificate for identifying websites</strong>), then open this site with <strong>https://</strong>. Without it, <strong>http://</strong> still works.</p>
+    <p>Over <strong>https://</strong> this device keeps a copy of the pages for reading, to open while the server is out of reach. That needs this server's certificate trusted once: download <a href="/ca.crt">the TealTeam certificate</a>, import it as a certificate authority (on a Chromebook: <code>chrome://certificate-manager</code>, <strong>Local certificates</strong>, <strong>Import</strong>, tick <strong>Trust this certificate for identifying websites</strong>), then open this site with <strong>https://</strong>. Without it, <strong>http://</strong> still works.</p>
+
+    <h2>If a Chromebook or the server is out of action</h2>
+    <p>Use paper. <a href="/paper">The paper scouting sheet</a> asks what the form asks; a lead scout prints a stack before the event and types the sheets in afterwards.</p>
 
     <h2>Who to ask</h2>
     <p>Your lead scout, for assignments, records and anything the chip says. An admin, for accounts and roles.</p>

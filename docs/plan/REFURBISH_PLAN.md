@@ -1,5 +1,12 @@
 # TealTeam Refurbish Plan
 
+> **Written before the simplification (2026-11-09), and partly out of date.**
+> Where this document describes a Raspberry Pi server, a browser-side
+> database, offline scouting, QR handoff, a downloadable page or anything
+> else that [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md) removed, it no longer
+> applies: the simplify plan wins. For the system as it is, read
+> [../ARCHITECTURE.md](../ARCHITECTURE.md).
+
 > Formerly `RefurbishInstructions.md` at the repository root. The raw team notes this was worked up from are [REFURBISH_NOTES.txt](REFURBISH_NOTES.txt).
 
 **Status:** Draft architecture review
@@ -66,7 +73,7 @@ A Raspberry Pi has **no battery-backed real-time clock**. Without internet, a Pi
 
 ### C3. Laptops do the work; phones view data and sync
 
-*Revised 2026-10-20 (Open decision 1 in `ACTION_ITEMS.md`). This section first said devices are phones, with a 360 px design target for everything.*
+*Revised 2026-10-20 (Open decision 1 in `docs/legacy/ACTION_ITEMS_HISTORY.md`). This section first said devices are phones, with a 360 px design target for everything.*
 
 Scouts fill in the form, and the lead scout assigns, reviews, imports the schedule, edits the pick list and runs admin, on team-owned Lenovo Chromebooks wired to the Pi, in a loud arena with roughly 15 seconds of attention between matches. Phones are only for viewing data (team pages, rankings, graph, drive coach, pick list) and for offline sync. The 360 px target applies to those viewing pages, not to the form or the lead and admin pages.
 

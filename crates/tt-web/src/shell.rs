@@ -1,18 +1,15 @@
-//! The offline shell (C1): `/sw.js`, and the `/offline` page it falls back to.
+//! The service worker, `/sw.js`, and the `/offline` page it falls back to.
 //!
-//! The worker's source is `src/sw.js`. What it precaches, and the build it
-//! belongs to, are filled in here from the embedded asset table, so the list
-//! cannot fall out of step with what is actually served. `BUILD_VERSION`
-//! (from `build.rs`) changes whenever a static file, a template, or the
-//! worker itself does, and a changed `/sw.js` is what makes a browser install
-//! the new worker and drop the old cache.
+//! The worker's source is `src/sw.js`. What it precaches, the build it
+//! belongs to, and which pages it may keep for reading with no server
+//! ([`crate::saved::SAVED_PATHS`]) are filled in here, so the lists cannot
+//! fall out of step with what is actually served. `BUILD_VERSION` (from
+//! `build.rs`) changes whenever a static file, a template, or the worker
+//! itself does, and a changed `/sw.js` is what makes a browser install the
+//! new worker and drop the old caches.
 //!
-//! With the wasm module built in (`deploy/build-client.sh`), the worker also
-//! makes the pages it can from the device's copy when the server is gone
-//! (C5); see `src/sw.js`.
-//!
-//! S11's version handshake builds on the same number: `/health` reports it,
-//! so a page (or later the wasm client) can tell a new binary is running.
+//! The version handshake builds on the same number: `/health` reports it, so
+//! a page can tell a new binary is running.
 
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::response::{Html, IntoResponse, Response};
@@ -61,15 +58,6 @@ pub fn essential() -> Vec<String> {
     list
 }
 
-/// The wasm module's script, if this binary was built with one
-/// (`deploy/build-client.sh`): the worker makes pages from the device's
-/// copy with it (C5).
-pub fn client() -> Option<String> {
-    crate::assets::find(CLIENT).map(|a| format!("/static/{}", a.path))
-}
-
-const CLIENT: &str = "client/tt_client.js";
-
 pub fn script() -> String {
     SOURCE
         .replace("__BUILD__", BUILD_VERSION)
@@ -82,8 +70,8 @@ pub fn script() -> String {
             &serde_json::to_string(&essential()).expect("strings serialise"),
         )
         .replace(
-            "__CLIENT__",
-            &serde_json::to_string(&client()).expect("strings serialise"),
+            "__SAVED_PATHS__",
+            &serde_json::to_string(crate::saved::SAVED_PATHS).expect("strings serialise"),
         )
 }
 
@@ -123,7 +111,7 @@ mod tests {
             !js.contains("__PRECACHE__")
                 && !js.contains("__ESSENTIAL__")
                 && !js.contains("__BUILD__")
-                && !js.contains("__CLIENT__")
+                && !js.contains("__SAVED_PATHS__")
         );
         let list = precache();
         assert_eq!(list[0], "/offline");
@@ -139,18 +127,21 @@ mod tests {
     }
 
     #[test]
-    fn the_worker_imports_the_wasm_module_only_when_it_was_built() {
+    fn the_worker_is_told_which_pages_it_may_keep() {
         let js = script();
-        match client() {
-            // Built with deploy/build-client.sh: imported, and its .wasm
-            // precached beside it, so a page can be made with no server.
-            Some(url) => {
-                assert_eq!(url, "/static/client/tt_client.js");
-                assert!(js.contains(r#"const CLIENT = "/static/client/tt_client.js";"#));
-                assert!(precache().contains(&"/static/client/tt_client_bg.wasm".to_string()));
-            }
-            // Without it: no import that would fail the worker's install.
-            None => assert!(js.contains("const CLIENT = null;")),
+        assert!(
+            js.contains(r#"const SAVED_PATHS = ["/","/help","/teams","#),
+            "{js}"
+        );
+        // Nothing that changes data, signs anyone in, or is an admin's.
+        assert!(!crate::saved::SAVED_PATHS.contains(&"/submission"));
+        for never in ["/sign-in", "/admin", "/account", "/api"] {
+            assert!(
+                !crate::saved::SAVED_PATHS
+                    .iter()
+                    .any(|p| p.starts_with(never)),
+                "{never}"
+            );
         }
     }
 
@@ -169,7 +160,6 @@ mod tests {
             assert!(list.contains(&url.to_string()), "{url}");
         }
         assert!(list.iter().all(|u| all.contains(u)), "only what is served");
-        assert!(!list.iter().any(|u| u.ends_with(".wasm")), "{list:?}");
         assert!(list.len() < all.len());
     }
 

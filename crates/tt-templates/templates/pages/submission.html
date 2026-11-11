@@ -32,6 +32,7 @@
 {# C13: outbox.js says here what it holds, what it sent, and what the server
    refused. #}
 <div id="outbox" class="stack" aria-live="polite" hidden></div>
+<p class="hint"><a href="/submission/mine{{ nav.event.query() }}">My submissions</a>: what you have recorded so far.</p>
 {% for d in declined %}
   <div class="alert alert-warning" role="status">
     <p>{{ d.reviewer }} declined your record of {{ d.what }}: “{{ d.reason }}”</p>
@@ -196,26 +197,9 @@
     </div>
   </section>
 {% endif %}
-{# C15: this page as one file, for a tablet that will be out of the
-   server's reach. #}
-{% if unavailable.is_empty() %}
-  <section class="card" id="scout-file">
-    <div class="card-header"><h2>Scouting away from the server?</h2></div>
-    <div class="card-body stack">
-      <p class="hint">Save your scouting page as one file on this tablet. It opens with no server, keeps what you save, and sends it once the server is in reach, or hands it to a lead scout by code or as a file. It works for 72 hours.</p>
-      <p><a class="btn btn-secondary" href="/submission/download{{ nav.event.query() }}" download>Download your scouting page</a></p>
-    </div>
-  </section>
-{% endif %}
 {% if !agenda.is_empty() %}<div id="agenda-keep" data-agenda="{{ agenda }}" hidden></div>{% endif %}
-{% include "handoff.html" %}
 {% endblock %}
 
 {% block scripts %}<script src="/static/js/counter.js" defer></script>
 <script src="/static/js/draft.js" defer></script>
-<script src="/static/js/assignment-watch.js" defer></script>
-<script src="/static/vendor/qrcode-generator/qrcode.js" defer></script>
-<script src="/static/js/qr.js" defer></script>
-<script src="/static/js/scan.js" defer></script>
-<script src="/static/js/hmac.js" defer></script>
-<script src="/static/js/handoff.js" defer></script>{% endblock %}
+<script src="/static/js/assignment-watch.js" defer></script>{% endblock %}

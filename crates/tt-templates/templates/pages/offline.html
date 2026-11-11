@@ -16,13 +16,8 @@
     </p>
     <p>
       Anything you had typed into a scouting form is kept on this device, and comes
-      back when you open that form again.
-    </p>
-    {# OF1: where this device has its own copy, scouting carries on from it. #}
-    <p>
-      Scouting can carry on: <a href="/submission">Scout</a> opens your next robot
-      from this device's copy, and what you save is held here and sent when the
-      server answers.
+      back when you open that form again. A form you saved while the server was out
+      of reach is held here and sent by itself when the server answers.
     </p>
     <a class="btn btn-primary" href="">Try again</a>
   </div>
@@ -30,13 +25,4 @@
 {# C8: agenda.js fills this from the copy the scouting page kept on this
    device, so the page itself still names nobody. #}
 <section class="card narrow" id="offline-agenda" hidden></section>
-{# S13: the same panel as the scouting page's, for forms that never reached
-   the server. It reads who is signed in from the device's token. #}
-<div class="narrow">{% include "handoff.html" %}</div>
 {% endblock %}
-
-{% block scripts %}<script src="/static/vendor/qrcode-generator/qrcode.js" defer></script>
-<script src="/static/js/qr.js" defer></script>
-<script src="/static/js/scan.js" defer></script>
-<script src="/static/js/hmac.js" defer></script>
-<script src="/static/js/handoff.js" defer></script>{% endblock %}

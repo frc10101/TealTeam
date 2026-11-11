@@ -231,11 +231,7 @@ pub async fn reset_password(
         tracing::error!("hashing a reset password failed");
         return back(event_query, Done::Failed, id);
     };
-    let done = match state
-        .repo
-        .reset_password(id, &hash, admin.id, Utc::now())
-        .await
-    {
+    let done = match state.repo.reset_password(id, &hash, Utc::now()).await {
         Ok(true) => {
             info!(user = %admin.email, account = id, "password reset; signed out everywhere");
             Done::Reset

@@ -10,33 +10,25 @@ default-members = ["crates/tt-web"]
 # Dependencies are declared once here and inherited by member crates with
 # `workspace = true`, so a version bump happens in exactly one place.
 #
-# The crate boundary this workspace exists to protect:
+# What each crate is for (docs/ARCHITECTURE.md has the picture):
 #
-#   tt-core, tt-templates  -- pure. MUST compile to wasm32-unknown-unknown.
-#                             No sqlx, no axum, no tokio net/fs/time-driver.
-#   tt-repo                -- the Repo trait. Abstract; also wasm-clean.
-#   tt-pages               -- pages built from a Repo, run by tt-web and, with
-#                             no server, by tt-client in the service worker
-#                             (C5). Also wasm-clean.
-#   tt-upstream            -- the FIRST/TBA clients also compile to wasm32, so a
-#                             browser with signal fetches upstream itself (S4).
-#                             The sync loop and the journal are native-only.
-#   tt-repo-sqlite         -- server-side adapter. sqlx lives here and nowhere else.
-#   tt-client              -- the browser's adapter (C4): the same schema over
-#                             SQLite compiled to wasm, kept in OPFS. rusqlite,
-#                             not sqlx, which has no wasm32 build.
-#   tt-web                 -- axum binary. The only crate that knows about HTTP.
-#
-# CI enforces this (.github/workflows/ci.yml). If you find yourself adding a
-# server-only dependency to tt-core, that is the design telling you the code
-# belongs in an adapter.
+#   tt-core         -- the rules: scoring, the season form, assignments,
+#                      comparisons. No database and no web: plain functions
+#                      that take what they need and are easy to test.
+#   tt-repo         -- the list of things storage can be asked to do.
+#   tt-repo-sqlite  -- storage: the SQLite database. sqlx lives here only.
+#   tt-templates    -- the pages: Askama templates and what each one needs.
+#   tt-pages        -- builds pages from storage: home, teams, notes, graph,
+#                      compare, the drive coach and the scouting page.
+#   tt-upstream     -- the FIRST and TBA clients, and the sync loop.
+#   tt-web          -- the server. The only crate that knows about HTTP.
+#   tt-load         -- the load test.
 [workspace.dependencies]
 tt-core = { path = "crates/tt-core" }
 tt-templates = { path = "crates/tt-templates" }
 tt-repo = { path = "crates/tt-repo" }
 tt-repo-sqlite = { path = "crates/tt-repo-sqlite" }
 tt-upstream = { path = "crates/tt-upstream" }
-tt-client = { path = "crates/tt-client" }
 tt-pages = { path = "crates/tt-pages" }
 
 anyhow = "1"
@@ -61,10 +53,6 @@ chrono-tz = { version = "0.9", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "chrono", "macros", "migrate"] }
-# The browser's SQLite (C4). On wasm32 it runs on sqlite-wasm-rs, which builds
-# SQLite's C with clang. 0.39 because it shares sqlx's libsqlite3-sys (0.37):
-# two versions of it cannot link into one workspace.
-rusqlite = { version = "0.39", default-features = false, features = ["serialize"] }
 thiserror = "2"
 time = "0.3"
 tokio = { version = "1", features = ["full"] }
@@ -72,22 +60,6 @@ tower-http = { version = "0.7", features = ["trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 trait-variant = "0.1"
-# The browser side of tt-upstream (S4): a timer for retry backoff, over the
-# same wasm-bindgen that reqwest's fetch backend already pulls in. Exact,
-# because deploy/build-client.sh's wasm-bindgen CLI must match it (C14):
-# bump both together, with the script's PIN and ci.yml's cache key.
-js-sys = "0.3"
-wasm-bindgen = "=0.2.127"
-wasm-bindgen-futures = "0.4"
-# Offline auth tokens (C9): PASETO v4.public is Ed25519. Pure Rust, so a
-# token verifies the same in the browser's wasm as on the Pi, with no
-# crypto.subtle (which plain http does not offer). No rand_core: the server
-# makes the key's 32 bytes itself.
-ed25519-dalek = { version = "2", default-features = false, features = ["std", "zeroize", "fast"] }
-# QR transfer (S13): drawing a frame's code, and zlib for what it carries.
-# Both pure Rust and wasm-clean, so a device frames data as the Pi does.
-qrcodegen = "1.8"
-miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 # The pick list's CRDT (L14). Pure Rust and wasm-clean, so a browser replica
 # merges the same way the server does.
 yrs = "0.28"

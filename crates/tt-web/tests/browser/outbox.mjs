@@ -1,6 +1,6 @@
-// The scouting form that holds what it cannot send (C13), end to end in a
-// real Chromium over the DevTools protocol, over plain http. Not part of
-// ./check.sh: it needs Chromium, Node 20+, and the sqlite3 shell.
+// The scouting form that holds what it cannot send, end to end in a real
+// Chromium over the DevTools protocol, over plain http. Not part of
+// ./check.sh yet: it needs Chromium, Node 20+, and the sqlite3 shell.
 //
 //   cargo build -p tt-web
 //   node --experimental-websocket outbox.mjs <empty folder> target/debug/tt-web
@@ -9,11 +9,13 @@
 // It starts and stops the server itself on port 18426 with a fresh database.
 // The page is opened as http://scout.lan:18426, mapped to 127.0.0.1 by
 // Chromium's resolver, because 127.0.0.1 itself counts as a secure context
-// and the event LAN's address does not: so no service worker, as at an event.
+// and the event LAN's address does not: so no service worker, as on a
+// Chromebook that never trusted the certificate.
 // The server is stopped under an open form, the form is saved twice (once for
 // a robot not in the match), both are held, the server comes back, one lands
-// and one is refused for the lead scout. Then a save whose session has run
-// out goes with the offline token. Prints PASS or FAIL per check.
+// by itself and the other is shown to the scout as not taken. Then a save
+// whose session has run out is held until the scout signs in again. Prints
+// PASS or FAIL per check.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -100,7 +102,7 @@ const fill = (notes) => evaluate(`(() => {
 const chip = () => evaluate(`(() => { const s = [...document.querySelectorAll('#link-chip [data-link]')].find(e => !e.hidden);
   return s ? s.dataset.link + ': ' + (s.querySelector('[data-link-label]') || s.firstChild).textContent.trim() : ''; })()`);
 const chipKey = async () => (await chip()).split(":")[0];
-const kept = () => evaluate(`JSON.parse(localStorage.getItem('tt-outbox:v1:1') || 'null')`);
+const kept = () => evaluate(`JSON.parse(localStorage.getItem('tt-outbox:v2:1') || 'null')`);
 const card = () => evaluate(`(() => { const b = document.getElementById('outbox'); return b && !b.hidden ? b.innerText : ''; })()`);
 
 // 1. The form, over plain http.
@@ -109,72 +111,75 @@ check("the scouting form is open", await evaluate(`!!document.getElementById('sc
 check("  over plain http: no secure context, no service worker",
   (await evaluate(`isSecureContext`)) === false && (await evaluate(`!('serviceWorker' in navigator)`)));
 check("  with the outbox script loaded", await evaluate(`!!window.ttOutbox`));
-await until(`!!localStorage.getItem('tt-token:v2')`, 3000);
-check("  and the offline token kept", await evaluate(`!!localStorage.getItem('tt-token:v2')`));
 check("the chip says Synced", (await chipKey()) === "synced", await chip());
 
-// 2. The Pi goes away under the open form; two saves are held.
-await fill("held while the Pi was down");
+// 2. The server goes away under the open form; two saves are held.
+await fill("held while the server was down");
 await stop();
 await evaluate(`document.getElementById('scout-form').requestSubmit()`);
 await until(`!!document.getElementById('outbox') && !document.getElementById('outbox').hidden`, 12000);
 const recordId = await evaluate(`document.querySelector('[name=record_id]').value`);
 let text = await card();
-check("the scout is told it is held, not saved", /Held on this tablet, not saved/.test(text) && /Q2 · 254/.test(text), text.replace(/\n/g, " | "));
+check("the scout is told it is held, not saved", /Held on this device, not saved/.test(text) && /Q2 · 254/.test(text), text.replace(/\n/g, " | "));
 check("  and the page stayed put", (await evaluate(`location.search`)).indexOf("saved=") < 0);
 let box = await kept();
-const entry = box?.observations?.[0];
-check("the entry is in the device's outbox in the push's shape",
-  box?.format === "tealteam-outbox" && box.observations.length === 1 && entry.client_record_id === recordId &&
-  entry.match_key === "2026c13_qm2" && entry.team_number === 254 && entry.payload.notes === "held while the Pi was down" &&
-  typeof entry.schema_version === "number" && !!entry.observed_at && entry.refused === null,
+const entry = box?.forms?.[0];
+check("the form's own post is kept, to send as it was",
+  box?.version === 2 && box.forms.length === 1 && entry.record_id === recordId &&
+  entry.action === "/api/submission?event=2026c13" && entry.match_key === "2026c13_qm2" && entry.team_number === 254 &&
+  new URLSearchParams(entry.body).get("record_id") === recordId &&
+  [...new URLSearchParams(entry.body).values()].includes("held while the server was down") && entry.refused === null,
   JSON.stringify(entry));
-check("  its answers typed as the form reads them",
-  Object.values(entry?.payload || {}).every((v) => ["string", "number", "boolean"].includes(typeof v)) &&
-  Object.values(entry?.payload || {}).some((v) => typeof v === "boolean"), JSON.stringify(entry?.payload));
 await until(`(() => { const s = document.querySelector('#link-chip [data-link=held]'); return s && !s.hidden; })()`, 8000);
 check("the chip says what is held", (await chip()) === "held: Offline · 1 held", await chip());
 
-// The same page again, for a robot not in the match: the Pi will refuse it.
+// The same page again, for a robot not in the match: the server will not take it.
 await evaluate(`(() => { const f = document.getElementById('scout-form');
   f.elements.team.value = '9999'; f.elements.record_id.value = '0190a000-0000-7000-8000-00000000c013';
   f.requestSubmit(); return true; })()`);
-await until(`JSON.parse(localStorage.getItem('tt-outbox:v1:1')).observations.length === 2`, 12000);
-check("a second save is held beside it", (await kept())?.observations?.length === 2);
+await until(`JSON.parse(localStorage.getItem('tt-outbox:v2:1')).forms.length === 2`, 12000);
+check("a second save is held beside it", (await kept())?.forms?.length === 2);
 await until(`document.querySelector('#link-chip [data-link=held]').textContent.includes('2 held')`, 8000);
 check("  and the chip counts both", (await chip()) === "held: Offline · 2 held", await chip());
 await shot("held");
 
-// 3. The Pi comes back: what is held goes by itself.
+// 3. The server comes back: what is held goes by itself.
 await start();
-const landed = await until(`!localStorage.getItem('tt-outbox:v1:1') ||
-  JSON.parse(localStorage.getItem('tt-outbox:v1:1')).observations.every(e => e.refused)`, 20000);
-check("once the server answers, the outbox is pushed", landed);
+const landed = await until(`!localStorage.getItem('tt-outbox:v2:1') ||
+  JSON.parse(localStorage.getItem('tt-outbox:v2:1')).forms.every(e => e.refused)`, 20000);
+check("once the server answers, what is held is sent", landed);
 text = await card();
 check("  the good one is saved, and the page says so", /Saved to the server: Q2 · 254/.test(text), text.replace(/\n/g, " | "));
-check("  the other is refused with the server's reason", /Refused by the server: Q2 · 9999\. Not saved: team 9999 is not in 2026c13_qm2/.test(text));
-check("  and nothing is held any more", !/Held on this tablet/.test(text));
+check("  the other is shown as not taken, with a way to fix it", /Not saved: Q2 · 9999\. The server would not take it as it is\./.test(text) && /Open it to fix/.test(text));
+check("  and nothing is held any more", !/Held on this device/.test(text));
 const row = sql(`SELECT team_number, scouter_id, json_extract(payload, '$.notes') FROM observations WHERE client_record_id = '${recordId}'`);
-check("the Pi has the observation, as Sam's", row === "254|1|held while the Pi was down", row);
-check("  and the refusal waits for the lead scout", sql(`SELECT count(*) FROM refused_entries WHERE resolved_at IS NULL`) === "1");
+check("the server has the observation, as Sam's", row === "254|1|held while the server was down", row);
+check("  once, and nothing for the robot that was not in the match", sql(`SELECT count(*) FROM observations`) === "1");
 box = await kept();
-check("  the device keeps only the refused one", box?.observations?.length === 1 && !!box.observations[0].refused, JSON.stringify(box));
-check("  its draft is gone with it", (await evaluate(`Object.keys(localStorage).filter(k => k.startsWith('tt-draft:')).length`)) === 0);
+check("  the device keeps only the one not taken", box?.forms?.length === 1 && !!box.forms[0].refused, JSON.stringify(box));
+const fix = await evaluate(`document.querySelector('#outbox a.btn-primary[href*="team=9999"]')?.getAttribute('href')`);
+check("  its link opens that robot's form", fix === "/submission?event=2026c13&match=2026c13_qm2&team=9999", fix);
 await until(`!document.querySelector('#link-chip [data-link=held]') || document.querySelector('#link-chip [data-link=held]').hidden`, 8000);
 check("the chip leaves held", !["held", "offline"].includes(await chipKey()), await chip());
 await shot("landed");
-await evaluate(`document.querySelector('#outbox button').click()`);
-check("the refused one can be dismissed on the device", !(await kept()));
+await evaluate(`[...document.querySelectorAll('#outbox button')].find(b => /Throw it away/.test(b.textContent)).click()`);
+check("the one not taken can be thrown away on the device", !(await kept()));
 
-// 4. A session that ran out: the server answers with sign-in, so the save
-// is held and goes at once with the token.
+// 4. A session that ran out: the server answers with sign-in, so the save is
+// held, the scout is told to sign in, and it goes once they have.
 await go(`${lan}/submission?event=2026c13&match=2026c13_qm2&team=1678`);
 await fill("after the session ran out");
 await send("Network.deleteCookies", { name: "tt_session", url: lan });
 await evaluate(`document.getElementById('scout-form').requestSubmit()`);
+await until(`/Held on this device/.test(document.getElementById('outbox').innerText)`, 12000);
+text = await card();
+check("a lapsed session's save is held, and says to sign in", /Held on this device, not saved/.test(text) && /sign in again/.test(text), text.replace(/\n/g, " | "));
+check("  nothing reached the server as nobody", sql(`SELECT count(*) FROM observations WHERE team_number = 1678`) === "0");
+await send("Network.setCookie", { name: "tt_session", value: session, url: lan });
+await evaluate(`window.ttOutbox.flush()`);
 await until(`/Saved to the server/.test(document.getElementById('outbox').innerText)`, 12000);
 text = await card();
-check("a lapsed session's save lands with the token", /Saved to the server: Q2 · 1678/.test(text), text.replace(/\n/g, " | "));
+check("signed in again, it lands by itself", /Saved to the server: Q2 · 1678/.test(text), text.replace(/\n/g, " | "));
 const next = await evaluate(`document.querySelector('#outbox a.btn')?.getAttribute('href')`);
 check("  Continue goes where a save would have", next === "/submission?event=2026c13&match=2026c13_qm2&saved=1678", next);
 check("  recorded as Sam", sql(`SELECT scouter_id FROM observations WHERE team_number = 1678`) === "1");

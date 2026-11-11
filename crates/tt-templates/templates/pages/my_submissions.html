@@ -1,0 +1,46 @@
+{#
+  My submissions: everything the signed-in scout has recorded at this event,
+  newest first, with what a lead scout made of each. Read-only. A device that
+  trusts the server's certificate keeps a copy of this page (tt-web/src/saved.rs),
+  so a scout can read it with no server.
+#}
+{% extends "layout.html" %}
+{% block content %}
+<section class="card">
+  <div class="card-header"><h1>My submissions</h1></div>
+  <div class="card-body">
+    {% if event_name.is_empty() %}
+      <p class="muted">Pick an event at the top to see what you recorded there.</p>
+    {% else if unavailable %}
+      <p>Could not read your submissions. Reload to try again.</p>
+    {% else if items.is_empty() %}
+      <p class="muted">You have not recorded anything at {{ event_name }} yet.</p>
+    {% else %}
+      <p><strong>{{ items.len() }}</strong> recorded at {{ event_name }}, newest first. These are the ones the server has; a form the chip says is <em>held</em> is not here until it is sent.</p>
+    {% endif %}
+    <p><a class="back" href="/submission{{ nav.event.query() }}">Back to scouting</a></p>
+  </div>
+</section>
+
+{% for item in items %}
+  <details class="card">
+    <summary class="card-header">
+      <h2>{{ item.heading }}</h2>
+      <span class="badge {% if item.state == "approved" %}badge-teal{% else if item.state == "declined" %}badge-red{% else %}badge-gray{% endif %}">{{ item.state_label }}</span>
+      <span class="muted">{{ item.when }}</span>
+    </summary>
+    <div class="card-body">
+      {% if !item.reason.is_empty() %}<p class="alert alert-warning">Declined: {{ item.reason }}</p>{% endif %}
+      {% for group in item.answers %}
+        <h3>{{ group.label }}</h3>
+        <dl class="detail answers">
+          {% for answer in group.answers %}
+            <dt>{{ answer.label }}</dt>
+            <dd{% if answer.is_text %} class="text-answer"{% endif %}>{% if answer.hidden %}<span class="muted">Hidden</span>{% else %}{{ answer.value }}{% endif %}</dd>
+          {% endfor %}
+        </dl>
+      {% endfor %}
+    </div>
+  </details>
+{% endfor %}
+{% endblock %}

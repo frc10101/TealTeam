@@ -15,10 +15,8 @@ use tt_core::picklist::{Entry, PickDoc, Tag};
 use tt_core::record_id::uuid_v7;
 use tt_core::records::{Event, MatchRecord, Team, TeamEventStats};
 use tt_core::review::Decision;
-use tt_core::season::{Payload, Value};
 use tt_core::user::User;
 use tt_repo::{NewAssignment, NewObservation, NewUser, Repo};
-use tt_repo_sqlite::refused::NewRefusal;
 
 use super::{OTHER_TEAM, OUR_TEAM, PASSWORD, USERS};
 use crate::auth::hash_password;
@@ -30,8 +28,6 @@ pub const MATCHES: u32 = 21;
 pub const PLAYED: u32 = 10;
 /// The registered tablet's id, as its cookie carries it.
 pub const TABLET: &str = "dev-tablet-0001-stands-left";
-/// A match nobody scheduled, for the refused entries.
-pub const UNSCHEDULED: &str = "2026devevt_qm99";
 
 /// Fourteen teams: ours, the other team, and twelve made-up ones.
 pub fn roster() -> Vec<(i32, String)> {
@@ -88,25 +84,6 @@ fn record_id(counter: u64) -> String {
     let mut random = [0u8; 10];
     random[2..].copy_from_slice(&counter.to_be_bytes());
     uuid_v7(1_790_000_000_000 + counter, random)
-}
-
-fn payload(n: u32, note: &str) -> Payload {
-    let n = i64::from(n);
-    let position = ["left", "center", "right"][(n % 3) as usize];
-    let endgame = ["none", "partial", "full"][((n / 2) % 3) as usize];
-    [
-        ("starting_position", Value::Text(position.into())),
-        ("no_show", Value::Flag(false)),
-        ("auto_scored", Value::Count(n % 4)),
-        ("teleop_scored", Value::Count(4 + n % 9)),
-        ("endgame", Value::Text(endgame.into())),
-        ("broke_down", Value::Flag(n % 7 == 0)),
-        ("penalties", Value::Count(n % 2)),
-        ("notes", Value::Text(note.into())),
-    ]
-    .into_iter()
-    .map(|(k, v)| (k.to_string(), v))
-    .collect()
 }
 
 pub async fn seed(state: &AppState) -> anyhow::Result<()> {
@@ -209,8 +186,7 @@ pub async fn seed(state: &AppState) -> anyhow::Result<()> {
     // A tablet registered to a scout, and a scout signed out everywhere.
     let device = repo.touch_device(TABLET, Some(by("scout1")), now).await?;
     repo.rename_device(device.id, "Stands Left", now).await?;
-    repo.sign_out_everywhere(by("signedout").id, by("admin").id, now)
-        .await?;
+    repo.sign_out_everywhere(by("signedout").id).await?;
 
     // Observations in the played matches, and what the leads made of them.
     let mut counter = 0u64;
@@ -228,7 +204,7 @@ pub async fn seed(state: &AppState) -> anyhow::Result<()> {
             event_key: EVENT.into(),
             team_number: robot,
             alliance: record.alliance_of(robot).context("a robot in the match")?,
-            payload: payload(n, &note),
+            payload: state.season.sample_payload(u64::from(n), &note),
             schema_version: state.season.version,
             scouter_id: Some(scout.id),
             device_id: (scout.id == by("scout1").id).then_some(device.id),
@@ -298,27 +274,6 @@ pub async fn seed(state: &AppState) -> anyhow::Result<()> {
         }
     }
     repo.set_assignments(&assignments, lead, now).await?;
-
-    // Entries the Pi refused when they were pushed, waiting for a lead.
-    for (key, n) in [("scout2", 1u64), ("scout5", 2)] {
-        let scout = by(key);
-        let team = scout.team_number.unwrap_or_default();
-        let refusal = NewRefusal {
-            entry: tt_core::outbox::QueuedObservation {
-                client_record_id: record_id(1000 + n),
-                match_key: UNSCHEDULED.into(),
-                team_number: 3101,
-                payload: payload(3, &format!("{} refused", marker(team, 99, 3101))),
-                schema_version: state.season.version,
-                observed_at: now - TimeDelta::minutes(30),
-            },
-            scouter_id: Some(scout.id),
-            device_id: None,
-            submitting_team: scout.team_number,
-            reason: format!("Not saved: {UNSCHEDULED} is not on the schedule."),
-        };
-        repo.keep_refusal(&refusal, now).await?;
-    }
 
     // Each team's pick list.
     let list = |team: i32, picks: &[(i32, Option<Tag>, bool)], base: u64| {

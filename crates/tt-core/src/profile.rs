@@ -118,7 +118,7 @@ pub fn summarize(schema: &SeasonSchema, payloads: &[&Payload]) -> Vec<SectionSum
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::season::current_season;
+    use crate::season::fixture_season;
 
     fn payload(pairs: &[(&str, Value)]) -> Payload {
         pairs
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn a_choice_is_a_tally_most_common_first() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let observations = three();
         let refs: Vec<&Payload> = observations.iter().collect();
         let summary = summarize(&schema, &refs);
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn a_counter_is_its_average_and_best_and_a_toggle_is_how_often() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let observations = three();
         let refs: Vec<&Payload> = observations.iter().collect();
         let summary = summarize(&schema, &refs);
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn nothing_answered_is_none_not_zero_and_notes_are_not_summarised() {
-        let schema = current_season().unwrap();
+        let schema = fixture_season().unwrap();
         let summary = summarize(&schema, &[]);
         let auto = field(&summary, "Pieces scored in auto");
         assert_eq!((auto.answered, &auto.summary), (0, &None));
@@ -215,7 +215,7 @@ mod tests {
             payload(&[("starting_position", Value::Text("left".into()))]),
         ];
         let refs: Vec<&Payload> = observations.iter().collect();
-        let summary = summarize(&current_season().unwrap(), &refs);
+        let summary = summarize(&fixture_season().unwrap(), &refs);
         assert_eq!(
             field(&summary, "Starting position").summary,
             Some(Summary::Choice(vec![
@@ -232,7 +232,7 @@ mod tests {
             payload(&[("teleop_scored", Value::Count(5))]),
         ];
         let refs: Vec<&Payload> = observations.iter().collect();
-        let summary = summarize(&current_season().unwrap(), &refs);
+        let summary = summarize(&fixture_season().unwrap(), &refs);
         assert_eq!(
             field(&summary, "Pieces scored in teleop").summary,
             Some(Summary::Counter {
@@ -249,7 +249,7 @@ mod tests {
             payload(&[("broke_down", Value::Flag(false))]),
         ];
         let refs: Vec<&Payload> = observations.iter().collect();
-        let summary = summarize(&current_season().unwrap(), &refs);
+        let summary = summarize(&fixture_season().unwrap(), &refs);
         let broke = field(&summary, "Broke down or tipped");
         assert_eq!(
             (broke.answered, &broke.summary),

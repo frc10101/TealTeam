@@ -1,0 +1,47 @@
+{#
+  The paper scouting sheet: the season's form, to print (Ctrl+P) before an
+  event. One robot in one match per sheet. Made from the season file
+  (tt_templates::form_sections), so a new season needs no change here. The
+  nav and the buttons are left off the printed page (site.css, @media print).
+#}
+{% extends "layout.html" %}
+{% block content %}
+<section class="card no-print">
+  <div class="card-header"><h1>Paper scouting sheet</h1></div>
+  <div class="card-body stack">
+    <p>For when a Chromebook or the server is out of action. Print a stack before the event: one sheet is one robot in one match. Afterwards a lead scout types each sheet into the Scout page.</p>
+    <p><button class="btn btn-primary" type="button" onclick="window.print()">Print</button></p>
+  </div>
+</section>
+
+<section class="paper">
+  <h2>{{ season_name }} scouting sheet <small>form version {{ form_version }}</small></h2>
+  <p class="paper-who">
+    <span>Scout: <i></i></span>
+    <span>Match: <i></i></span>
+    <span>Team: <i></i></span>
+    <span>Red / Blue</span>
+  </p>
+  {% for section in sections %}
+    <h3>{{ section.label }}</h3>
+    {% for field in section.fields %}
+      <div class="paper-field">
+        <strong>{{ field.label }}{% if field.required %} *{% endif %}</strong>
+        {% match field.input %}
+          {% when crate::FormInput::Choice with { options } %}
+            <span class="paper-choices">{% for option in options %}<span>&#9744; {{ option.label }}</span>{% endfor %}</span>
+          {% when crate::FormInput::Counter with { min, max, value } %}
+            <span class="paper-count">Tally: <i></i> Total ({{ min }}–{{ max }}): <b></b></span>
+          {% when crate::FormInput::Toggle with { checked } %}
+            <span class="paper-choices"><span>&#9744; Yes</span></span>
+          {% when crate::FormInput::Text with { max_len, value } %}
+            <span class="paper-lines"><i></i><i></i><i></i></span>
+          {% when crate::FormInput::Withheld with { message } %}
+        {% endmatch %}
+        {% if !field.help.is_empty() %}<small>{{ field.help }}</small>{% endif %}
+      </div>
+    {% endfor %}
+  {% endfor %}
+  <p class="paper-foot">* must be answered</p>
+</section>
+{% endblock %}

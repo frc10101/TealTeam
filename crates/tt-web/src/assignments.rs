@@ -807,9 +807,9 @@ pub async fn rename_device(
     }
 }
 
-/// `POST /api/users/{id}/sign-out?event=` (T1): a tablet was lost, or a
-/// scout's handoff codes were photographed. Every session of theirs ends
-/// and every offline token they hold, on any tablet, is refused from now.
+/// `POST /api/users/{id}/sign-out?event=`: a tablet was lost, or someone
+/// left an account signed in. Every session of theirs ends, so each device
+/// asks for the password again.
 pub async fn sign_out_everywhere(
     state: &AppState,
     user: &User,
@@ -817,13 +817,9 @@ pub async fn sign_out_everywhere(
     id: i64,
 ) -> Outcome {
     let event = known_event(state, event_key).await?;
-    match state
-        .repo
-        .sign_out_everywhere(id, user.id, Utc::now())
-        .await
-    {
-        Ok(epoch) => {
-            info!(user = %user.email, signed_out = id, epoch, "signed out everywhere");
+    match state.repo.sign_out_everywhere(id).await {
+        Ok(sessions) => {
+            info!(user = %user.email, signed_out = id, sessions, "signed out everywhere");
             Ok(back_to_grid(&event, None, &Done::SignedOut, "tablets"))
         }
         Err(e) => {
