@@ -48,7 +48,7 @@ web app into three jobs:
 | --- | --- | --- |
 | **Model** | The data and the rules about it | Rules: `crates/tt-core`. Storage: `crates/tt-repo` (the `Repo` trait, the list of storage operations) and `crates/tt-repo-sqlite` (the SQLite version of it) |
 | **View** | Turning data into HTML | `crates/tt-templates`: one struct per page in `src/lib.rs` (and `admin.rs`, `coach.rs`, `graph.rs`, `notes.rs`, `picklist.rs`, `team.rs`), one template per page in `templates/pages/`, the shared frame in `templates/layout.html` |
-| **Controller** | Taking a request, deciding what to do | `crates/tt-web`: the router, the handlers, one feature module per area. `crates/tt-pages` builds the read-heavy pages from storage for it |
+| **Controller** | Taking a request, deciding what to do | `crates/tt-web`: the router, the handlers, one module per page or area, each holding what it reads from storage and how it fills in the template |
 
 ## The path of one request
 
@@ -76,14 +76,14 @@ Example: the lead scout opens one scouting form to review it,
 Every error page goes through `crates/tt-web/src/errors.rs`, so a person never
 sees a blank screen.
 
-Feature modules in `crates/tt-web/src/`: `accounts.rs`, `admin.rs`,
-`assignments.rs`, `events.rs`, `picklist.rs`, `ranking.rs`, `review.rs`,
-`scouting.rs`, `standings.rs`, `teams.rs`, `upstream.rs`, `backups.rs`,
-`saved.rs` (pages to keep offline), `shell.rs` (serves `sw.js` and
-`/offline`), `tls.rs`, `sync.rs` (the change feed and live stream), `dev/`
-(the fake-data server and its access checks). Page builders in
-`crates/tt-pages/src/`: `home.rs`, `teams.rs`, `notes.rs`, `graph.rs`,
-`compare.rs`, `coach.rs`, `scouting.rs`, `events.rs`.
+Modules in `crates/tt-web/src/`, one per page or area: `home.rs`,
+`teams.rs`, `notes.rs`, `graph.rs`, `compare.rs`, `coach.rs` (the drive
+coach page), `scouting.rs`, `events.rs` (which event a page is about),
+`accounts.rs`, `admin.rs`, `assignments.rs`, `picklist.rs`, `ranking.rs`,
+`review.rs`, `standings.rs`, `upstream.rs`, `backups.rs`, `saved.rs` (pages
+to keep offline), `shell.rs` (serves `sw.js` and `/offline`), `tls.rs`,
+`sync.rs` (the change feed and live stream), `dev/` (the fake-data server and
+its access checks).
 
 ## The pages
 

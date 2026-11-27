@@ -3,20 +3,17 @@
 //! Reads the local schedule and statistics only. The retired panel fetched the
 //! FIRST schedule live and was empty at every event without internet
 //! (REBUILD_SPEC.md 12.6).
-//!
-//! The device makes this page too (C6b), over its copy, for the team the copy
-//! was cut for. Both tables it reads come down from upstream to every device.
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
 use tt_core::connectivity::Freshness;
-use tt_repo::LocalRepo;
+use tt_repo::Repo;
 use tt_templates::{DriveCoachPage, Nav};
 
 use crate::events::EventContext;
 
 /// `team`'s matches at the event `context` selected, next first.
-pub async fn page<R: LocalRepo>(
+pub async fn page<R: Repo + Sync>(
     repo: &R,
     nav: Nav,
     team: Option<i32>,

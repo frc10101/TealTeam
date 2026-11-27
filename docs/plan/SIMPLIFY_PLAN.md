@@ -83,8 +83,8 @@ Each step ends with `./check.sh` passing and one commit.
   person's sessions".
 - [x] **5. Remove the browser client.** Delete `tt-client`; move `tt-pages`
   into `tt-web`; remove snapshot and pull; drop the wasm steps from
-  `check.sh`, CI and the deploy scripts. *(Done, except that `tt-pages`
-  stayed its own crate: see Results.)*
+  `check.sh`, CI and the deploy scripts. *(Done. `tt-pages` stayed its own
+  crate at first; it was folded into `tt-web` on 2026-11-27.)*
 - [x] **6. Saved pages.** A new, small `sw.js`; a server list of the pages to
   save for an event with a version stamp; an age banner on a saved page; a
   **My submissions** page.
@@ -151,8 +151,6 @@ Nothing was tried on a real Chromebook or phone.
 Not done yet, to finish these steps:
 
 - **My submissions** page (step 6).
-- `tt-pages` is still its own crate; folding it into `tt-web` is tidying, not
-  behaviour (step 5).
 - Leftovers that are dead but harmless: `tt_core::link`'s "needs review"
   state and `MatchChoice` in `tt-templates`; the `cfg(target_arch = "wasm32")`
   branches and wasm dependencies in `tt-upstream`; styles for the scanner and
@@ -204,6 +202,6 @@ browser checks (outbox 26, saved pages 19, Compare 17, assignments 15).
 `graph.mjs` and `update-banner.mjs` are still run by hand and are written
 against the 2026 form.
 
-Leftovers, harmless: `tt-pages` is still its own crate; `tt_core::link` has
+Leftovers, harmless: `tt_core::link` has
 an unused "needs review" state; `site.css` has styles for the removed scanner
 and QR codes; some comments cite removed features by their old IDs.

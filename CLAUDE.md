@@ -44,7 +44,6 @@ The root `Cargo.toml` has a comment describing each.
 | `crates/tt-repo` | The list of storage operations (the `Repo` trait) that the server calls. |
 | `crates/tt-repo-sqlite` | Storage: the SQLite database, its migrations, backups. |
 | `crates/tt-templates` | The pages: HTML templates (Askama) and the data each one needs. |
-| `crates/tt-pages` | Builds some pages from storage: home, teams, notes, Graph, Compare, the drive coach page, the scouting page. |
 | `crates/tt-upstream` | Fetching from FIRST and The Blue Alliance. |
 | `crates/tt-web` | The server: web addresses (routes), sign-in, handlers, saved pages, the browser scripts. |
 | `crates/tt-load` | The load test (many fake scouts saving at once). Not used at events. |
@@ -121,7 +120,7 @@ GitHub release.
 | Add or change one form field | [docs/guides/NEW_FORM_FIELD.md](docs/guides/NEW_FORM_FIELD.md) |
 | Set up the laptop server, run an event | [docs/guides/EVENT_SETUP.md](docs/guides/EVENT_SETUP.md) |
 | A page's text or layout | `crates/tt-templates/templates/pages/<page>.html` and its struct in `crates/tt-templates/src/` |
-| What a page shows | the feature module in `crates/tt-web/src/` (for example `review.rs`) or `crates/tt-pages/src/` |
+| What a page shows | the page's module in `crates/tt-web/src/` (for example `review.rs` or `teams.rs`) |
 | A rule (scoring, ranking, review, Compare) | `crates/tt-core/src/<rule>.rs`, with a unit test there |
 | A new web address | `router()` in `crates/tt-web/src/startup.rs`, a handler in `crates/tt-web/src/handlers.rs`, and a row in `routes()` in `crates/tt-web/src/dev/checks.rs` |
 | Make a read-only page readable offline | add its path to `SAVED_PATHS` and its address to `pages_for` in `crates/tt-web/src/saved.rs` |

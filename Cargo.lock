@@ -2568,18 +2568,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tt-pages"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "serde_json",
- "tracing",
- "tt-core",
- "tt-repo",
- "tt-templates",
-]
-
-[[package]]
 name = "tt-repo"
 version = "0.1.0"
 dependencies = [
@@ -2655,7 +2643,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tt-core",
- "tt-pages",
  "tt-repo",
  "tt-repo-sqlite",
  "tt-templates",

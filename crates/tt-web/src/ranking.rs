@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::convert::Infallible;
 
+use crate::teams::latest_scouted;
 use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::Utc;
@@ -11,7 +12,6 @@ use tt_core::connectivity::Freshness;
 use tt_core::ranking::{self, RankingRow, Scored, SortKey, WeightErrors};
 use tt_core::review::ReviewState;
 use tt_core::user::User;
-use tt_pages::teams::latest_scouted;
 use tt_repo::{Repo, StoredObservation};
 use tt_templates::{
     Nav, RankingView, RankingsPage, SortLink, THIN_BELOW, WeightGroup, WeightInput, WeightsPage,

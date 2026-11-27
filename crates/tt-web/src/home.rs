@@ -1,17 +1,13 @@
 //! The home page (U3): `/?event=…`. Who is signed in, and the selected
 //! event's card.
-//!
-//! The device makes it too (C6), for the team its copy was cut for. Made
-//! there, it says whose copy it is and links to the pages the device can
-//! make, rather than offering a sign-in the device cannot do.
 
 use tt_core::season::SeasonSchema;
-use tt_repo::LocalRepo;
+use tt_repo::Repo;
 use tt_templates::{HomePage, Nav};
 
 use crate::events::{self, EventContext};
 
-pub async fn page<R: LocalRepo>(
+pub async fn page<R: Repo + Sync>(
     repo: &R,
     season: &SeasonSchema,
     nav: Nav,

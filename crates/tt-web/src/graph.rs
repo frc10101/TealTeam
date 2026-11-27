@@ -10,8 +10,8 @@
 //! at the event, whoever's scouts recorded it. Notes are not numbers and are
 //! not here; they are U22's view.
 //!
-//! The device makes this page too (C6), over its copy. The script draws from
-//! the page's own data, so a chart works offline as it does online.
+//! The script draws from the page's own data, so a chart works the same from
+//! a phone's saved copy.
 
 use std::collections::HashMap;
 
@@ -23,7 +23,7 @@ use tt_core::graph::{self, DEFAULT_TEAMS, MAX_METRICS, MAX_TEAMS, Metric, POINTS
 use tt_core::ranking::{self, Scored};
 use tt_core::records::{Event, TeamEventStats};
 use tt_core::season::SeasonSchema;
-use tt_repo::{LocalRepo, StoredObservation};
+use tt_repo::{Repo, StoredObservation};
 use tt_templates::{Chip, GraphPage, Nav, TableRow, TeamTable};
 
 use crate::events::EventContext;
@@ -39,7 +39,7 @@ struct Loaded {
 
 /// The chart for the event `context` selected. `query` is a list, not a
 /// map: `team` and `metric` repeat.
-pub async fn page<R: LocalRepo>(
+pub async fn page<R: Repo + Sync>(
     repo: &R,
     schema: &SeasonSchema,
     nav: Nav,
@@ -433,4 +433,12 @@ fn source(
         (false, _) => " Nothing from The Blue Alliance has been synced yet.".to_string(),
     });
     said
+}
+
+/// `/graph` for `event_key`, showing `team` (U21).
+pub fn graph_href(event_key: &str, team: i32) -> String {
+    format!(
+        "/graph?event={event_key}&chosen=1&team={team}&metric={}",
+        tt_core::graph::POINTS
+    )
 }

@@ -13,7 +13,7 @@ use tt_core::connectivity::describe_age;
 use tt_core::graph::{self, POINTS};
 use tt_core::ranking::{self, Scored};
 use tt_core::season::{Payload, SeasonSchema};
-use tt_repo::LocalRepo;
+use tt_repo::Repo;
 use tt_templates::{
     AddOption, BoxPlot, Choice, CompareCell, CompareColumn, CompareGroup, ComparePage, CompareRow,
     Nav, team_href,
@@ -34,7 +34,7 @@ pub fn compare_href(event_key: &str, teams: &[i32]) -> String {
 /// a map: `team` repeats. Unless the URL says otherwise, the others are
 /// measured against `viewer_team` when it is among those chosen.
 #[allow(clippy::too_many_arguments)]
-pub async fn page<R: LocalRepo>(
+pub async fn page<R: Repo + Sync>(
     repo: &R,
     schema: &SeasonSchema,
     nav: Nav,

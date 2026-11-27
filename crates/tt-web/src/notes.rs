@@ -5,9 +5,6 @@
 //! the event's clock. Which notes are readable is U13's rule and nothing else;
 //! the filters only narrow that. Everything is in the URL, so a narrowed view
 //! can be bookmarked or linked to, as the team profile does.
-//!
-//! The device makes this page too (C6), over its copy, for the team the copy
-//! was cut for: the snapshot holds no other team's notes (S10).
 
 use std::collections::HashMap;
 
@@ -17,14 +14,14 @@ use tt_core::connectivity::describe_age;
 use tt_core::notes::{self, Filter, Notes, Order};
 use tt_core::records::MatchRecord;
 use tt_core::season::{FieldKind, SeasonSchema};
-use tt_repo::{LocalRepo, StoredObservation};
+use tt_repo::{Repo, StoredObservation};
 use tt_templates::{FilterOption, Nav, NoteEntry, NotesPage, team_href};
 
 use crate::events::EventContext;
 
 /// The notes `viewer_team` wrote at the event `context` selected, narrowed
 /// by `query`'s `team`, `scout`, `q`, and `order`.
-pub async fn page<R: LocalRepo>(
+pub async fn page<R: Repo + Sync>(
     repo: &R,
     season: &SeasonSchema,
     nav: Nav,
@@ -198,10 +195,15 @@ pub async fn page<R: LocalRepo>(
                 ago: recorded
                     .map(|at| describe_age(now - at))
                     .unwrap_or_default(),
-                filter_href: crate::notes_href(&event.key, o.team_number),
+                filter_href: notes_href(&event.key, o.team_number),
                 profile_href: team_href(&event.key, o.team_number),
             });
         }
     }
     page
+}
+
+/// `/notes` for `event_key`, filtered to `team` (U22).
+pub fn notes_href(event_key: &str, team: i32) -> String {
+    format!("/notes?event={event_key}&team={team}")
 }

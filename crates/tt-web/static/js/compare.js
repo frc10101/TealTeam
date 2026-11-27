@@ -11,7 +11,7 @@
 // its cell, and this script shows the chosen teams and works out what
 // depends on which are shown: the best in each row, the box plots' shared
 // scale, and the leads against the reference. The rules are the server's
-// (tt-pages/src/compare.rs, view_row; tt-core/src/compare.rs, Row::best) and
+// (tt-web/src/compare.rs, view_row; tt-core/src/compare.rs, Row::best) and
 // tests/browser/compare-saved.mjs holds this to the server's own page.
 (function () {
   "use strict";

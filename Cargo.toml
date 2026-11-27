@@ -18,8 +18,6 @@ default-members = ["crates/tt-web"]
 #   tt-repo         -- the list of things storage can be asked to do.
 #   tt-repo-sqlite  -- storage: the SQLite database. sqlx lives here only.
 #   tt-templates    -- the pages: Askama templates and what each one needs.
-#   tt-pages        -- builds pages from storage: home, teams, notes, graph,
-#                      compare, the drive coach and the scouting page.
 #   tt-upstream     -- the FIRST and TBA clients, and the sync loop.
 #   tt-web          -- the server. The only crate that knows about HTTP.
 #   tt-load         -- the load test.
@@ -29,7 +27,6 @@ tt-templates = { path = "crates/tt-templates" }
 tt-repo = { path = "crates/tt-repo" }
 tt-repo-sqlite = { path = "crates/tt-repo-sqlite" }
 tt-upstream = { path = "crates/tt-upstream" }
-tt-pages = { path = "crates/tt-pages" }
 
 anyhow = "1"
 askama = "0.16"

@@ -91,7 +91,7 @@ pub async fn home(
 ) -> Response {
     let (nav, context) = event_page(&state, user.as_ref(), requested.as_deref()).await;
     let team = user.as_ref().and_then(|u| u.team_number);
-    html(tt_pages::home::page(&*state.repo, &state.season, nav, team, &context).await)
+    html(crate::home::page(&*state.repo, &state.season, nav, team, &context).await)
 }
 
 /// Why a team number was refused, in words: "positive" is wrong for one that
@@ -673,7 +673,7 @@ pub async fn notes(
 ) -> Response {
     let (nav, context) = event_page(&state, Some(&user), requested.as_deref()).await;
     html(
-        tt_pages::notes::page(
+        crate::notes::page(
             &*state.repo,
             &state.season,
             nav,
@@ -698,7 +698,7 @@ pub async fn graph(
 ) -> Response {
     let (nav, context) = event_page(&state, Some(&user), requested.as_deref()).await;
     html(
-        tt_pages::graph::page(
+        crate::graph::page(
             &*state.repo,
             &state.season,
             nav,
@@ -722,7 +722,7 @@ pub async fn compare(
 ) -> Response {
     let (nav, context) = event_page(&state, Some(&user), requested.as_deref()).await;
     html(
-        tt_pages::compare::page(
+        crate::compare::page(
             &*state.repo,
             &state.season,
             nav,
@@ -1131,7 +1131,7 @@ pub async fn drive_coach(
     EventParam(requested): EventParam,
 ) -> Response {
     let (nav, context) = event_page(&state, Some(&user), requested.as_deref()).await;
-    html(tt_pages::coach::page(&*state.repo, nav, user.team_number, &context, Utc::now()).await)
+    html(crate::coach::page(&*state.repo, nav, user.team_number, &context, Utc::now()).await)
 }
 
 // ── Admin database viewer (U17) ─────────────────────────────────────────────
