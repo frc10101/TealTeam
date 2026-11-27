@@ -2,10 +2,10 @@
 name = "tt-pages"
 version = "0.1.0"
 edition = "2024"
-description = "Pages built from a Repo, the same on the server and in the service worker (C5)."
+description = "Builds some pages from storage: home, teams, notes, Graph, Compare, the drive coach page, the scouting page."
 
-# Compiles to wasm32: tt-client runs these in the service worker. No axum, no
-# sqlx, no chrono "clock": the caller passes `now`.
+# No axum, no sqlx, no chrono "clock": the caller passes `now`, so the pages
+# can be tested without a server or a database.
 [dependencies]
 tt-core = { workspace = true }
 tt-repo = { workspace = true }

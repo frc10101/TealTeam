@@ -2,7 +2,7 @@
 //!
 //! The retired binary found `static/` by walking up from its own location and
 //! the working directory. That worked under `cargo run` and from
-//! `target/release/`, but a binary copied to the Pi without the folder beside
+//! `target/release/`, but a binary copied to another machine without the folder beside
 //! it served a page with no CSS and no scripts, and said nothing. Migrations,
 //! the season, and the templates are already compiled in; now the assets are
 //! too, so the binary is the whole deploy (REBUILD_SPEC.md 10).
@@ -40,8 +40,6 @@ fn content_type(path: &str) -> &'static str {
         Some("png") => "image/png",
         Some("ico") => "image/x-icon",
         Some("woff2") => "font/woff2",
-        // The service worker's module (C5). Streaming compilation insists.
-        Some("wasm") => "application/wasm",
         Some("txt") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }

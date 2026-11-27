@@ -2,8 +2,7 @@
 //!
 //! Pure: types, deserialization, and the derivations that turn an upstream
 //! response into something the schema can hold. No HTTP — transport lives in
-//! `tt-upstream`, so these can be exercised against recorded payloads and, later,
-//! compiled to wasm32 so a client with signal can fetch upstream itself (S4).
+//! `tt-upstream`, so these can be exercised against recorded payloads.
 //!
 //! # Why the fallbacks exist
 //!

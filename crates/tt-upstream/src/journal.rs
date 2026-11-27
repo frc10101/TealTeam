@@ -1,11 +1,8 @@
 //! The `upstream` log's feed (S1).
 //!
 //! The clients hand every response with new content to a [`Recorder`], after
-//! it has parsed. They stay storage-free, because S4 compiles them to wasm32
-//! for the browser. On the server the recorder is [`journal`]: a channel into
-//! a task that appends to the `upstream` table. On a client it will be
-//! whatever builds the bundle it pushes to the Pi (S5), which appends the
-//! same rows there with its own `via`.
+//! it has parsed, so the clients themselves stay storage-free. The recorder is
+//! [`journal`]: a channel into a task that appends to the `upstream` table.
 //!
 //! The log sits beside the sync, not in its way: the sync still writes the
 //! tables the pages read, exactly as before. A full or failing log costs a

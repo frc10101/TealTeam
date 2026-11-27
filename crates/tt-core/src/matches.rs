@@ -29,7 +29,7 @@ pub const CURRENT_WINDOW: TimeDelta = TimeDelta::minutes(15);
 /// Classify a match by its scheduled start.
 ///
 /// `now` is a parameter rather than a call to `Utc::now()` so this crate stays
-/// clock-free and wasm-clean -- and so the boundaries are testable.
+/// clock-free -- and so the boundaries are testable.
 pub fn classify(scheduled: Option<DateTime<Utc>>, now: DateTime<Utc>) -> MatchStatus {
     let Some(scheduled) = scheduled else {
         return MatchStatus::Unscheduled;

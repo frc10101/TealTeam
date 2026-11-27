@@ -3,7 +3,7 @@
 > **Written before the simplification (2026-11-09), and partly out of date.**
 > Where this document describes a Raspberry Pi server, a browser-side
 > database, offline scouting, QR handoff, a downloadable page or anything
-> else that [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md) removed, it no longer
+> else that [SIMPLIFY_PLAN.md](../plan/SIMPLIFY_PLAN.md) removed, it no longer
 > applies: the simplify plan wins. For the system as it is, read
 > [../ARCHITECTURE.md](../ARCHITECTURE.md).
 
@@ -1338,4 +1338,4 @@ Decisions that need a human before Phase 2 starts.
 - [Leptos vs Yew vs Dioxus: Rust Frontend Framework Comparison 2026](https://reintech.io/blog/leptos-vs-yew-vs-dioxus-rust-frontend-framework-comparison-2026) — surveyed and not adopted; see "Explicitly deferred"
 - [`trait-variant`](https://crates.io/crates/trait-variant) — generating `Send` and non-`Send` variants of one async trait
 - [Go Wiki: WebAssembly](https://go.dev/wiki/WebAssembly) — background on wasm binary size, retained for comparison
-- Internal: [TIMEZONE_HANDLING.md](../reference/TIMEZONE_HANDLING.md). The other three cited here — `rust/tealteam-web/README.md`, `ARCHITECTURE.md`, `docs/PI_EVENT_BOOT.md` — were deleted with the ports on 2026-08-26; see [REBUILD_SPEC §13](REBUILD_SPEC.md#13-documents-that-survived).
+- Internal: [TIMEZONE_HANDLING.md](../reference/TIMEZONE_HANDLING.md). The other three cited here — `rust/tealteam-web/README.md`, `ARCHITECTURE.md`, `docs/PI_EVENT_BOOT.md` — were deleted with the ports on 2026-08-26; see [REBUILD_SPEC §13](../plan/REBUILD_SPEC.md#13-documents-that-survived).

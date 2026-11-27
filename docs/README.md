@@ -8,12 +8,12 @@ how the app is built. The rules for AI assistants are in
 | Folder | What is in it |
 | --- | --- |
 | [`guides/`](guides/) | Step-by-step walk-throughs: a new season, a new form field, event setup |
-| [`plan/`](plan/) | What the project is doing: the open work, the simplify plan, the older spec and refurbish plan |
+| [`plan/`](plan/) | What the project is doing: the open work, the simplify plan, the older spec |
 | [`design/`](design/) | One design document per larger feature |
 | [`event/`](event/) | The Docker reference for the event server |
 | [`dev/`](dev/) | Working on the code: the fake-data dev server, the load test |
 | [`reference/`](reference/) | Facts about the outside world (FIRST, TBA, timezones) that outlive any implementation |
-| [`legacy/`](legacy/) | History, not a guide to the code: the implementation retired on 2026-08-26, the full action-item history, the retired Raspberry Pi setup |
+| [`legacy/`](legacy/) | History, not a guide to the code: the implementation retired on 2026-08-26, the full action-item history, the refurbish plan, the retired Raspberry Pi setup |
 
 ## Find it fast
 
@@ -49,12 +49,9 @@ What the project is doing. Keep these current; if one is wrong, fix it.
 | **[ACTION_ITEMS.md](plan/ACTION_ITEMS.md)** | **The open work**: the first rehearsal, the hardware check, the 2026 form, the maintainer's decisions. The finished history is [legacy/ACTION_ITEMS_HISTORY.md](legacy/ACTION_ITEMS_HISTORY.md). |
 | **[SIMPLIFY_PLAN.md](plan/SIMPLIFY_PLAN.md)** | **The plan that made TealTeam what it is now**: the requirements, the design, what was removed and why, and (in Results) what was built. Where any other document disagrees, this wins. |
 | [REBUILD_SPEC.md](plan/REBUILD_SPEC.md) | The specification written before the simplification (parts about the Pi, the browser database and offline scouting are out of date): domain, full data model, complete route surface, business rules, upstream API behavior, front-end conventions, configuration, and §12 — the 13 defects not to repeat. Written so the app can be rebuilt from an empty directory. |
-| [REFURBISH_PLAN.md](plan/REFURBISH_PLAN.md) | The forward plan: what should be *different* — offline-first client, season-driven schemas, sync design, chat, and the reasoning behind each decision. |
-| [REFURBISH_NOTES.txt](plan/REFURBISH_NOTES.txt) | The team's raw notes, verbatim, that the refurbish plan was worked up from. Source material, not a decision record. |
-
 The spec is the *backward* record — what the app did and why. The refurbish plan
-was the *forward* one; much of its offline machinery has since been removed by
-the simplify plan, which wins over both.
+(now in [`legacy/`](legacy/REFURBISH_PLAN.md)) was the *forward* one; the simplify
+plan replaced it and wins over both.
 
 ## Feature designs — `design/`
 
@@ -106,6 +103,8 @@ one exists, a pointer to the live equivalent.
 | [TEALTEAM_OVERVIEW_SOURCE.md](legacy/TEALTEAM_OVERVIEW_SOURCE.md) | Dense synthesis of the pre-rebuild documentation corpus |
 | [ACTION_ITEMS_HISTORY.md](legacy/ACTION_ITEMS_HISTORY.md) | The full action-item list up to 2026-11-09: every item, its notes and test results, the decisions. History, not a to-do list |
 | [SCOUTING_ASSISTANT.md](legacy/SCOUTING_ASSISTANT.md) | Design of a question box that answers from our data. Never built in this code |
+| [REFURBISH_PLAN.md](legacy/REFURBISH_PLAN.md) | The plan before the simplification: offline-first client, season-driven schemas, sync design, chat. Replaced by [SIMPLIFY_PLAN.md](plan/SIMPLIFY_PLAN.md) on 2026-11-09 |
+| [REFURBISH_NOTES.txt](legacy/REFURBISH_NOTES.txt) | The team's raw notes, verbatim, that the refurbish plan was worked up from |
 | [pi/](legacy/pi/) | The Raspberry Pi server's guides and scripts, retired 2026-11-09 |
 
 ## Adding a document

@@ -38,17 +38,14 @@ argon2 = "0.5"
 axum = "0.8"
 axum-extra = { version = "0.10", features = ["cookie"] }
 futures-util = { version = "0.3", default-features = false }
-# Reading a query string in the service worker's pages (C5), as axum's
-# `Query` does on the server.
-form_urlencoded = "1"
 base64 = "0.22"
 rand = "0.9"
-# rustls, never OpenSSL: the release binary must have no system TLS dependency
-# on a Raspberry Pi.
+# rustls, never OpenSSL: the release binary must have no system TLS dependency,
+# so it runs in the slim Docker image as it is.
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 chrono = { version = "0.4", default-features = false, features = ["serde"] }
-# The IANA database, compiled in: an event's zone must resolve on a Pi with
-# no /usr/share/zoneinfo, and in a browser (Q5).
+# The IANA database, compiled in: an event's zone must resolve even where the
+# machine has no /usr/share/zoneinfo (Q5).
 chrono-tz = { version = "0.9", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -60,8 +57,7 @@ tower-http = { version = "0.7", features = ["trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 trait-variant = "0.1"
-# The pick list's CRDT (L14). Pure Rust and wasm-clean, so a browser replica
-# merges the same way the server does.
+# The pick list's CRDT (L14): two lead scouts' edits merge instead of one losing.
 yrs = "0.28"
 
 [profile.release]

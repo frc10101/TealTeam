@@ -5,11 +5,9 @@
 //! orchestration only. That split exists so the deserializers can be tested
 //! against recorded payloads without a network.
 //!
-//! The clients compile to wasm32 too (S4), so a browser that has signal fetches
-//! upstream itself and hands the Pi a bundle. reqwest runs over `fetch` there,
-//! and both APIs answer a browser directly. The sync loop and the journal stay
-//! on the server: they need tokio's timers and a [`Repo`](tt_repo::Repo) to
-//! write to.
+//! It runs on the server only, at the shop before the event: the event network
+//! has no internet. The sync loop and the journal need tokio's timers and a
+//! [`Repo`](tt_repo::Repo) to write to.
 
 pub mod first;
 pub mod journal;

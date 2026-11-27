@@ -1,7 +1,7 @@
 //! People, their capabilities, and their sessions.
 //!
 //! Pure types and rules only. Password hashing lives in the server crate --
-//! Argon2 is expensive by design and has no business in a wasm bundle.
+//! Argon2 is expensive by design and belongs on the server.
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};

@@ -1,11 +1,15 @@
 TealTeam -- refurbish notes (raw)
 =================================
 
+HISTORICAL. These notes led to the refurbish plan, which the simplify plan
+(docs/plan/SIMPLIFY_PLAN.md) replaced on 2026-11-09. Much of what they ask
+for, such as offline scouting, was built and then removed on purpose.
+
 The team's original notes on what was wrong with the retired app and what to do
 about it, kept verbatim: typos, shorthand, and all. Formerly
 RefurbishInstructions.txt at the repository root.
 
-These are the SOURCE. The worked-up version is REFURBISH_PLAN.md, and the list
+These are the SOURCE. The worked-up version is REFURBISH_PLAN.md (beside this file), and the list
 of work actually derived from it is docs/legacy/ACTION_ITEMS_HISTORY.md. Read either of those to
 decide anything; read this one to see what was originally meant.
 

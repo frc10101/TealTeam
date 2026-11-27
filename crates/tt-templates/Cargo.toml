@@ -2,7 +2,7 @@
 name = "tt-templates"
 version = "0.1.0"
 edition = "2024"
-description = "Askama templates and view models. Compiles to wasm32 so rendering can move browser-side."
+description = "The pages: Askama HTML templates and the data each one needs."
 
 [dependencies]
 tt-core = { workspace = true }

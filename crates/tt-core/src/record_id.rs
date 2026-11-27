@@ -9,8 +9,8 @@
 //! bits, so ids from different devices never collide and still sort in roughly
 //! the order they were made.
 //!
-//! The clock and the randomness are parameters, not calls, so this module stays
-//! wasm-clean and a browser client can mint ids with exactly the same code.
+//! The clock and the randomness are parameters, not calls, so a test can pin
+//! both and get the same id every time.
 
 /// Format a UUIDv7 from a Unix time in milliseconds and ten random bytes.
 pub fn uuid_v7(unix_ms: u64, random: [u8; 10]) -> String {
