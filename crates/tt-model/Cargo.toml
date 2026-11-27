@@ -1,8 +1,8 @@
 [package]
-name = "tt-rules"
+name = "tt-model"
 version = "0.1.0"
 edition = "2024"
-description = "The rules: the season form, scoring, ranking, review, assignments, Compare. No database, no web."
+description = "The model (the M in MVC): what the data is (events, teams, matches, users, the season form) and the rules about it (scoring, ranking, review, assignments, Compare). No database, no web."
 
 [dependencies]
 chrono = { workspace = true }

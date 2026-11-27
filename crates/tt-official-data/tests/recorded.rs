@@ -34,12 +34,12 @@ use axum::Router;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::routing::get;
+use tt_model::matches::CompLevel;
+use tt_model::records::{Event, Team};
 use tt_official_data::Uplink;
 use tt_official_data::first::{EventFilters, FirstClient};
 use tt_official_data::sync;
 use tt_official_data::tba::TbaClient;
-use tt_rules::matches::CompLevel;
-use tt_rules::records::{Event, Team};
 use tt_storage::Repo;
 use tt_storage::SqliteRepo;
 

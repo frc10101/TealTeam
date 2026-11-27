@@ -2,9 +2,9 @@
 //! drawn from the season file.
 
 use askama::Template;
-use tt_rules::form::{FormErrors, RawAnswers, input_name, is_on};
-use tt_rules::records::MatchRecord;
-use tt_rules::season::{FieldKind, SeasonSchema};
+use tt_model::form::{FormErrors, RawAnswers, input_name, is_on};
+use tt_model::records::MatchRecord;
+use tt_model::season::{FieldKind, SeasonSchema};
 
 use crate::*;
 
@@ -422,10 +422,10 @@ pub fn form_sections(
 mod tests {
     use super::*;
     use crate::tests::{nav, scheduled};
-    use tt_rules::user::Roles;
+    use tt_model::user::Roles;
 
     fn season() -> SeasonSchema {
-        tt_rules::season::fixture_season().expect("shipped schema")
+        tt_model::season::fixture_season().expect("shipped schema")
     }
 
     fn scouting_page(picker: Option<MatchPicker>, form: Option<ScoutForm>) -> String {
@@ -556,7 +556,7 @@ mod tests {
         errors
             .fields
             .insert("teleop_scored".into(), "Must be between 0 and 60.".into());
-        errors.form.push(tt_rules::form::STALE_FORM.into());
+        errors.form.push(tt_model::form::STALE_FORM.into());
         let draft = Draft {
             record_id: "0191f7ac-1234-7000-8000-000000000001".into(),
             answers: answers(&[

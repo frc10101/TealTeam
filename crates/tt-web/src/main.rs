@@ -1,7 +1,7 @@
 //! TealTeam server binary.
 //!
 //! The only crate that knows about HTTP. Everything it serves comes from
-//! `tt-rules` (domain), `tt-templates` (rendering), and a `Repo` implementation
+//! `tt-model` (domain), `tt-templates` (rendering), and a `Repo` implementation
 //! (storage) -- so that when handlers move into a service worker later, the
 //! pieces they depend on come along and this crate stays behind.
 //!
@@ -56,7 +56,7 @@ commands:
               database and say what is in it. The restore test.
   check-season [file]
               read a season file (default: the one built into this program,
-              crates/tt-rules/seasons/season.json) and say in plain words what
+              crates/tt-model/seasons/season.json) and say in plain words what
               form it makes, or what is wrong with it. Changes nothing.
   dev [--fresh] [--check] [--port N]
               a throwaway server on fake data in ./dev-data: every role, two
@@ -106,7 +106,7 @@ impl Command {
 /// safe to run anywhere, any time.
 fn check_season(file: Option<PathBuf>) -> anyhow::Result<()> {
     use anyhow::Context;
-    use tt_rules::season::{CURRENT_SEASON_JSON, SeasonSchema};
+    use tt_model::season::{CURRENT_SEASON_JSON, SeasonSchema};
 
     let (json, named) = match &file {
         Some(path) => (

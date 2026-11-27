@@ -12,12 +12,12 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_rules::age::{Freshness, describe_age};
-use tt_rules::notes::{self, Notes};
-use tt_rules::profile;
-use tt_rules::records::MatchRecord;
-use tt_rules::season::{FieldKind, Payload, SeasonSchema};
-use tt_rules::user::User;
+use tt_model::age::{Freshness, describe_age};
+use tt_model::notes::{self, Notes};
+use tt_model::profile;
+use tt_model::records::MatchRecord;
+use tt_model::season::{FieldKind, Payload, SeasonSchema};
+use tt_model::user::User;
 use tt_storage::{Repo, StoredObservation};
 use tt_templates::{
     EventLink, Nav, NoteLine, RosterEntry, TeamAtEvent, TeamCard, TeamMatchLine, TeamPage,

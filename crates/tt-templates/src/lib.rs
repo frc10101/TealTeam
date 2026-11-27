@@ -44,9 +44,9 @@ pub use team::{
     EventLink, NoteLine, StatLine, SummaryLine, SummarySection, TeamAtEvent, TeamCard,
     TeamMatchLine, TeamPage, stat_lines, summary_sections, team_href,
 };
-use tt_rules::link::Link;
-use tt_rules::records::{Event, MatchRecord, Team};
-use tt_rules::user::User;
+use tt_model::link::Link;
+use tt_model::records::{Event, MatchRecord, Team};
+use tt_model::user::User;
 
 /// A template failed to render.
 ///
@@ -147,7 +147,7 @@ impl Nav {
 /// The connection chip (I11): this device's link to the server.
 ///
 /// Every state `static/js/link.js` may switch to is rendered, one shown and the
-/// rest hidden, so the words stay in `tt_rules::link` and the script only picks
+/// rest hidden, so the words stay in `tt_model::link` and the script only picks
 /// one. Without the script the chip says Synced, or how many refused entries
 /// wait for a lead (C10b), which is true of a page that just came from the
 /// server.
@@ -165,7 +165,7 @@ pub struct LinkChip {
     pub shown: bool,
     /// Where tapping it goes, before the page's event; empty when nowhere.
     pub href: &'static str,
-    /// The label and meaning have `tt_rules::link::COUNT` where the script
+    /// The label and meaning have `tt_model::link::COUNT` where the script
     /// puts a number (C13's held entries).
     pub counted: bool,
 }
@@ -646,7 +646,7 @@ pub struct ReviewPage {
     /// `"Declined by Kim, 2 minutes ago: that was 1678"`, or `"Put back to
     /// waiting by Kim, ..."` after an undo. Empty while never reviewed.
     pub verdict: String,
-    pub answers: Vec<tt_rules::review::AnswerGroup>,
+    pub answers: Vec<tt_model::review::AnswerGroup>,
     /// Said in place of notes held back from this viewer (U13): whose they
     /// are, e.g. "Only scouts on team 10101 can read these notes."
     pub hidden_notes: String,
@@ -705,7 +705,7 @@ pub struct MySubmission {
     pub state_label: &'static str,
     /// Why a lead declined it. Empty otherwise.
     pub reason: String,
-    pub answers: Vec<tt_rules::review::AnswerGroup>,
+    pub answers: Vec<tt_model::review::AnswerGroup>,
 }
 
 /// A scout's record that the lead scout declined, and how to answer it (L10).
@@ -763,7 +763,7 @@ pub struct AccountPage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tt_rules::user::Roles;
+    use tt_model::user::Roles;
 
     fn user(name: &str, roles: Roles) -> User {
         User {
@@ -1030,7 +1030,7 @@ mod tests {
         MatchRecord {
             key: format!("2026mabil_qm{number}"),
             event_key: "2026mabil".into(),
-            comp_level: tt_rules::matches::CompLevel::Qualification,
+            comp_level: tt_model::matches::CompLevel::Qualification,
             set_number: 1,
             match_number: number,
             red: [Some(10101), Some(254), None],

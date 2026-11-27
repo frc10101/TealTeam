@@ -5,7 +5,7 @@ edition = "2024"
 description = "The pre-season load test (Q3): simulated scouts against a real tt-web, with faults injected."
 
 [dependencies]
-tt-rules = { workspace = true }
+tt-model = { workspace = true }
 tt-storage = { workspace = true }
 
 anyhow = { workspace = true }

@@ -14,7 +14,7 @@
 use crate::Result;
 use chrono::{DateTime, Utc};
 use sqlx::Row;
-use tt_rules::user::Roles;
+use tt_model::user::Roles;
 
 use crate::SqliteRepo;
 use crate::users::{from_sql, query_err, to_sql};

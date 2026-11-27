@@ -575,7 +575,7 @@ async fn a_pass_that_overruns_its_budget_stops_and_says_so() {
 async fn waking_the_loop_runs_a_pass_now_rather_than_after_its_pause() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
-    use tt_rules::records::Event;
+    use tt_model::records::Event;
 
     let base = stub_server().await;
     let repo = Arc::new(repo().await);

@@ -1,6 +1,6 @@
 //! The `Repo` trait: everything the server can ask storage to do.
 //!
-//! [`tt_rules`] never learns what a database is. A handler asks a `Repo` for
+//! [`tt_model`] never learns what a database is. A handler asks a `Repo` for
 //! data, and [`SqliteRepo`](crate::SqliteRepo) answers it.
 //!
 //! # Why `trait_variant`
@@ -11,13 +11,13 @@
 
 use chrono::{DateTime, Utc};
 use thiserror::Error;
-use tt_rules::assignments::{AssigneeKey, Assignment, Sighting};
-use tt_rules::picklist::Entry;
-use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
-use tt_rules::review::{Decision, ReviewState};
-use tt_rules::season::{Payload, WeightOverrides};
-use tt_rules::standings::Standing;
-use tt_rules::user::{Roles, Session, User};
+use tt_model::assignments::{AssigneeKey, Assignment, Sighting};
+use tt_model::picklist::Entry;
+use tt_model::records::{Event, MatchRecord, Team, TeamEventStats};
+use tt_model::review::{Decision, ReviewState};
+use tt_model::season::{Payload, WeightOverrides};
+use tt_model::standings::Standing;
+use tt_model::user::{Roles, Session, User};
 
 /// Anything that can go wrong reaching storage.
 ///
@@ -74,7 +74,7 @@ impl Health {
 /// Everything needed to create an account.
 #[derive(Debug, Clone)]
 pub struct NewUser {
-    /// Already normalised and validated by `tt_rules::user::validate_email`.
+    /// Already normalised and validated by `tt_model::user::validate_email`.
     pub email: String,
     pub name: String,
     /// Already hashed. The trait never sees a plaintext password.

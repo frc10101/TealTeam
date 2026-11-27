@@ -26,7 +26,7 @@ use axum::response::{Html, IntoResponse};
 use axum::routing::get;
 use std::sync::Arc;
 use tracing::{info, warn};
-use tt_rules::season::{self, SeasonSchema};
+use tt_model::season::{self, SeasonSchema};
 use tt_storage::SqliteRepo;
 use tt_storage::{Health, Repo};
 use tt_templates::{HealthPage, Page};

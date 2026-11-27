@@ -9,13 +9,13 @@
 
 use anyhow::Context;
 use chrono::{TimeDelta, Utc};
-use tt_rules::assignments::AssigneeKey;
-use tt_rules::matches::CompLevel;
-use tt_rules::picklist::{Entry, PickDoc, Tag};
-use tt_rules::record_id::uuid_v7;
-use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
-use tt_rules::review::Decision;
-use tt_rules::user::User;
+use tt_model::assignments::AssigneeKey;
+use tt_model::matches::CompLevel;
+use tt_model::picklist::{Entry, PickDoc, Tag};
+use tt_model::record_id::uuid_v7;
+use tt_model::records::{Event, MatchRecord, Team, TeamEventStats};
+use tt_model::review::Decision;
+use tt_model::user::User;
 use tt_storage::{NewAssignment, NewObservation, NewUser, Repo};
 
 use super::{OTHER_TEAM, OUR_TEAM, PASSWORD, USERS};

@@ -32,8 +32,8 @@ use axum::http::{HeaderValue, Request, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use tracing::{info, warn};
-use tt_rules::season;
-use tt_rules::user::Roles;
+use tt_model::season;
+use tt_model::user::Roles;
 use tt_storage::SqliteRepo;
 
 use crate::startup::{self, AppState};

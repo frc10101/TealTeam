@@ -12,8 +12,8 @@
 use crate::Result;
 use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::Row;
-use tt_rules::matches::CompLevel;
-use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
+use tt_model::matches::CompLevel;
+use tt_model::records::{Event, MatchRecord, Team, TeamEventStats};
 
 use crate::SqliteRepo;
 use crate::users::{from_sql, query_err, to_sql};

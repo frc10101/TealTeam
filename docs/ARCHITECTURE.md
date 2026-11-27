@@ -46,8 +46,8 @@ web app into three jobs:
 
 | MVC part | Job | Where it lives here |
 | --- | --- | --- |
-| **Model** | The data and the rules about it | Rules: `crates/tt-rules`. Storage: `crates/tt-storage` (the SQLite database, and the `Repo` trait in `src/repo.rs`, the list of storage operations) |
-| **View** | Turning data into HTML | `crates/tt-templates`: one struct per page in `src/lib.rs` (and `admin.rs`, `coach.rs`, `graph.rs`, `notes.rs`, `picklist.rs`, `team.rs`), one template per page in `templates/pages/`, the shared frame in `templates/layout.html` |
+| **Model** | What the data is, and the rules about it | `crates/tt-model`: events, teams, matches, users and the season form, and the rules for scoring, ranking, review, assignments and Compare. Kept by `crates/tt-storage` (the SQLite database, and the `Repo` trait in `src/repo.rs`, the list of storage operations); official data comes in through `crates/tt-official-data` |
+| **View** | Turning data into HTML | `crates/tt-templates`: one struct per page, in its own file for the bigger pages (`assignments.rs`, `scouting.rs`, `team.rs`, `coach.rs`, ...) and in `src/lib.rs` for the rest; one template per page in `templates/pages/`; the shared frame in `templates/layout.html` |
 | **Controller** | Taking a request, deciding what to do | `crates/tt-web`: the router, the handlers, one module per page or area, each holding what it reads from storage and how it fills in the template |
 
 ## The path of one request
@@ -65,8 +65,8 @@ Example: the lead scout opens one scouting form to review it,
    gathers what the page needs.
 4. **Storage.** `review.rs` asks `state.repo` (a `SqliteRepo`, from
    `crates/tt-storage/src/`) for the stored observation.
-5. **Rules.** It hands the answers to `tt_rules::review::answers`
-   (`crates/tt-rules/src/review.rs`), which puts them in form order using the
+5. **Rules.** It hands the answers to `tt_model::review::answers`
+   (`crates/tt-model/src/review.rs`), which puts them in form order using the
    season file.
 6. **Template.** It fills a `ReviewPage` struct (`crates/tt-templates/src/lib.rs`)
    and renders `templates/pages/review.html`.
@@ -125,8 +125,8 @@ of the removed offline machinery).
 ## The scouting form is data
 
 The form is described by the **season file**,
-`crates/tt-rules/seasons/season.json`, compiled into the program
-(`CURRENT_SEASON_JSON` in `crates/tt-rules/src/season.rs`). It lists sections,
+`crates/tt-model/seasons/season.json`, compiled into the program
+(`CURRENT_SEASON_JSON` in `crates/tt-model/src/season.rs`). It lists sections,
 and in each section the fields, in the order a scout fills them in. Field
 types are `select` (pick one), `counter` (a number with + and -), `toggle`
 (yes/no) and `text`. Options and counters carry points, so the same file is
@@ -137,20 +137,20 @@ From that one file:
 
 - the form is drawn (`tt_templates` `ScoutForm`, `templates/form_field.html`),
   and so is the paper sheet (`/paper`);
-- a posted form is read back into answers (`tt_rules::form`), with one message
+- a posted form is read back into answers (`tt_model::form`), with one message
   per field when something is wrong;
 - the answers are checked (`SeasonSchema::validate_payload`) and stored in
   `observations.payload` as JSON, with the file's `version` in
   `observations.schema_version`;
 - scores, rankings, Graph, Compare and team pages are worked out
-  (`SeasonSchema::score`, `tt_rules::ranking`, `tt_rules::graph`,
-  `tt_rules::compare`, `tt_rules::profile`). **These count only observations on
+  (`SeasonSchema::score`, `tt_model::ranking`, `tt_model::graph`,
+  `tt_model::compare`, `tt_model::profile`). **These count only observations on
   the current version**, so answers from an older form never get mixed in.
   The review page still shows every answer, old fields included.
 
 `tt-web check-season [file]` prints the form a file makes in plain words, or
 what is wrong with it. Tests use a frozen copy,
-`crates/tt-rules/seasons/fixture.json`; the fake-data server and the load test
+`crates/tt-model/seasons/fixture.json`; the fake-data server and the load test
 make answers for whatever the season asks (`SeasonSchema::sample_payload`).
 So a new season needs no Rust change. How to change it:
 [guides/NEW_SEASON.md](guides/NEW_SEASON.md) and
@@ -225,10 +225,10 @@ To make another read-only page available offline: add its path to
 
 - Passwords are hashed with Argon2id (`crates/tt-web/src/auth.rs`). A session
   cookie (`tt_session`) lasts 7 days, the whole event
-  (`tt_rules::user::SESSION_DURATION`).
+  (`tt_model::user::SESSION_DURATION`).
 - The **first account made on a fresh server is the admin.** Admins set
   everyone else's roles on `/admin/users`.
-- Roles (`tt_rules::user::Roles`): everyone is a **scout**; **lead scout**
+- Roles (`tt_model::user::Roles`): everyone is a **scout**; **lead scout**
   (assign, review, rankings, point values); **coach** (drive coach page);
   **admin** (accounts, the database viewer `/admin/db`). Lead scouts and
   coaches together may edit the pick list (`Strategist`).

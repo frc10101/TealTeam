@@ -5,7 +5,7 @@ edition = "2024"
 description = "axum server binary. The only crate that knows about HTTP."
 
 [dependencies]
-tt-rules = { workspace = true }
+tt-model = { workspace = true }
 tt-templates = { workspace = true }
 tt-storage = { workspace = true }
 tt-official-data = { workspace = true }

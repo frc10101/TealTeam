@@ -7,8 +7,8 @@
 //! yet" and "an OPR of 0.0" are different facts (REBUILD_SPEC.md 5.4).
 
 use askama::Template;
-use tt_rules::profile::{SectionSummary, Summary};
-use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
+use tt_model::profile::{SectionSummary, Summary};
+use tt_model::records::{Event, MatchRecord, Team, TeamEventStats};
 
 use crate::{Nav, RosterEntry, scout_href};
 
@@ -336,8 +336,8 @@ impl TeamMatchLine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tt_rules::matches::CompLevel;
-    use tt_rules::profile::FieldSummary;
+    use tt_model::matches::CompLevel;
+    use tt_model::profile::FieldSummary;
 
     #[test]
     fn absent_statistics_are_dashes_and_none_at_all_is_empty() {

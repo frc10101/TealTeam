@@ -2,7 +2,7 @@
 //!
 //! `GET /pick-list?event=` shows the viewer's team's list; `POST
 //! /api/pick-list?event=` makes one change to it. What a change does is
-//! `tt_rules::picklist::PickDoc::apply`, and the update it makes is merged into
+//! `tt_model::picklist::PickDoc::apply`, and the update it makes is merged into
 //! the stored list (`Repo::merge_pick_list`), so a change someone else made in
 //! between is kept too (L14). `/api/pick-list/doc?event=` exchanges a whole
 //! copy of the list, for one kept on a device.
@@ -14,8 +14,8 @@ use std::collections::HashMap;
 
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_rules::picklist::{Edit, PickDoc, Tag};
-use tt_rules::user::User;
+use tt_model::picklist::{Edit, PickDoc, Tag};
+use tt_model::user::User;
 use tt_storage::Repo;
 use tt_templates::{Candidate, Nav, PickListPage, PickRow, TagOption, team_href};
 
@@ -142,7 +142,7 @@ pub async fn page(
         .collect();
     page.crossed = list.iter().filter(|e| e.crossed).count();
 
-    let mut candidates: Vec<&tt_rules::records::Team> = roster
+    let mut candidates: Vec<&tt_model::records::Team> = roster
         .iter()
         .filter(|t| !list.iter().any(|e| e.team_number == t.number))
         .collect();

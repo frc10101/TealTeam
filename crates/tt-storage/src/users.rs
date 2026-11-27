@@ -3,7 +3,7 @@
 use crate::{Credentials, Device, NewUser, RepoError, Result, Scout};
 use chrono::{DateTime, Utc};
 use sqlx::Row;
-use tt_rules::user::{Roles, Session, User};
+use tt_model::user::{Roles, Session, User};
 
 use crate::SqliteRepo;
 

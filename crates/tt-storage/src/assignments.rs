@@ -5,7 +5,7 @@
 use crate::{Device, NewAssignment, Result};
 use chrono::{DateTime, Utc};
 use sqlx::Row;
-use tt_rules::assignments::{Assignee, AssigneeKey, Assignment};
+use tt_model::assignments::{Assignee, AssigneeKey, Assignment};
 
 use crate::SqliteRepo;
 use crate::users::{from_sql, query_err, to_sql};
@@ -162,9 +162,9 @@ mod tests {
     use super::*;
     use crate::{NewUser, Repo};
     use chrono::Utc;
-    use tt_rules::matches::CompLevel;
-    use tt_rules::records::{Event, MatchRecord, Team};
-    use tt_rules::user::Roles;
+    use tt_model::matches::CompLevel;
+    use tt_model::records::{Event, MatchRecord, Team};
+    use tt_model::user::Roles;
 
     fn event(key: &str) -> Event {
         Event {

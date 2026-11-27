@@ -8,11 +8,11 @@ use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_rules::age::describe_age;
-use tt_rules::compare::{self, Better, Cell, DEFAULT_TEAMS, MAX_TEAMS, THIN, TeamMatches, Window};
-use tt_rules::graph::{self, POINTS};
-use tt_rules::ranking::{self, Scored};
-use tt_rules::season::{Payload, SeasonSchema};
+use tt_model::age::describe_age;
+use tt_model::compare::{self, Better, Cell, DEFAULT_TEAMS, MAX_TEAMS, THIN, TeamMatches, Window};
+use tt_model::graph::{self, POINTS};
+use tt_model::ranking::{self, Scored};
+use tt_model::season::{Payload, SeasonSchema};
 use tt_storage::Repo;
 use tt_templates::{
     AddOption, BoxPlot, Choice, CompareCell, CompareColumn, CompareGroup, ComparePage, CompareRow,
@@ -543,7 +543,7 @@ fn source(
     counted: usize,
     older: usize,
     waiting: usize,
-    stats: &[tt_rules::records::TeamEventStats],
+    stats: &[tt_model::records::TeamEventStats],
     now: DateTime<Utc>,
 ) -> String {
     let mut said = format!(

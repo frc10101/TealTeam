@@ -1,7 +1,7 @@
 # Add or change one form field after the season has started
 
 The scouting form comes from the **season file**,
-`crates/tt-rules/seasons/season.json` (see [NEW_SEASON.md](NEW_SEASON.md) for
+`crates/tt-model/seasons/season.json` (see [NEW_SEASON.md](NEW_SEASON.md) for
 what is in it). Scouts have already saved forms. This guide is about changing
 the file without spoiling those. Never edit `seasons/fixture.json`: it is the
 tests' frozen copy, not the form the app runs.
@@ -13,7 +13,7 @@ I want to change the scouting form: ____ (say what to add or change, and why).
 Follow docs/guides/NEW_FORM_FIELD.md with me. I am not a programmer: explain
 in plain words. Before you edit anything, tell me which row of the table in
 that guide my change is, whether it needs a new version, and what happens to
-the forms already saved. Then change crates/tt-rules/seasons/season.json, run
+the forms already saved. Then change crates/tt-model/seasons/season.json, run
 cargo run -- check-season and ./check.sh, and start the fake-data server so
 I can try it. Tell me what you tested and what you did not.
 ```
@@ -62,7 +62,7 @@ the lead scout agrees that starting the numbers over is worth it.
    the table.
 2. Ask the lead scout. The lead scout and programming lead approve every
    change to the season file.
-3. The assistant edits `crates/tt-rules/seasons/season.json`. Field types and
+3. The assistant edits `crates/tt-model/seasons/season.json`. Field types and
    rules are in [NEW_SEASON.md](NEW_SEASON.md#2-write-the-season-file).
 4. Check it:
    ```sh

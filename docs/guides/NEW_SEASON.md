@@ -2,7 +2,7 @@
 
 Every January FIRST announces a new game at **Kickoff**. The scouting form has
 to change to match it. In TealTeam the form is one **season file**:
-`crates/tt-rules/seasons/season.json`, a text file in a format called JSON
+`crates/tt-model/seasons/season.json`, a text file in a format called JSON
 that lists what scouts record. You do not write code for a new season. You
 change this file.
 
@@ -21,7 +21,7 @@ Follow docs/guides/NEW_SEASON.md with me, step by step. I am not a
 programmer: explain each step in plain words and ask me before you change
 anything. Start by helping me make the list of what our scouts should
 record, using the game manual I will paste or attach. Then rewrite
-crates/tt-rules/seasons/season.json, run cargo run -- check-season and
+crates/tt-model/seasons/season.json, run cargo run -- check-season and
 ./check.sh, and start the fake-data server so I can try the form. Do not
 edit seasons/fixture.json or any Rust code. Tell me what you tested and
 what you did not.
@@ -50,10 +50,10 @@ approve the file together.
 
 ### 2. Write the season file
 
-Change `crates/tt-rules/seasons/season.json`. There is only ever one season
+Change `crates/tt-model/seasons/season.json`. There is only ever one season
 file; last year's form stays in git history.
 
-**Do not touch `crates/tt-rules/seasons/fixture.json`.** It is a frozen copy
+**Do not touch `crates/tt-model/seasons/fixture.json`.** It is a frozen copy
 of the 2026 form that the tests are written against, so that a new game can
 never break them.
 

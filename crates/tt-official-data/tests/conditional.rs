@@ -183,7 +183,7 @@ async fn an_unchanged_schedule_is_still_a_sync_and_counts_as_contact() {
     tt_storage::migrate::apply(repo.pool())
         .await
         .expect("migrate");
-    let event = tt_rules::records::Event {
+    let event = tt_model::records::Event {
         key: "2026mabil".into(),
         name: "Greater Boston".into(),
         location: None,

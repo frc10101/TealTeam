@@ -18,11 +18,11 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use serde_json::json;
 use tracing::warn;
-use tt_rules::age::describe_age;
-use tt_rules::graph::{self, DEFAULT_TEAMS, MAX_METRICS, MAX_TEAMS, Metric, POINTS, Point, Sample};
-use tt_rules::ranking::{self, Scored};
-use tt_rules::records::{Event, TeamEventStats};
-use tt_rules::season::SeasonSchema;
+use tt_model::age::describe_age;
+use tt_model::graph::{self, DEFAULT_TEAMS, MAX_METRICS, MAX_TEAMS, Metric, POINTS, Point, Sample};
+use tt_model::ranking::{self, Scored};
+use tt_model::records::{Event, TeamEventStats};
+use tt_model::season::SeasonSchema;
 use tt_storage::{Repo, StoredObservation};
 use tt_templates::{Chip, GraphPage, Nav, TableRow, TeamTable};
 
@@ -439,6 +439,6 @@ fn source(
 pub fn graph_href(event_key: &str, team: i32) -> String {
     format!(
         "/graph?event={event_key}&chosen=1&team={team}&metric={}",
-        tt_rules::graph::POINTS
+        tt_model::graph::POINTS
     )
 }

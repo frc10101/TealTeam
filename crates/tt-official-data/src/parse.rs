@@ -23,7 +23,7 @@
 use serde::{Deserialize, Deserializer};
 use std::collections::HashMap;
 
-use tt_rules::matches::CompLevel;
+use tt_model::matches::CompLevel;
 
 /// Upstream sends `null` where a field has nothing to say -- TBA does for a
 /// match's `actual_time` until it is played -- and serde's `default` covers

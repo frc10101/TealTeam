@@ -7,8 +7,8 @@
 
 use anyhow::Context;
 use chrono::{TimeDelta, Utc};
-use tt_rules::matches::CompLevel;
-use tt_rules::records::{Event, MatchRecord, Team};
+use tt_model::matches::CompLevel;
+use tt_model::records::{Event, MatchRecord, Team};
 use tt_storage::Repo;
 use tt_storage::SqliteRepo;
 

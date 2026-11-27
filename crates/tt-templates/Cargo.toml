@@ -5,7 +5,7 @@ edition = "2024"
 description = "The pages: Askama HTML templates and the data each one needs."
 
 [dependencies]
-tt-rules = { workspace = true }
+tt-model = { workspace = true }
 askama = { workspace = true }
 chrono = { workspace = true }
 thiserror = { workspace = true }

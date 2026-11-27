@@ -55,7 +55,7 @@ pub fn client() -> Client {
 
 fn uuid() -> String {
     let ms = chrono::Utc::now().timestamp_millis() as u64;
-    tt_rules::record_id::uuid_v7(ms, rand::rng().random())
+    tt_model::record_id::uuid_v7(ms, rand::rng().random())
 }
 
 /// Sign scout `index` up, or in if this server has met them before. The
@@ -156,9 +156,9 @@ pub async fn pull(
 /// A random but valid set of answers to the season's form, as a form posts
 /// them. Any season: the fields come from the season file.
 fn answers() -> String {
-    static SEASON: std::sync::OnceLock<tt_rules::season::SeasonSchema> = std::sync::OnceLock::new();
+    static SEASON: std::sync::OnceLock<tt_model::season::SeasonSchema> = std::sync::OnceLock::new();
     let season =
-        SEASON.get_or_init(|| tt_rules::season::current_season().expect("the compiled-in season"));
+        SEASON.get_or_init(|| tt_model::season::current_season().expect("the compiled-in season"));
     let n: u64 = rand::rng().random_range(0..1_000_000);
     season
         .sample_form(n, "load test")
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn answers_are_what_the_season_form_accepts() {
-        let schema = tt_rules::season::current_season().unwrap();
+        let schema = tt_model::season::current_season().unwrap();
         for _ in 0..50 {
             let pairs: Vec<(String, String)> = answers()
                 .split('&')
@@ -278,9 +278,9 @@ mod tests {
                     (k.to_string(), v.replace('+', " "))
                 })
                 .collect();
-            let raw = tt_rules::form::RawAnswers::from_pairs(&pairs);
+            let raw = tt_model::form::RawAnswers::from_pairs(&pairs);
             assert!(
-                tt_rules::form::read_answers(&schema, &raw).is_ok(),
+                tt_model::form::read_answers(&schema, &raw).is_ok(),
                 "{pairs:?}"
             );
         }

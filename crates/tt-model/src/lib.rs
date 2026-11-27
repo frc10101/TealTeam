@@ -1,4 +1,9 @@
-//! Pure TealTeam domain logic.
+//! The model, the M in MVC: what TealTeam's data is, and the rules about it.
+//!
+//! What an event, team, match, user or season form is; how a form is read and
+//! scored; how teams are ranked, compared and graphed; how review, assignments
+//! and the pick list work. `tt-storage` keeps this data, `tt-templates` (the
+//! view) shows it, and `tt-web` (the controller) ties a request to both.
 //!
 //! Everything in this crate is a value transformation: no database, no HTTP, no
 //! filesystem, no wall clock. Functions that need the current time take it as a

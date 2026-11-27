@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_rules::age::Freshness;
+use tt_model::age::Freshness;
 use tt_storage::Repo;
 use tt_templates::{DriveCoachPage, Nav};
 

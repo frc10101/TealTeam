@@ -10,10 +10,10 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_rules::age::describe_age;
-use tt_rules::notes::{self, Filter, Notes, Order};
-use tt_rules::records::MatchRecord;
-use tt_rules::season::{FieldKind, SeasonSchema};
+use tt_model::age::describe_age;
+use tt_model::notes::{self, Filter, Notes, Order};
+use tt_model::records::MatchRecord;
+use tt_model::season::{FieldKind, SeasonSchema};
 use tt_storage::{Repo, StoredObservation};
 use tt_templates::{FilterOption, Nav, NoteEntry, NotesPage, team_href};
 

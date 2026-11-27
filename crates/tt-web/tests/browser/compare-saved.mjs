@@ -44,7 +44,7 @@ for (const t of teams) {
 }
 // Answers to whatever the season's form asks, varied by match and team, so
 // this test holds for any game: the fields come from the season file.
-const season = JSON.parse(readFileSync(new URL("../../../tt-rules/seasons/season.json", import.meta.url), "utf8"));
+const season = JSON.parse(readFileSync(new URL("../../../tt-model/seasons/season.json", import.meta.url), "utf8"));
 const answers = (m, i) => {
   const out = {};
   season.sections.flatMap((s) => s.fields).forEach((f, k) => {

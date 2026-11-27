@@ -8,10 +8,10 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_rules::age::Freshness;
-use tt_rules::ranking::{self, RankingRow, Scored, SortKey, WeightErrors};
-use tt_rules::review::ReviewState;
-use tt_rules::user::User;
+use tt_model::age::Freshness;
+use tt_model::ranking::{self, RankingRow, Scored, SortKey, WeightErrors};
+use tt_model::review::ReviewState;
+use tt_model::user::User;
 use tt_storage::{Repo, StoredObservation};
 use tt_templates::{
     Nav, RankingView, RankingsPage, SortLink, THIN_BELOW, WeightGroup, WeightInput, WeightsPage,

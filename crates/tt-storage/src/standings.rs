@@ -16,7 +16,7 @@
 
 use crate::Result;
 use chrono::{DateTime, Utc};
-use tt_rules::standings::Standing;
+use tt_model::standings::Standing;
 
 use crate::SqliteRepo;
 use crate::users::{query_err, to_sql};
@@ -92,8 +92,8 @@ impl SqliteRepo {
 mod tests {
     use super::*;
     use crate::Repo;
-    use tt_rules::records::{Event, Team, TeamEventStats};
-    use tt_rules::standings::Record;
+    use tt_model::records::{Event, Team, TeamEventStats};
+    use tt_model::standings::Record;
 
     fn event(key: &str) -> Event {
         Event {

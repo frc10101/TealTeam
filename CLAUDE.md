@@ -40,15 +40,21 @@ The root `Cargo.toml` has a comment describing each.
 
 | Crate | What it is |
 | --- | --- |
-| `crates/tt-rules` | The rules: season form, scoring, ranking, review, assignments, Compare. No database, no web. |
+| `crates/tt-model` | The model: what the data is (events, teams, matches, users, the season form) and the rules about it (scoring, ranking, review, assignments, Compare). No database, no web. |
 | `crates/tt-storage` | Storage: the SQLite database, its migrations, backups, and the list of storage operations the server calls (the `Repo` trait, in `src/repo.rs`). |
 | `crates/tt-templates` | The pages: HTML templates (Askama) and the data each one needs. |
 | `crates/tt-official-data` | FIRST and The Blue Alliance: fetching, reading their replies, and whether the server can reach the internet. |
 | `crates/tt-web` | The server: web addresses (routes), sign-in, handlers, each page's code (what it reads and shows), saved pages, the browser scripts. |
 | `crates/tt-load-test` | The load test (many fake scouts saving at once). Not used at events. |
 
-The season's form is **one file**, `crates/tt-rules/seasons/season.json`,
-compiled into the program. `crates/tt-rules/seasons/fixture.json` is a frozen
+The crates follow **MVC** (model, view, controller): `tt-model` is the
+model (the data and its rules), `tt-templates` is the view (what a page looks
+like), and `tt-web` is the controller (it takes a request, asks storage and
+the model, and fills in a view). `tt-storage` keeps the model's data and
+`tt-official-data` brings it in. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+The season's form is **one file**, `crates/tt-model/seasons/season.json`,
+compiled into the program. `crates/tt-model/seasons/fixture.json` is a frozen
 form the tests use: **never edit it for a new game.**
 
 The open work is [docs/plan/ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md). What
@@ -120,7 +126,7 @@ GitHub release.
 | Set up the laptop server, run an event | [docs/guides/EVENT_SETUP.md](docs/guides/EVENT_SETUP.md) |
 | A page's text or layout | `crates/tt-templates/templates/pages/<page>.html` and its struct in `crates/tt-templates/src/` |
 | What a page shows | the page's module in `crates/tt-web/src/` (for example `review.rs` or `teams.rs`) |
-| A rule (scoring, ranking, review, Compare) | `crates/tt-rules/src/<rule>.rs`, with a unit test there |
+| A rule (scoring, ranking, review, Compare) | `crates/tt-model/src/<rule>.rs`, with a unit test there |
 | A new web address | `router()` in `crates/tt-web/src/startup.rs`, a handler in `crates/tt-web/src/handlers.rs`, and a row in `routes()` in `crates/tt-web/src/dev/checks.rs` |
 | Make a read-only page readable offline | add its path to `SAVED_PATHS` and its address to `pages_for` in `crates/tt-web/src/saved.rs` |
 | A database change | a new file in `crates/tt-storage/migrations/`, then the query in `crates/tt-storage/src/` |

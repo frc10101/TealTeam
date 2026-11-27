@@ -5,7 +5,7 @@ edition = "2024"
 description = "FIRST and Blue Alliance HTTP clients, plus the sync that lands their data in a Repo."
 
 [dependencies]
-tt-rules = { workspace = true }
+tt-model = { workspace = true }
 tt-storage = { workspace = true }
 
 reqwest = { workspace = true }

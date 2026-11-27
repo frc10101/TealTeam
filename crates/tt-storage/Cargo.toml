@@ -5,7 +5,7 @@ edition = "2024"
 description = "Storage: the SQLite database, its migrations and backups, and the Repo trait. The only crate that depends on sqlx."
 
 [dependencies]
-tt-rules = { workspace = true }
+tt-model = { workspace = true }
 sqlx = { workspace = true }
 tracing = { workspace = true }
 chrono = { workspace = true }

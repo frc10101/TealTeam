@@ -38,13 +38,13 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use std::str::FromStr;
 use std::time::Duration;
 use tracing::warn;
-use tt_rules::assignments::{Assignment, Sighting};
-use tt_rules::picklist::Entry;
-use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
-use tt_rules::review::{Decision, ReviewState};
-use tt_rules::season::WeightOverrides;
-use tt_rules::standings::Standing;
-use tt_rules::user::{Session, User};
+use tt_model::assignments::{Assignment, Sighting};
+use tt_model::picklist::Entry;
+use tt_model::records::{Event, MatchRecord, Team, TeamEventStats};
+use tt_model::review::{Decision, ReviewState};
+use tt_model::season::WeightOverrides;
+use tt_model::standings::Standing;
+use tt_model::user::{Session, User};
 
 /// Time to wait for a connection before giving up.
 ///
@@ -588,7 +588,7 @@ mod tests {
             name: "Kim".into(),
             password_hash: "hash".into(),
             team_number: Some(10101),
-            roles: tt_rules::user::Roles::default(),
+            roles: tt_model::user::Roles::default(),
         };
         // No checkpoints: what follows stays in the -wal file, where a copy
         // of tealteam.db alone would miss it. The snapshot must not.
@@ -602,7 +602,7 @@ mod tests {
             name: "Sam".into(),
             password_hash: "hash".into(),
             team_number: Some(10101),
-            roles: tt_rules::user::Roles::default(),
+            roles: tt_model::user::Roles::default(),
         };
         repo.create_user(late, Utc::now()).await.expect("late user");
         let main_file = std::fs::read(db.0.join("tealteam.db")).unwrap();

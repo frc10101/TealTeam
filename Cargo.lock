@@ -2549,8 +2549,20 @@ dependencies = [
  "reqwest",
  "serde_json",
  "tokio",
- "tt-rules",
+ "tt-model",
  "tt-storage",
+]
+
+[[package]]
+name = "tt-model"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "yrs",
 ]
 
 [[package]]
@@ -2565,20 +2577,8 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
- "tt-rules",
+ "tt-model",
  "tt-storage",
-]
-
-[[package]]
-name = "tt-rules"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "chrono-tz",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "yrs",
 ]
 
 [[package]]
@@ -2591,7 +2591,7 @@ dependencies = [
  "tokio",
  "tracing",
  "trait-variant",
- "tt-rules",
+ "tt-model",
 ]
 
 [[package]]
@@ -2601,7 +2601,7 @@ dependencies = [
  "askama",
  "chrono",
  "thiserror 2.0.21",
- "tt-rules",
+ "tt-model",
 ]
 
 [[package]]
@@ -2630,8 +2630,8 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
+ "tt-model",
  "tt-official-data",
- "tt-rules",
  "tt-storage",
  "tt-templates",
 ]

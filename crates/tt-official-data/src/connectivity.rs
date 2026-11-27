@@ -13,7 +13,7 @@
 //! conflated the two and showed scouts a badge about the server's internet while
 //! their own tablet was the thing that had dropped off the LAN -- which is where
 //! the "what does offline mode even do" confusion came from (REBUILD_SPEC.md
-//! 6.4). The Chromebook's own link is the connection chip, `tt_rules::link`.
+//! 6.4). The Chromebook's own link is the connection chip, `tt_model::link`.
 
 use chrono::{DateTime, TimeDelta, Utc};
 

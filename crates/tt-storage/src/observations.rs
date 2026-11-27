@@ -6,9 +6,9 @@
 use crate::{NewObservation, Recorded, RepoError, Result, StoredObservation};
 use chrono::{DateTime, Utc};
 use sqlx::Row;
-use tt_rules::assignments::Sighting;
-use tt_rules::review::{Decision, ReviewState};
-use tt_rules::season::{parse_payload, payload_to_json};
+use tt_model::assignments::Sighting;
+use tt_model::review::{Decision, ReviewState};
+use tt_model::season::{parse_payload, payload_to_json};
 
 use crate::SqliteRepo;
 use crate::users::{from_sql, is_unique_violation, query_err, to_sql};
@@ -335,10 +335,10 @@ impl SqliteRepo {
 mod tests {
     use super::*;
     use crate::{NewUser, Repo};
-    use tt_rules::matches::CompLevel;
-    use tt_rules::records::{Event, MatchRecord, Team};
-    use tt_rules::season::Value;
-    use tt_rules::user::Roles;
+    use tt_model::matches::CompLevel;
+    use tt_model::records::{Event, MatchRecord, Team};
+    use tt_model::season::Value;
+    use tt_model::user::Roles;
 
     const MATCH: &str = "2026mabil_qm14";
 

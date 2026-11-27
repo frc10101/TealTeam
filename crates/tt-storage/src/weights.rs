@@ -7,7 +7,7 @@
 use crate::Result;
 use chrono::{DateTime, Utc};
 use sqlx::Row;
-use tt_rules::season::WeightOverrides;
+use tt_model::season::WeightOverrides;
 
 use crate::SqliteRepo;
 use crate::users::{query_err, to_sql};

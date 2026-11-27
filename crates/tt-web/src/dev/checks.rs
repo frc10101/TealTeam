@@ -24,9 +24,9 @@ use axum::body::Body;
 use axum::http::{Request, header};
 use chrono::Utc;
 use tower::ServiceExt;
-use tt_rules::picklist::PickDoc;
-use tt_rules::review::ReviewState;
-use tt_rules::user::{Roles, User};
+use tt_model::picklist::PickDoc;
+use tt_model::review::ReviewState;
+use tt_model::user::{Roles, User};
 use tt_storage::Repo;
 
 use super::seed::{self, EVENT, robots};
@@ -769,7 +769,7 @@ impl<'a> Harness<'a> {
                 let writer = row["submitting_team"].as_i64().map(|t| t as i32);
                 // Whatever the season calls its free-text fields.
                 let has_notes = self.state.season.fields().any(|f| {
-                    matches!(f.kind, tt_rules::season::FieldKind::Text { .. })
+                    matches!(f.kind, tt_model::season::FieldKind::Text { .. })
                         && row["payload"][f.key.as_str()].is_string()
                 });
                 match (has_notes, writer.is_some() && writer == team) {
@@ -1287,7 +1287,7 @@ impl<'a> Harness<'a> {
         );
 
         // A session that has run out is no session.
-        let old = tt_rules::user::Session {
+        let old = tt_model::user::Session {
             id: crate::auth::generate_session_id(),
             user_id: scout.id,
             expires_at: Utc::now() - chrono::TimeDelta::minutes(1),

@@ -27,7 +27,7 @@ use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use base64::Engine;
 use chrono::Utc;
 use rand::RngCore;
-use tt_rules::user::{SESSION_DURATION, Session, User};
+use tt_model::user::{SESSION_DURATION, Session, User};
 use tt_storage::Repo;
 
 use crate::startup::AppState;

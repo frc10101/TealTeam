@@ -13,11 +13,11 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::{info, warn};
-use tt_rules::age::describe_age;
-use tt_rules::notes::Notes;
-use tt_rules::records::MatchRecord;
-use tt_rules::review::{self, Decision, ReviewState};
-use tt_rules::user::User;
+use tt_model::age::describe_age;
+use tt_model::notes::Notes;
+use tt_model::records::MatchRecord;
+use tt_model::review::{self, Decision, ReviewState};
+use tt_model::user::User;
 use tt_storage::{Repo, StoredObservation};
 use tt_templates::{Nav, QueueItem, ReviewPage, ReviewQueue};
 
@@ -284,7 +284,7 @@ pub async fn decide(
     let decision = if decline {
         match Decision::decline(&reason) {
             Ok(d) => d,
-            Err(tt_rules::DomainError::Invalid { value, .. }) => {
+            Err(tt_model::DomainError::Invalid { value, .. }) => {
                 return Err(Refused::Again {
                     errors: vec![format!("Not declined. {value}")],
                     reason,

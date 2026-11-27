@@ -24,7 +24,7 @@ say what was done in the commit message.*
    server's certificate give the padlock? If a phone refuses a wired network
    with no internet, the way phones get their copy has to be rethought.
 3. **Finalise the 2026 season form with the lead scout.**
-   `crates/tt-rules/seasons/season.json` is still a generic placeholder (auto
+   `crates/tt-model/seasons/season.json` is still a generic placeholder (auto
    and teleop counts, an endgame choice). Fit it to the game's real scoring
    and get the lead scout's approval. While there: the `no_show` field says
    "Tick this and skip the rest", but `starting_position` is required, so a
@@ -48,7 +48,7 @@ say what was done in the commit message.*
 
 From the end of [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md)'s Results:
 
-- `tt_rules::link` has an unused "needs review" state.
+- `tt_model::link` has an unused "needs review" state.
 - `site.css` has styles for the removed scanner and QR codes.
 - Some code comments cite removed features by their old IDs, or point at
   documents that have moved (for example `crates/tt-web/src/tls.rs` names

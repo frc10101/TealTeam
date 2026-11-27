@@ -1,6 +1,6 @@
 //! Pick lists (U20, L14).
 //!
-//! A list is a yrs document (`tt_rules::picklist::PickDoc`), stored whole in
+//! A list is a yrs document (`tt_model::picklist::PickDoc`), stored whole in
 //! `pick_list_docs`, and its rows in `pick_list_entries` are what it reads as.
 //! A change is an update merged into the stored document. The read, the
 //! merge, and both writes share one transaction, and the pool's single
@@ -16,7 +16,7 @@
 use crate::{RepoError, Result};
 use chrono::{DateTime, Utc};
 use sqlx::{Row, Sqlite, SqliteConnection};
-use tt_rules::picklist::{Entry, PickDoc, Tag};
+use tt_model::picklist::{Entry, PickDoc, Tag};
 
 use crate::SqliteRepo;
 use crate::users::{query_err, to_sql};
@@ -199,8 +199,8 @@ impl SqliteRepo {
 mod tests {
     use super::*;
     use crate::Repo;
-    use tt_rules::picklist::Edit;
-    use tt_rules::records::Event;
+    use tt_model::picklist::Edit;
+    use tt_model::records::Event;
 
     const EVENT: &str = "2026mabil";
 

@@ -2,7 +2,7 @@
 //! first, with every change a small form of its own.
 
 use askama::Template;
-use tt_rules::picklist::Tag;
+use tt_model::picklist::Tag;
 
 use crate::Nav;
 

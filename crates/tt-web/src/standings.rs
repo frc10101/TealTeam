@@ -2,14 +2,14 @@
 //!
 //! `GET /lead-scout/rankings/enter?event=` shows the stored ranking as text to
 //! correct; `POST /api/rankings/manual?event=` replaces it. The parsing and
-//! every rule about what may be typed live in `tt_rules::standings`, and what a
+//! every rule about what may be typed live in `tt_model::standings`, and what a
 //! save does to the table is `Repo::record_standings`. This is the glue.
 
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_rules::age::describe_age;
-use tt_rules::standings;
-use tt_rules::user::User;
+use tt_model::age::describe_age;
+use tt_model::standings;
+use tt_model::user::User;
 use tt_storage::Repo;
 use tt_templates::{Nav, RankingsEntryPage};
 

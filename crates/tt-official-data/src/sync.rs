@@ -18,8 +18,8 @@ use crate::parse::{self, ComponentOprs, Oprs, Phase, Rankings};
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use tokio::sync::Notify;
 use tracing::{info, warn};
-use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
-use tt_rules::timezone;
+use tt_model::records::{Event, MatchRecord, Team, TeamEventStats};
+use tt_model::timezone;
 use tt_storage::Repo;
 
 use crate::first::{EventFilters, FirstClient};

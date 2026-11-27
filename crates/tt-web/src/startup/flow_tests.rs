@@ -1187,7 +1187,7 @@ async fn no_page_asks_upstream_even_when_storage_has_nothing() {
 /// Store an event running from `start` to `end` days from today, with the
 /// given teams on its roster.
 async fn seed_event(state: &AppState, key: &str, name: &str, days: (i64, i64), teams: &[i32]) {
-    use tt_rules::records::{Event, Team};
+    use tt_model::records::{Event, Team};
     let now = chrono::Utc::now();
     let today = now.date_naive();
     let event = Event {
@@ -1317,8 +1317,8 @@ const RECORD_ID: &str = "0191f7ac-1234-7000-8000-000000000001";
 const DEVICE: &str = "tt_device=0191f7ac-1234-7000-8000-abcdefabcdef";
 
 async fn seed_match(state: &AppState, number: i32, played: bool) {
-    use tt_rules::matches::CompLevel;
-    use tt_rules::records::MatchRecord;
+    use tt_model::matches::CompLevel;
+    use tt_model::records::MatchRecord;
     let record = MatchRecord {
         key: format!("2026now_qm{number}"),
         event_key: "2026now".into(),
@@ -2721,7 +2721,7 @@ async fn stored_rank(state: &AppState, team: i32) -> Option<i32> {
 #[tokio::test]
 async fn typed_rankings_replace_the_stored_ones_and_show_everywhere() {
     let (state, admin) = scouting().await;
-    let synced = tt_rules::records::TeamEventStats {
+    let synced = tt_model::records::TeamEventStats {
         team_number: 10101,
         event_key: "2026now".into(),
         rank: Some(1),
@@ -2980,7 +2980,7 @@ async fn bytes(response: Response) -> Vec<u8> {
 
 #[tokio::test]
 async fn a_copy_edited_offline_merges_with_changes_made_meanwhile() {
-    use tt_rules::picklist::{Edit, PickDoc, Tag};
+    use tt_model::picklist::{Edit, PickDoc, Tag};
 
     let (state, admin) = scouting().await;
     pick(&state, &admin, "op=add&team=254").await;
@@ -3040,7 +3040,7 @@ async fn a_copy_is_only_ever_of_the_viewers_own_teams_list() {
         .await
         .expect("promote");
     let response = get(&state, "/api/pick-list/doc?event=2026now", Some(&kim)).await;
-    let theirs = tt_rules::picklist::PickDoc::load(&bytes(response).await).unwrap();
+    let theirs = tt_model::picklist::PickDoc::load(&bytes(response).await).unwrap();
     assert!(theirs.entries().is_empty());
 
     // An event that is not the one named is not quietly swapped in.
@@ -3461,15 +3461,15 @@ async fn only_a_lead_reviews() {
 
 /// What the season schema scores these answers at, so the tests do not
 /// hard-code 2026's point values.
-fn scored(state: &AppState, answers: &str, overrides: &tt_rules::season::WeightOverrides) -> i64 {
+fn scored(state: &AppState, answers: &str, overrides: &tt_model::season::WeightOverrides) -> i64 {
     let pairs: Vec<(String, String)> = answers
         .split('&')
         .filter_map(|kv| kv.split_once('='))
         .map(|(k, v)| (k.to_string(), v.replace('+', " ")))
         .collect();
-    let payload = tt_rules::form::read_answers(
+    let payload = tt_model::form::read_answers(
         &state.season,
-        &tt_rules::form::RawAnswers::from_pairs(&pairs),
+        &tt_model::form::RawAnswers::from_pairs(&pairs),
     )
     .expect("valid answers");
     state.season.score(&payload, overrides)
@@ -3509,7 +3509,7 @@ fn ranking_row(body: &str, team: i32) -> &str {
 #[tokio::test]
 async fn rankings_average_approved_observations_and_say_how_many() {
     let (state, admin) = ranked().await;
-    let none = tt_rules::season::WeightOverrides::new();
+    let none = tt_model::season::WeightOverrides::new();
     let average =
         (scored(&state, GOOD_ANSWERS, &none) + scored(&state, FEW_ANSWERS, &none)) as f64 / 2.0;
 
@@ -3542,7 +3542,7 @@ async fn rankings_say_how_old_their_numbers_are() {
 
     // Half an hour old, while the event is running: flagged (I12).
     let then = chrono::Utc::now() - chrono::TimeDelta::minutes(30);
-    let stats = tt_rules::records::TeamEventStats {
+    let stats = tt_model::records::TeamEventStats {
         team_number: 254,
         event_key: "2026now".into(),
         rank: Some(1),
@@ -3619,8 +3619,8 @@ async fn changed_point_values_change_the_rankings() {
     assert!(saved.contains("Saved. Rankings use the new values now."));
     assert!(saved.contains("1 changed from the season"));
 
-    let mut overrides = tt_rules::season::WeightOverrides::new();
-    overrides.set("teleop_scored", tt_rules::season::COUNTER_UNIT, 5);
+    let mut overrides = tt_model::season::WeightOverrides::new();
+    overrides.set("teleop_scored", tt_model::season::COUNTER_UNIT, 5);
     let average = (scored(&state, GOOD_ANSWERS, &overrides)
         + scored(&state, FEW_ANSWERS, &overrides)) as f64
         / 2.0;
@@ -3683,7 +3683,7 @@ async fn only_a_lead_sees_rankings_or_changes_point_values() {
 #[tokio::test]
 async fn a_team_page_brings_stats_scouting_and_matches_together() {
     let (state, admin) = ranked().await;
-    let stats = tt_rules::records::TeamEventStats {
+    let stats = tt_model::records::TeamEventStats {
         team_number: 254,
         event_key: "2026now".into(),
         rank: Some(4),
@@ -3999,7 +3999,7 @@ async fn the_graph_starts_with_the_best_scouted_teams_points_and_says_its_source
     );
 
     // The table, for reading without the chart: Q1 then Q2.
-    let none = tt_rules::season::WeightOverrides::new();
+    let none = tt_model::season::WeightOverrides::new();
     let q1 = scored(&state, FEW_ANSWERS, &none);
     let q2 = scored(&state, GOOD_ANSWERS, &none);
     assert!(body.contains(&format!(
@@ -4145,7 +4145,7 @@ async fn compare_is_linked_from_rankings_the_team_page_and_graph() {
 #[tokio::test]
 async fn the_graph_draws_what_the_url_chose_up_to_its_limits() {
     let (state, sam) = graphed().await;
-    let stats = tt_rules::records::TeamEventStats {
+    let stats = tt_model::records::TeamEventStats {
         team_number: 254,
         event_key: "2026now".into(),
         opr: Some(41.256),
@@ -4199,8 +4199,8 @@ async fn the_graph_draws_what_the_url_chose_up_to_its_limits() {
 
 #[tokio::test]
 async fn the_graph_runs_a_team_on_across_the_seasons_events() {
-    use tt_rules::matches::CompLevel;
-    use tt_rules::records::MatchRecord;
+    use tt_model::matches::CompLevel;
+    use tt_model::records::MatchRecord;
     let (state, sam) = graphed().await;
     seed_event(&state, "2026early", "Earlier", (-30, -28), &[254]).await;
     let record = MatchRecord {
@@ -4298,7 +4298,7 @@ async fn only_signed_in_people_see_team_pages_and_the_nav_links_them() {
 async fn the_coach_sees_their_matches_from_the_local_schedule() {
     // Q1 played, Q2 not; team 10101 is red 1 in both. No upstream at all.
     let (state, admin) = scouting().await;
-    let stats = tt_rules::records::TeamEventStats {
+    let stats = tt_model::records::TeamEventStats {
         team_number: 254,
         event_key: "2026now".into(),
         opr: Some(45.5),

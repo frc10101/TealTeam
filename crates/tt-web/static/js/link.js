@@ -1,7 +1,7 @@
 // The connection chip: can THIS device reach the TealTeam server?
 //
 // The layout renders every state the chip can be in, one shown; this only
-// picks which. The words and the rule live in tt_rules::link -- this is the
+// picks which. The words and the rule live in tt_model::link -- this is the
 // same order as Link::classify: unreachable, then sending, then synced. What
 // is held is the device's, counted from where outbox.js keeps it in
 // localStorage, on every page (every scout's, since a saved page knows no

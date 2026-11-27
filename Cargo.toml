@@ -12,18 +12,20 @@ default-members = ["crates/tt-web"]
 #
 # What each crate is for (docs/ARCHITECTURE.md has the picture):
 #
-#   tt-rules          -- the rules: scoring, the season form, assignments,
+#   tt-model          -- the model (MVC): what the data is, and the rules about
+#                        it: the season form, scoring, assignments, review,
 #                        comparisons. No database and no web: plain functions
 #                        that take what they need and are easy to test.
 #   tt-storage        -- storage: the SQLite database, its migrations and
 #                        backups, and `Repo`, the list of things storage can be
 #                        asked to do. sqlx lives here only.
-#   tt-templates      -- the pages: Askama templates and what each one needs.
+#   tt-templates      -- the view (MVC): Askama templates and what each needs.
 #   tt-official-data  -- the FIRST and TBA clients, and the sync loop.
-#   tt-web            -- the server. The only crate that knows about HTTP.
+#   tt-web            -- the controller (MVC): the server. The only crate that
+#                        knows about HTTP.
 #   tt-load-test      -- the load test.
 [workspace.dependencies]
-tt-rules = { path = "crates/tt-rules" }
+tt-model = { path = "crates/tt-model" }
 tt-templates = { path = "crates/tt-templates" }
 tt-storage = { path = "crates/tt-storage" }
 tt-official-data = { path = "crates/tt-official-data" }

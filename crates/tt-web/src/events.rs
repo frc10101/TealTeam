@@ -5,7 +5,7 @@
 //! not show two events, and nothing could work offline (REBUILD_SPEC.md 12.12).
 //!
 //! Here the event is in the URL, `?event=2026mabil`, and nowhere else. A page
-//! without one shows a sensible default ([`tt_rules::records::default_event`]),
+//! without one shows a sensible default ([`tt_model::records::default_event`]),
 //! and the header switcher is a GET form -- so choosing an event is a plain
 //! navigation, and a retired `POST /api/events/select` has nothing left to do.
 
@@ -16,7 +16,7 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_rules::records::{Event, default_event};
+use tt_model::records::{Event, default_event};
 use tt_storage::Repo;
 use tt_templates::{EventPanel, EventSummary, EventSwitcher, StoredCounts};
 
@@ -190,7 +190,7 @@ mod tests {
     use super::*;
     use axum::http::Request;
     use chrono::{DateTime, NaiveDate, Utc};
-    use tt_rules::records::Event;
+    use tt_model::records::Event;
     use tt_storage::SqliteRepo;
 
     fn day(month: u32, day: u32) -> NaiveDate {
@@ -231,7 +231,7 @@ mod tests {
         ] {
             repo.upsert_event(&e, now).await.expect("event");
         }
-        let team = tt_rules::records::Team {
+        let team = tt_model::records::Team {
             number: 10101,
             name: "Teal Team".into(),
             nickname: None,

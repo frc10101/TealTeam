@@ -38,9 +38,9 @@ use chrono::{TimeDelta, Utc};
 use futures_util::stream;
 use serde_json::{Value as JsonValue, json};
 use tracing::warn;
-use tt_rules::notes::{self, Notes};
-use tt_rules::season::{Payload, SeasonSchema};
-use tt_rules::user::User;
+use tt_model::notes::{self, Notes};
+use tt_model::season::{Payload, SeasonSchema};
+use tt_model::user::User;
 use tt_storage::{Change, Repo};
 
 use crate::auth::Auth;

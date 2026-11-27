@@ -16,10 +16,10 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::{info, warn};
-use tt_rules::age::{describe_age, describe_offset};
-use tt_rules::assignments::{self, AssigneeKey};
-use tt_rules::records::MatchRecord;
-use tt_rules::user::User;
+use tt_model::age::{describe_age, describe_offset};
+use tt_model::assignments::{self, AssigneeKey};
+use tt_model::records::MatchRecord;
+use tt_model::user::User;
 use tt_storage::{DEVICE_ONLINE_WINDOW, Device, NewAssignment, Repo, Scout};
 use tt_templates::{
     AssigneeChoice, AssignmentGrid, AssignmentsPage, DeviceRow, MatchEditor, Nav, PoolEntry,

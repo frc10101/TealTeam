@@ -2,10 +2,10 @@
 //! robot in each match, and the tools that change it.
 
 use askama::Template;
-use tt_rules::assignments::{
+use tt_model::assignments::{
     self, AssigneeKey, Assignment, Reason, Sighting, SlotState, Suggestion,
 };
-use tt_rules::records::{MatchRecord, Team};
+use tt_model::records::{MatchRecord, Team};
 
 use crate::*;
 
@@ -427,12 +427,12 @@ impl AssignmentGrid {
 mod tests {
     use super::*;
     use crate::tests::{nav, scheduled, team};
-    use tt_rules::user::Roles;
+    use tt_model::user::Roles;
 
     fn assignment(
         match_number: i32,
         team_number: i32,
-        assignee: tt_rules::assignments::Assignee,
+        assignee: tt_model::assignments::Assignee,
     ) -> Assignment {
         Assignment {
             match_key: format!("2026mabil_qm{match_number}"),
@@ -441,15 +441,15 @@ mod tests {
         }
     }
 
-    fn sam() -> tt_rules::assignments::Assignee {
-        tt_rules::assignments::Assignee::Scout {
+    fn sam() -> tt_model::assignments::Assignee {
+        tt_model::assignments::Assignee::Scout {
             id: 1,
             name: "Sam".into(),
         }
     }
 
-    fn tablet() -> tt_rules::assignments::Assignee {
-        tt_rules::assignments::Assignee::Device {
+    fn tablet() -> tt_model::assignments::Assignee {
+        tt_model::assignments::Assignee::Device {
             id: 1,
             name: "Stands Left".into(),
         }
