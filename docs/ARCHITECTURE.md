@@ -278,6 +278,15 @@ HTTPS fails, HTTP keeps working.
 - `cargo run -- dev --check`: the access and data-sharing checks on fake data
   (also run by `cargo test`).
 
+Where the Rust tests are: most sit at the bottom of the file they test, in a
+`mod tests` block. Two are too long for that and have files of their own:
+`crates/tt-web/src/startup/tests.rs` (the router and the health check) and
+`crates/tt-web/src/startup/flow_tests.rs` (whole visits through the real
+router, against a fresh in-memory database). In `crates/tt-templates/src/`,
+a page with its own file (`assignments.rs`, `scouting.rs`, `team.rs`,
+`coach.rs`, ...) keeps its tests there; the shared test helpers (`nav`,
+`team`, `scheduled`) are in the tests at the bottom of `lib.rs`.
+
 ## What was removed
 
 The simplification removed: the browser-side database and its wasm build,
