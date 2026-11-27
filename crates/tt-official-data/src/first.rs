@@ -9,12 +9,12 @@ use std::collections::HashMap;
 use tracing::{debug, warn};
 
 use crate::journal::{Fetched, Recorder};
+use crate::parse::{FirstEvent, FirstScheduledMatch, FirstTeam};
 use crate::{
     MAX_ATTEMPTS, REQUEST_TIMEOUT, Result, Uplink, UpstreamError, backoff, is_retryable, probe,
     truncate,
 };
 use chrono::Utc;
-use tt_rules::upstream::{FirstEvent, FirstScheduledMatch, FirstTeam};
 
 const API: &str = "first";
 pub const DEFAULT_BASE_URL: &str = "https://frc-api.firstinspires.org/v3.0";

@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
+use tt_rules::age::describe_age;
 use tt_rules::compare::{self, Better, Cell, DEFAULT_TEAMS, MAX_TEAMS, THIN, TeamMatches, Window};
-use tt_rules::connectivity::describe_age;
 use tt_rules::graph::{self, POINTS};
 use tt_rules::ranking::{self, Scored};
 use tt_rules::season::{Payload, SeasonSchema};

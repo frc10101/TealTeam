@@ -28,12 +28,12 @@ use serde::de::DeserializeOwned;
 use tracing::{debug, warn};
 
 use crate::journal::{Fetched, Recorder};
+use crate::parse::{ComponentOprs, Match, Oprs, Rankings, TbaEvent};
 use crate::{
     MAX_ATTEMPTS, REQUEST_TIMEOUT, Result, Uplink, UpstreamError, backoff, is_retryable, probe,
     truncate,
 };
 use chrono::Utc;
-use tt_rules::upstream::{ComponentOprs, Match, Oprs, Rankings, TbaEvent};
 
 const API: &str = "tba";
 pub const DEFAULT_BASE_URL: &str = "https://www.thebluealliance.com/api/v3";

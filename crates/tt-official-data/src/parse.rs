@@ -1,8 +1,8 @@
-//! Parsing and interpretation of FIRST and Blue Alliance payloads (I3).
+//! Reading FIRST and Blue Alliance replies (I3).
 //!
-//! Pure: types, deserialization, and the derivations that turn an upstream
-//! response into something the schema can hold. No HTTP — transport lives in
-//! `tt-official-data`, so these can be exercised against recorded payloads.
+//! Types, deserialization, and the derivations that turn a reply into
+//! something the schema can hold. No HTTP here -- that is `first.rs` and
+//! `tba.rs` -- so these are tested against recorded replies, without a network.
 //!
 //! # Why the fallbacks exist
 //!
@@ -23,7 +23,7 @@
 use serde::{Deserialize, Deserializer};
 use std::collections::HashMap;
 
-use crate::matches::CompLevel;
+use tt_rules::matches::CompLevel;
 
 /// Upstream sends `null` where a field has nothing to say -- TBA does for a
 /// match's `actual_time` until it is played -- and serde's `default` covers

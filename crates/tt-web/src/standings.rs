@@ -7,7 +7,7 @@
 
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_rules::connectivity::describe_age;
+use tt_rules::age::describe_age;
 use tt_rules::standings;
 use tt_rules::user::User;
 use tt_storage::Repo;

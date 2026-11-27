@@ -1,6 +1,6 @@
 //! The connection chip (I11): this device's link to the TealTeam server.
 //!
-//! Not the server's internet -- that is [`crate::connectivity`], shown to lead
+//! Not the server's internet -- that is `tt_official_data::connectivity`, shown to lead
 //! scouts as the server's uplink. A scout's question is "did what I entered get
 //! there", and the answer depends only on whether *their tablet* can reach the
 //! Pi. Mixing the two up is what made the retired app's "offline mode" so

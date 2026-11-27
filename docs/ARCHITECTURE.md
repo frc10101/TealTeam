@@ -238,8 +238,9 @@ To make another read-only page available offline: add its path to
 
 ## FIRST and The Blue Alliance
 
-`crates/tt-official-data` holds the clients (`first.rs`, `tba.rs`) and the sync
-(`sync.rs`). The server's background loop (`crates/tt-web/src/upstream.rs`)
+`crates/tt-official-data` holds the clients (`first.rs`, `tba.rs`), the code
+that reads their replies (`parse.rs`), whether the server can reach the
+internet (`connectivity.rs`) and the sync (`sync.rs`). The server's background loop (`crates/tt-web/src/upstream.rs`)
 pulls TBA every 2 minutes during an event and every 3 hours otherwise, and
 fills the schedule from FIRST when TBA has none. Keys come from `docker.env`
 (`FIRST_API_USERNAME`, `FIRST_API_KEY`, `TBA_AUTH_KEY`).

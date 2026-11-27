@@ -13,7 +13,7 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::{info, warn};
-use tt_rules::connectivity::describe_age;
+use tt_rules::age::describe_age;
 use tt_rules::notes::Notes;
 use tt_rules::records::MatchRecord;
 use tt_rules::review::{self, Decision, ReviewState};

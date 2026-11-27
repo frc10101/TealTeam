@@ -5,10 +5,10 @@
 //! parameter. That is what makes it easy to test. Code that needs a database,
 //! the network or the clock belongs in another crate.
 
+pub mod age;
 pub mod assignments;
 pub mod coach;
 pub mod compare;
-pub mod connectivity;
 pub mod error;
 pub mod form;
 pub mod graph;
@@ -24,7 +24,6 @@ pub mod review;
 pub mod season;
 pub mod standings;
 pub mod timezone;
-pub mod upstream;
 pub mod user;
 
 pub use error::{DomainError, Result};

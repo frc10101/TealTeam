@@ -43,7 +43,7 @@ The root `Cargo.toml` has a comment describing each.
 | `crates/tt-rules` | The rules: season form, scoring, ranking, review, assignments, Compare. No database, no web. |
 | `crates/tt-storage` | Storage: the SQLite database, its migrations, backups, and the list of storage operations the server calls (the `Repo` trait, in `src/repo.rs`). |
 | `crates/tt-templates` | The pages: HTML templates (Askama) and the data each one needs. |
-| `crates/tt-official-data` | Fetching from FIRST and The Blue Alliance. |
+| `crates/tt-official-data` | FIRST and The Blue Alliance: fetching, reading their replies, and whether the server can reach the internet. |
 | `crates/tt-web` | The server: web addresses (routes), sign-in, handlers, each page's code (what it reads and shows), saved pages, the browser scripts. |
 | `crates/tt-load-test` | The load test (many fake scouts saving at once). Not used at events. |
 

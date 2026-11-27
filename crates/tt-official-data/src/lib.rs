@@ -1,16 +1,16 @@
-//! FIRST and Blue Alliance HTTP clients (I1, I2), the uplink probe (I10), and
-//! the sync that lands their data in a [`Repo`](tt_storage::Repo).
-//!
-//! Parsing lives in `tt_rules::upstream`; this crate is transport and
-//! orchestration only. That split exists so the deserializers can be tested
-//! against recorded payloads without a network.
+//! Official data: the FIRST and Blue Alliance clients (I1, I2), reading their
+//! replies (`parse.rs`), whether the server can reach the internet
+//! (`connectivity.rs`, fed by the probe, I10), and the sync that lands their
+//! data in a [`Repo`](tt_storage::Repo).
 //!
 //! It runs on the server only, at the shop before the event: the event network
 //! has no internet. The sync loop and the journal need tokio's timers and a
 //! [`Repo`](tt_storage::Repo) to write to.
 
+pub mod connectivity;
 pub mod first;
 pub mod journal;
+pub mod parse;
 pub mod probe;
 pub mod sync;
 pub mod tba;
@@ -18,8 +18,8 @@ pub mod tba;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::connectivity::NetworkSnapshot;
 use chrono::Utc;
-use tt_rules::connectivity::NetworkSnapshot;
 
 /// Attempts per request, including the first.
 ///
@@ -163,7 +163,7 @@ pub(crate) fn truncate(body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tt_rules::connectivity::UplinkState;
+    use crate::connectivity::UplinkState;
 
     #[test]
     fn only_rate_limits_and_server_faults_are_retried() {

@@ -13,7 +13,7 @@
 
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_rules::connectivity::describe_age;
+use tt_rules::age::describe_age;
 use tt_rules::user::{self, Roles, User};
 use tt_storage::accounts::{Account, AccountChange};
 use tt_templates::{AccountRow, AdminUsersPage, Nav};

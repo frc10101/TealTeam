@@ -5,7 +5,6 @@ edition = "2024"
 description = "The rules: the season form, scoring, ranking, review, assignments, Compare. No database, no web."
 
 [dependencies]
-base64 = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
 serde = { workspace = true }

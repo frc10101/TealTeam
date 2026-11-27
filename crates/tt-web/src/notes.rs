@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_rules::connectivity::describe_age;
+use tt_rules::age::describe_age;
 use tt_rules::notes::{self, Filter, Notes, Order};
 use tt_rules::records::MatchRecord;
 use tt_rules::season::{FieldKind, SeasonSchema};

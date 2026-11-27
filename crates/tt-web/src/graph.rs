@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use serde_json::json;
 use tracing::warn;
-use tt_rules::connectivity::describe_age;
+use tt_rules::age::describe_age;
 use tt_rules::graph::{self, DEFAULT_TEAMS, MAX_METRICS, MAX_TEAMS, Metric, POINTS, Point, Sample};
 use tt_rules::ranking::{self, Scored};
 use tt_rules::records::{Event, TeamEventStats};

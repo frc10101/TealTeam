@@ -14,12 +14,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::parse::{self, ComponentOprs, Oprs, Phase, Rankings};
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use tokio::sync::Notify;
 use tracing::{info, warn};
 use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
 use tt_rules::timezone;
-use tt_rules::upstream::{self, ComponentOprs, Oprs, Phase, Rankings};
 use tt_storage::Repo;
 
 use crate::first::{EventFilters, FirstClient};
@@ -104,7 +104,7 @@ pub async fn sync_events<R: Repo + Sync>(
 
     let known = match tba {
         Some(tba) => match tba.events(client.season()).await {
-            Ok(listed) => upstream::tba_keys(&listed),
+            Ok(listed) => parse::tba_keys(&listed),
             Err(e) => {
                 report.problem(format!(
                     "TBA's event list is unavailable ({e}); divisions and some offseason \
@@ -127,8 +127,8 @@ pub async fn sync_events<R: Repo + Sync>(
             name: raw.name.clone(),
             location: Some(raw.location()).filter(|l| !l.is_empty()),
             timezone: upstream_zone(raw, &mut report),
-            start_date: upstream::parse_date(&raw.date_start).and_then(to_naive),
-            end_date: upstream::parse_date(&raw.date_end).and_then(to_naive),
+            start_date: parse::parse_date(&raw.date_start).and_then(to_naive),
+            end_date: parse::parse_date(&raw.date_end).and_then(to_naive),
             event_code: Some(raw.code.trim().to_lowercase()),
             event_type: raw.event_type.clone(),
             district_key: raw.district_code.clone(),
@@ -155,7 +155,7 @@ pub async fn sync_events<R: Repo + Sync>(
 }
 
 /// The event's IANA zone, from FIRST's Windows name and its place (Q5).
-fn upstream_zone(raw: &upstream::FirstEvent, report: &mut SyncReport) -> Option<String> {
+fn upstream_zone(raw: &parse::FirstEvent, report: &mut SyncReport) -> Option<String> {
     let given = raw.timezone.as_deref().unwrap_or_default();
     let zone = timezone::event_zone(given, &raw.country, &raw.stateprov);
     if zone.is_none() && !given.trim().is_empty() {
@@ -170,7 +170,7 @@ fn upstream_zone(raw: &upstream::FirstEvent, report: &mut SyncReport) -> Option<
 async fn store_roster<R: Repo + Sync>(
     repo: &R,
     event_key: &str,
-    teams: &[upstream::FirstTeam],
+    teams: &[parse::FirstTeam],
 ) -> SyncReport {
     let mut report = SyncReport::default();
     let now = Utc::now();
@@ -227,7 +227,7 @@ pub async fn sync_matches<R: Repo + Sync>(
 pub async fn store_matches<R: Repo + Sync>(
     repo: &R,
     event_key: &str,
-    matches: &[upstream::Match],
+    matches: &[parse::Match],
     synced_at: DateTime<Utc>,
 ) -> SyncReport {
     let mut report = SyncReport::default();
@@ -277,7 +277,7 @@ pub async fn sync_schedule<R: Repo + Sync>(
     client: &FirstClient,
     event: &Event,
 ) -> Result<SyncReport> {
-    let split = upstream::split_event_key(&event.key);
+    let split = parse::split_event_key(&event.key);
     let season = split.as_ref().map_or(client.season(), |(s, _)| *s);
     // FIRST's own code: for a division it is not the one in TBA's key.
     let code = event
@@ -299,7 +299,7 @@ pub async fn store_schedule<R: Repo + Sync>(
     repo: &R,
     event: &Event,
     season: i32,
-    schedule: &[upstream::FirstScheduledMatch],
+    schedule: &[parse::FirstScheduledMatch],
     synced_at: DateTime<Utc>,
 ) -> SyncReport {
     let mut report = SyncReport::default();
@@ -430,7 +430,7 @@ pub async fn store_stats<R: Repo + Sync>(
     let roster = repo.event_teams(event_key).await?;
 
     for team in &roster {
-        let key = upstream::team_key(team.number);
+        let key = parse::team_key(team.number);
         let ranking = rankings.for_team(&key);
 
         let (auto, teleop, endgame) = match components {

@@ -35,7 +35,7 @@ use tt_official_data::first::{EventFilters, FirstClient};
 use tt_official_data::journal::Recorder;
 use tt_official_data::sync::{self, SyncReport};
 use tt_official_data::tba::TbaClient;
-use tt_rules::connectivity;
+use tt_rules::age;
 use tt_storage::Repo;
 use tt_storage::SqliteRepo;
 use tt_templates::UpstreamPanel;
@@ -287,10 +287,10 @@ pub fn panel(
         uplink_class,
         last_sync: snapshot
             .sync_age(now)
-            .map(connectivity::describe_age)
+            .map(age::describe_age)
             .unwrap_or_else(|| "never".into()),
         // "never" says it already; a stale badge beside it adds nothing.
-        stale: snapshot.last_sync.is_some() && connectivity::is_stale(snapshot.last_sync, now),
+        stale: snapshot.last_sync.is_some() && age::is_stale(snapshot.last_sync, now),
         first_configured: upstream.first.is_some(),
         tba_configured: upstream.tba.is_some(),
         result_headline: outcome.map(ManualSync::headline).unwrap_or_default(),

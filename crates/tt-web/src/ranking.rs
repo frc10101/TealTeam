@@ -8,7 +8,7 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_rules::connectivity::Freshness;
+use tt_rules::age::Freshness;
 use tt_rules::ranking::{self, RankingRow, Scored, SortKey, WeightErrors};
 use tt_rules::review::ReviewState;
 use tt_rules::user::User;
