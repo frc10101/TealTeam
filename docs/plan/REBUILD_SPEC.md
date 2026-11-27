@@ -10,7 +10,7 @@
 **Status:** Authoritative. This document replaces the retired implementations.
 **Date:** 2026-08-26
 **Target stack:** Rust + axum + Askama + sqlx + Unpoly + Tailwind
-**Companion document:** [RefurbishInstructions.md](../../RefurbishInstructions.md) — the *forward* plan (what to change). This document is the *backward* record (what existed and why), written so the app can be rebuilt from an empty directory.
+**Companion document:** [REFURBISH_PLAN.md](../legacy/REFURBISH_PLAN.md) — the *forward* plan (what to change). This document is the *backward* record (what existed and why), written so the app can be rebuilt from an empty directory.
 
 ---
 
@@ -22,7 +22,7 @@ They were deleted deliberately. The Rust port was a *faithful* port: ~187 inline
 
 What follows is everything worth carrying forward: the domain, the data model, the routes, the business rules, the upstream API behavior, and the specific bugs and design mistakes that should not be repeated.
 
-**Read this document alongside `RefurbishInstructions.md`.** This one tells you what the app *did*. That one tells you what it *should* do differently. Where they conflict, the refurbish plan wins — it was written knowing this system's flaws.
+**Read this document alongside `REFURBISH_PLAN.md`** (now in `docs/legacy/`). This one tells you what the app *did*. That one told you what it *should* do differently. Where they conflict, the refurbish plan wins — and [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md) wins over both.
 
 ---
 
@@ -210,7 +210,7 @@ scouting_data (
 )
 ```
 
-**Every one of those enumerated fields is hardcoded to the 2022 game.** "Hub", "traversal", "tower" are 2022 Rapid React vocabulary — meaningless for 2026's game, Rebuilt. This is the single biggest structural flaw in the old design and the reason `RefurbishInstructions.md` §2C exists: the rebuild must store a **season-schema-driven JSON payload** (`payload jsonb` + `schema_version`) instead of fixed columns, with the season's fields declared in something like `seasons/2026.json`.
+**Every one of those enumerated fields is hardcoded to the 2022 game.** "Hub", "traversal", "tower" are 2022 Rapid React vocabulary — meaningless for 2026's game, Rebuilt. This is the single biggest structural flaw in the old design and the reason `REFURBISH_PLAN.md` §2C exists: the rebuild must store a **season-schema-driven JSON payload** (`payload jsonb` + `schema_version`) instead of fixed columns, with the season's fields declared in something like `seasons/2026.json`.
 
 **`status` / `rejection_reason` are dead.** Migration 0010 added a rejection workflow; migration 0012 normalized blank values to `'pending'`. But approve *deletes* the row and decline *deletes* the row, so nothing ever holds any other status. Either build the workflow or drop the columns — do not ship the half-state again.
 
@@ -697,7 +697,7 @@ Single Raspberry Pi 5 at the event. No cloud tier — Render is retired along wi
 
 The retired Pi setup used a two-container docker-compose (Postgres + the app) with data on a host-mounted volume, plus shell scripts for first boot, autostart, and showing the Pi's IP on an LCD. Those scripts are deleted; they were written against the Go binary and the Postgres container.
 
-**Rebuild requirements** (details in `RefurbishInstructions.md` §1):
+**Rebuild requirements** (details in `REFURBISH_PLAN.md` §1):
 - SQLite in WAL mode with a single writer, on NVMe or USB SSD — **not** the SD card.
 - A **DS3231 RTC module** (~$5). Without it, a power cycle at a venue with no internet gives you a server whose clock is wrong by hours, which silently corrupts every timestamp-ordered thing in the design. Do this before anything else.
 - Avahi so clients reach `http://tealteam.local` instead of memorizing an IP.
