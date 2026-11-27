@@ -3,7 +3,7 @@
 //! Read-only, admin-only. The retired viewer had no guard at all and exposed
 //! every user's email and every session row to anyone who knew the URL
 //! (REBUILD_SPEC.md 12.4). This view model never holds a session or a token
-//! key row -- `tt_repo_sqlite::admin` leaves them out before the handler ever
+//! key row -- `tt_storage::admin` leaves them out before the handler ever
 //! sees them -- and nothing here renders a form: there is no write path to
 //! misuse even if the guard were somehow bypassed.
 

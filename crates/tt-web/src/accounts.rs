@@ -5,7 +5,7 @@
 //! `Admin` extractor (`crate::auth`), so nobody else reaches them; the two
 //! rules that matter -- the last admin stays one, and a reset password ends
 //! that account's sessions and offline tokens -- are kept by
-//! `tt_repo_sqlite::accounts`, not here.
+//! `tt_storage::accounts`, not here.
 //!
 //! Each change redirects back to the page with what happened in the URL, so
 //! a reload shows the list again rather than posting twice. The new password
@@ -13,9 +13,9 @@
 
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_core::connectivity::describe_age;
-use tt_core::user::{self, Roles, User};
-use tt_repo_sqlite::accounts::{Account, AccountChange};
+use tt_rules::connectivity::describe_age;
+use tt_rules::user::{self, Roles, User};
+use tt_storage::accounts::{Account, AccountChange};
 use tt_templates::{AccountRow, AdminUsersPage, Nav};
 
 use crate::auth::hash_password;

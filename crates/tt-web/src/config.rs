@@ -176,7 +176,7 @@ fn tls(
 /// A folder named `name` beside the SQLite file in `database_url`, as the
 /// backups find theirs, or in the working directory for an in-memory one.
 fn beside_database(database_url: &str, name: &str) -> PathBuf {
-    tt_repo_sqlite::storage::locate(database_url)
+    tt_storage::storage::locate(database_url)
         .and_then(|s| s.path)
         .and_then(|db| db.parent().map(|p| p.join(name)))
         .unwrap_or_else(|| PathBuf::from(name))

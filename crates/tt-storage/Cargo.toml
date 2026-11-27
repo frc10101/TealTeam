@@ -1,0 +1,16 @@
+[package]
+name = "tt-storage"
+version = "0.1.0"
+edition = "2024"
+description = "Storage: the SQLite database, its migrations and backups, and the Repo trait. The only crate that depends on sqlx."
+
+[dependencies]
+tt-rules = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+trait-variant = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

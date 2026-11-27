@@ -24,10 +24,10 @@ use axum::body::Body;
 use axum::http::{Request, header};
 use chrono::Utc;
 use tower::ServiceExt;
-use tt_core::picklist::PickDoc;
-use tt_core::review::ReviewState;
-use tt_core::user::{Roles, User};
-use tt_repo::Repo;
+use tt_rules::picklist::PickDoc;
+use tt_rules::review::ReviewState;
+use tt_rules::user::{Roles, User};
+use tt_storage::Repo;
 
 use super::seed::{self, EVENT, robots};
 use super::{OTHER_TEAM, OUR_TEAM, PASSWORD, USERS};
@@ -769,7 +769,7 @@ impl<'a> Harness<'a> {
                 let writer = row["submitting_team"].as_i64().map(|t| t as i32);
                 // Whatever the season calls its free-text fields.
                 let has_notes = self.state.season.fields().any(|f| {
-                    matches!(f.kind, tt_core::season::FieldKind::Text { .. })
+                    matches!(f.kind, tt_rules::season::FieldKind::Text { .. })
                         && row["payload"][f.key.as_str()].is_string()
                 });
                 match (has_notes, writer.is_some() && writer == team) {
@@ -1287,7 +1287,7 @@ impl<'a> Harness<'a> {
         );
 
         // A session that has run out is no session.
-        let old = tt_core::user::Session {
+        let old = tt_rules::user::Session {
             id: crate::auth::generate_session_id(),
             user_id: scout.id,
             expires_at: Utc::now() - chrono::TimeDelta::minutes(1),
@@ -1334,7 +1334,7 @@ async fn fingerprint(state: &AppState) -> BTreeMap<String, String> {
     ] {
         let mut text = String::new();
         for page in 0.. {
-            match tt_repo_sqlite::admin::rows(state.repo.pool(), table, page).await {
+            match tt_storage::admin::rows(state.repo.pool(), table, page).await {
                 Ok(Some(rows)) => {
                     text.push_str(&format!("{:?}", rows.rows));
                     if (page + 1) * rows.page_size >= rows.total {

@@ -16,13 +16,13 @@ use axum::http::request::Parts;
 use chrono::Utc;
 use rand::RngCore;
 use tracing::{info, warn};
-use tt_core::assignments::{self, AssigneeKey};
-use tt_core::form::{FormErrors, RawAnswers, read_answers};
-use tt_core::record_id;
-use tt_core::records::MatchRecord;
-use tt_core::season::SeasonSchema;
-use tt_core::user::User;
-use tt_repo::{NewObservation, Recorded, Repo, RepoError};
+use tt_rules::assignments::{self, AssigneeKey};
+use tt_rules::form::{FormErrors, RawAnswers, read_answers};
+use tt_rules::record_id;
+use tt_rules::records::MatchRecord;
+use tt_rules::season::SeasonSchema;
+use tt_rules::user::User;
+use tt_storage::{NewObservation, Recorded, Repo, RepoError};
 use tt_templates::{
     AssignedCard, DeclinedNotice, Draft, DutyRow, Keypad, MatchLink, MatchPicker, Nav, RosterEntry,
     ScoutForm, SubmissionPage, choose_href, draft_key, scout_href,
@@ -300,7 +300,7 @@ async fn build<R: Repo + Sync>(
             team_name: team_name(*duty_team).unwrap_or_default(),
             time: m
                 .scheduled_at
-                .map(|at| tt_core::timezone::clock_time(zone, at))
+                .map(|at| tt_rules::timezone::clock_time(zone, at))
                 .unwrap_or_default(),
             href: scout_href(&event.key, key, Some(*duty_team)),
             current: *key == record.key && team == Some(*duty_team),
@@ -736,7 +736,7 @@ pub async fn submit(
             let mut rejected = one_per_robot(&observation);
             rejected.draft = Some(Draft {
                 record_id: observation.client_record_id.clone(),
-                answers: tt_core::form::RawAnswers::from_pairs(pairs),
+                answers: tt_rules::form::RawAnswers::from_pairs(pairs),
                 errors: FormErrors::default(),
             });
             rejected.errors =

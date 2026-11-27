@@ -2540,7 +2540,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
-name = "tt-core"
+name = "tt-load-test"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "rand 0.9.5",
+ "reqwest",
+ "serde_json",
+ "tokio",
+ "tt-rules",
+ "tt-storage",
+]
+
+[[package]]
+name = "tt-official-data"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tt-rules",
+ "tt-storage",
+]
+
+[[package]]
+name = "tt-rules"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
@@ -2553,40 +2583,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "tt-load"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "rand 0.9.5",
- "reqwest",
- "serde_json",
- "tokio",
- "tt-core",
- "tt-repo",
- "tt-repo-sqlite",
-]
-
-[[package]]
-name = "tt-repo"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "thiserror 2.0.21",
- "trait-variant",
- "tt-core",
-]
-
-[[package]]
-name = "tt-repo-sqlite"
+name = "tt-storage"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "sqlx",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
- "tt-core",
- "tt-repo",
+ "trait-variant",
+ "tt-rules",
 ]
 
 [[package]]
@@ -2596,24 +2602,7 @@ dependencies = [
  "askama",
  "chrono",
  "thiserror 2.0.21",
- "tt-core",
-]
-
-[[package]]
-name = "tt-upstream"
-version = "0.1.0"
-dependencies = [
- "axum",
- "chrono",
- "reqwest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "tt-core",
- "tt-repo",
- "tt-repo-sqlite",
+ "tt-rules",
 ]
 
 [[package]]
@@ -2642,11 +2631,10 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
- "tt-core",
- "tt-repo",
- "tt-repo-sqlite",
+ "tt-official-data",
+ "tt-rules",
+ "tt-storage",
  "tt-templates",
- "tt-upstream",
 ]
 
 [[package]]

@@ -48,6 +48,11 @@ Workspace afterwards: `tt-core` (rules), `tt-repo-sqlite` (storage),
 `tt-templates` (pages), `tt-upstream` (FIRST and TBA), `tt-web` (the server),
 `tt-load` (the load test). One `cargo build`, no wasm.
 
+*(Renamed on 2026-11-27 so the names say what each part does: `tt-rules`,
+`tt-storage` (which also took in `tt-repo`), `tt-templates`,
+`tt-official-data`, `tt-web` and `tt-load-test`. `tt-pages` was folded into
+`tt-web`. The names elsewhere in this plan are the old ones.)*
+
 ## What is removed, and why it is safe
 
 | Removed | Why |
@@ -151,11 +156,10 @@ Nothing was tried on a real Chromebook or phone.
 Not done yet, to finish these steps:
 
 - **My submissions** page (step 6).
-- Leftovers that are dead but harmless: `tt_core::link`'s "needs review"
-  state and `MatchChoice` in `tt-templates`; the `cfg(target_arch = "wasm32")`
-  branches and wasm dependencies in `tt-upstream`; styles for the scanner and
-  QR codes in `site.css`; comments that cite removed features by their old
-  IDs; `TETHER_INTERFACES` in `.env.example` and `deploy/profiles/`.
+- Leftovers that are dead but harmless: `tt_rules::link`'s "needs review"
+  state; comments that cite removed features by their old IDs. (`MatchChoice`,
+  the wasm branches, the scanner and QR styles and `TETHER_INTERFACES` were
+  removed by 2026-11-27.)
 - The `upstream` log table is still written by the sync. Nothing reads it
   back now except the saved-pages stamp; decide in step 8 whether to keep it.
 - The browser tests are still run by hand (step 10).
@@ -182,7 +186,7 @@ Not done yet, to finish these steps:
   the Python paper kit, replaced by `/paper`, a printable sheet made from the
   season file. **Not verified:** the Docker build was not run (no access to
   Docker here); it is the first thing to try.
-- **9, the season:** one file, `crates/tt-core/seasons/season.json`,
+- **9, the season:** one file, `crates/tt-rules/seasons/season.json`,
   compiled in. Not read from a folder at start, as this plan first said: with
   Docker the server is rebuilt from the checkout anyway, and a compiled-in
   file is checked by `./check.sh` before it can reach an event.
@@ -202,6 +206,5 @@ browser checks (outbox 26, saved pages 19, Compare 17, assignments 15).
 `graph.mjs` and `update-banner.mjs` are still run by hand and are written
 against the 2026 form.
 
-Leftovers, harmless: `tt_core::link` has
-an unused "needs review" state; `site.css` has styles for the removed scanner
-and QR codes; some comments cite removed features by their old IDs.
+Leftovers, harmless: `tt_rules::link` has an unused "needs review" state;
+some comments cite removed features by their old IDs.

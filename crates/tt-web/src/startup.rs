@@ -26,9 +26,9 @@ use axum::response::{Html, IntoResponse};
 use axum::routing::get;
 use std::sync::Arc;
 use tracing::{info, warn};
-use tt_core::season::{self, SeasonSchema};
-use tt_repo::{Health, Repo};
-use tt_repo_sqlite::SqliteRepo;
+use tt_rules::season::{self, SeasonSchema};
+use tt_storage::SqliteRepo;
+use tt_storage::{Health, Repo};
 use tt_templates::{HealthPage, Page};
 
 use crate::config::{self, Config};
@@ -90,8 +90,8 @@ pub async fn run() -> anyhow::Result<()> {
     let storage_ready = match repo.health().await {
         Health::Ready => {
             // Forward-only. Nothing in this path can drop anything, regardless of
-            // configuration -- see tt_repo_sqlite::migrate.
-            tt_repo_sqlite::migrate::apply(repo.pool())
+            // configuration -- see tt_storage::migrate.
+            tt_storage::migrate::apply(repo.pool())
                 .await
                 .context("applying migrations")?;
 
@@ -119,7 +119,7 @@ pub async fn run() -> anyhow::Result<()> {
     // The upstream log (S1): every new FIRST and TBA response, kept beside
     // the tables the sync writes. Only with storage up, like the sync.
     if storage_ready {
-        let (recorder, _journal) = tt_upstream::journal::journal(repo.clone());
+        let (recorder, _journal) = tt_official_data::journal::journal(repo.clone());
         upstream = upstream.recording(recorder);
     }
     let state = AppState {
@@ -179,12 +179,12 @@ pub async fn bulk_load() -> anyhow::Result<()> {
     if !repo.health().await.is_ready() {
         anyhow::bail!("database unavailable at {}", config.database_url);
     }
-    tt_repo_sqlite::migrate::apply(repo.pool())
+    tt_storage::migrate::apply(repo.pool())
         .await
         .context("applying migrations")?;
 
     let repo = Arc::new(repo);
-    let (recorder, journal) = tt_upstream::journal::journal(repo.clone());
+    let (recorder, journal) = tt_official_data::journal::journal(repo.clone());
     let upstream = Upstream::from_env().recording(recorder);
     let loaded = upstream::bulk_load(&repo, &upstream, &mut std::io::stdout()).await;
     // Let the log catch up before the process exits: the journal ends once the
@@ -197,7 +197,7 @@ pub async fn bulk_load() -> anyhow::Result<()> {
 /// Say where the database file is, once, and loudly if it is on the SD card
 /// (P3). `connect` reports a URL that does not parse in its own words.
 fn log_storage(url: &str) {
-    match tt_repo_sqlite::storage::locate(url) {
+    match tt_storage::storage::locate(url) {
         Some(at) if at.on_sd_card() => warn!(
             "database is at {} -- an SD card wears out under a database's writes \
              and fails mid-event. Move it to the machine's own disk: docs/guides/EVENT_SETUP.md",
@@ -406,7 +406,7 @@ mod tests {
     /// A state backed by a migrated in-memory database, for tests that write.
     pub(super) async fn migrated_state() -> AppState {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_storage::migrate::apply(repo.pool())
             .await
             .expect("migrate");
         AppState {
@@ -476,7 +476,7 @@ mod tests {
         assert_eq!(body["storage"], "down");
         // S11: the versions a page compares its own with.
         assert_eq!(body["build"], crate::assets::BUILD_VERSION);
-        assert_eq!(body["schema"], tt_repo_sqlite::migrate::latest());
+        assert_eq!(body["schema"], tt_storage::migrate::latest());
         assert!(body["form"].as_i64().is_some());
     }
 
@@ -779,7 +779,7 @@ mod flow_tests {
         // S11.
         let state = migrated_state().await;
         let cookie = signed_up(&state).await;
-        let ours = tt_repo_sqlite::migrate::latest();
+        let ours = tt_storage::migrate::latest();
         let pull = |schema: Option<i64>| {
             let state = state.clone();
             let cookie = cookie.clone();
@@ -1690,7 +1690,7 @@ mod flow_tests {
     /// Store an event running from `start` to `end` days from today, with the
     /// given teams on its roster.
     async fn seed_event(state: &AppState, key: &str, name: &str, days: (i64, i64), teams: &[i32]) {
-        use tt_core::records::{Event, Team};
+        use tt_rules::records::{Event, Team};
         let now = chrono::Utc::now();
         let today = now.date_naive();
         let event = Event {
@@ -1820,8 +1820,8 @@ mod flow_tests {
     const DEVICE: &str = "tt_device=0191f7ac-1234-7000-8000-abcdefabcdef";
 
     async fn seed_match(state: &AppState, number: i32, played: bool) {
-        use tt_core::matches::CompLevel;
-        use tt_core::records::MatchRecord;
+        use tt_rules::matches::CompLevel;
+        use tt_rules::records::MatchRecord;
         let record = MatchRecord {
             key: format!("2026now_qm{number}"),
             event_key: "2026now".into(),
@@ -1973,7 +1973,7 @@ mod flow_tests {
         // The upstream stream, by its own cursor.
         state
             .repo
-            .append_upstream(&tt_repo::NewUpstream {
+            .append_upstream(&tt_storage::NewUpstream {
                 api: "tba".into(),
                 path: "/event/2026now/rankings".into(),
                 etag: None,
@@ -2811,7 +2811,7 @@ mod flow_tests {
     async fn a_signed_in_heartbeat_marks_the_scout_present_and_names_the_tablets_user() {
         let (state, _) = scouting().await;
         let scouts = state.repo.list_scouts().await.expect("scouts");
-        assert!(scouts[0].is_online(chrono::Utc::now(), tt_repo::DEVICE_ONLINE_WINDOW));
+        assert!(scouts[0].is_online(chrono::Utc::now(), tt_storage::DEVICE_ONLINE_WINDOW));
 
         let devices = state.repo.list_devices().await.expect("devices");
         assert_eq!(devices[0].last_user_id, Some(scouts[0].id));
@@ -3228,7 +3228,7 @@ mod flow_tests {
     #[tokio::test]
     async fn typed_rankings_replace_the_stored_ones_and_show_everywhere() {
         let (state, admin) = scouting().await;
-        let synced = tt_core::records::TeamEventStats {
+        let synced = tt_rules::records::TeamEventStats {
             team_number: 10101,
             event_key: "2026now".into(),
             rank: Some(1),
@@ -3490,7 +3490,7 @@ mod flow_tests {
 
     #[tokio::test]
     async fn a_copy_edited_offline_merges_with_changes_made_meanwhile() {
-        use tt_core::picklist::{Edit, PickDoc, Tag};
+        use tt_rules::picklist::{Edit, PickDoc, Tag};
 
         let (state, admin) = scouting().await;
         pick(&state, &admin, "op=add&team=254").await;
@@ -3550,7 +3550,7 @@ mod flow_tests {
             .await
             .expect("promote");
         let response = get(&state, "/api/pick-list/doc?event=2026now", Some(&kim)).await;
-        let theirs = tt_core::picklist::PickDoc::load(&bytes(response).await).unwrap();
+        let theirs = tt_rules::picklist::PickDoc::load(&bytes(response).await).unwrap();
         assert!(theirs.entries().is_empty());
 
         // An event that is not the one named is not quietly swapped in.
@@ -3974,16 +3974,16 @@ mod flow_tests {
     fn scored(
         state: &AppState,
         answers: &str,
-        overrides: &tt_core::season::WeightOverrides,
+        overrides: &tt_rules::season::WeightOverrides,
     ) -> i64 {
         let pairs: Vec<(String, String)> = answers
             .split('&')
             .filter_map(|kv| kv.split_once('='))
             .map(|(k, v)| (k.to_string(), v.replace('+', " ")))
             .collect();
-        let payload = tt_core::form::read_answers(
+        let payload = tt_rules::form::read_answers(
             &state.season,
-            &tt_core::form::RawAnswers::from_pairs(&pairs),
+            &tt_rules::form::RawAnswers::from_pairs(&pairs),
         )
         .expect("valid answers");
         state.season.score(&payload, overrides)
@@ -4023,7 +4023,7 @@ mod flow_tests {
     #[tokio::test]
     async fn rankings_average_approved_observations_and_say_how_many() {
         let (state, admin) = ranked().await;
-        let none = tt_core::season::WeightOverrides::new();
+        let none = tt_rules::season::WeightOverrides::new();
         let average =
             (scored(&state, GOOD_ANSWERS, &none) + scored(&state, FEW_ANSWERS, &none)) as f64 / 2.0;
 
@@ -4056,7 +4056,7 @@ mod flow_tests {
 
         // Half an hour old, while the event is running: flagged (I12).
         let then = chrono::Utc::now() - chrono::TimeDelta::minutes(30);
-        let stats = tt_core::records::TeamEventStats {
+        let stats = tt_rules::records::TeamEventStats {
             team_number: 254,
             event_key: "2026now".into(),
             rank: Some(1),
@@ -4133,8 +4133,8 @@ mod flow_tests {
         assert!(saved.contains("Saved. Rankings use the new values now."));
         assert!(saved.contains("1 changed from the season"));
 
-        let mut overrides = tt_core::season::WeightOverrides::new();
-        overrides.set("teleop_scored", tt_core::season::COUNTER_UNIT, 5);
+        let mut overrides = tt_rules::season::WeightOverrides::new();
+        overrides.set("teleop_scored", tt_rules::season::COUNTER_UNIT, 5);
         let average = (scored(&state, GOOD_ANSWERS, &overrides)
             + scored(&state, FEW_ANSWERS, &overrides)) as f64
             / 2.0;
@@ -4197,7 +4197,7 @@ mod flow_tests {
     #[tokio::test]
     async fn a_team_page_brings_stats_scouting_and_matches_together() {
         let (state, admin) = ranked().await;
-        let stats = tt_core::records::TeamEventStats {
+        let stats = tt_rules::records::TeamEventStats {
             team_number: 254,
             event_key: "2026now".into(),
             rank: Some(4),
@@ -4517,7 +4517,7 @@ mod flow_tests {
         );
 
         // The table, for reading without the chart: Q1 then Q2.
-        let none = tt_core::season::WeightOverrides::new();
+        let none = tt_rules::season::WeightOverrides::new();
         let q1 = scored(&state, FEW_ANSWERS, &none);
         let q2 = scored(&state, GOOD_ANSWERS, &none);
         assert!(body.contains(&format!(
@@ -4665,7 +4665,7 @@ mod flow_tests {
     #[tokio::test]
     async fn the_graph_draws_what_the_url_chose_up_to_its_limits() {
         let (state, sam) = graphed().await;
-        let stats = tt_core::records::TeamEventStats {
+        let stats = tt_rules::records::TeamEventStats {
             team_number: 254,
             event_key: "2026now".into(),
             opr: Some(41.256),
@@ -4721,8 +4721,8 @@ mod flow_tests {
 
     #[tokio::test]
     async fn the_graph_runs_a_team_on_across_the_seasons_events() {
-        use tt_core::matches::CompLevel;
-        use tt_core::records::MatchRecord;
+        use tt_rules::matches::CompLevel;
+        use tt_rules::records::MatchRecord;
         let (state, sam) = graphed().await;
         seed_event(&state, "2026early", "Earlier", (-30, -28), &[254]).await;
         let record = MatchRecord {
@@ -4820,7 +4820,7 @@ mod flow_tests {
     async fn the_coach_sees_their_matches_from_the_local_schedule() {
         // Q1 played, Q2 not; team 10101 is red 1 in both. No upstream at all.
         let (state, admin) = scouting().await;
-        let stats = tt_core::records::TeamEventStats {
+        let stats = tt_rules::records::TeamEventStats {
             team_number: 254,
             event_key: "2026now".into(),
             opr: Some(45.5),

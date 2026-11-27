@@ -18,12 +18,12 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use serde_json::json;
 use tracing::warn;
-use tt_core::connectivity::describe_age;
-use tt_core::graph::{self, DEFAULT_TEAMS, MAX_METRICS, MAX_TEAMS, Metric, POINTS, Point, Sample};
-use tt_core::ranking::{self, Scored};
-use tt_core::records::{Event, TeamEventStats};
-use tt_core::season::SeasonSchema;
-use tt_repo::{Repo, StoredObservation};
+use tt_rules::connectivity::describe_age;
+use tt_rules::graph::{self, DEFAULT_TEAMS, MAX_METRICS, MAX_TEAMS, Metric, POINTS, Point, Sample};
+use tt_rules::ranking::{self, Scored};
+use tt_rules::records::{Event, TeamEventStats};
+use tt_rules::season::SeasonSchema;
+use tt_storage::{Repo, StoredObservation};
 use tt_templates::{Chip, GraphPage, Nav, TableRow, TeamTable};
 
 use crate::events::EventContext;
@@ -131,7 +131,7 @@ pub async fn page<R: Repo + Sync>(
         }
         let pending = repo.pending_observations(&selected.key).await?;
         let overrides = repo.weight_overrides().await?;
-        tt_repo::Result::Ok((loaded, pending.len(), overrides))
+        tt_storage::Result::Ok((loaded, pending.len(), overrides))
     };
     let (loaded, waiting, overrides) = match loaded.await {
         Ok(loaded) => loaded,
@@ -439,6 +439,6 @@ fn source(
 pub fn graph_href(event_key: &str, team: i32) -> String {
     format!(
         "/graph?event={event_key}&chosen=1&team={team}&metric={}",
-        tt_core::graph::POINTS
+        tt_rules::graph::POINTS
     )
 }

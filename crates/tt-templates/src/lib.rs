@@ -33,14 +33,14 @@ pub use team::{
     EventLink, NoteLine, StatLine, SummaryLine, SummarySection, TeamAtEvent, TeamCard,
     TeamMatchLine, TeamPage, stat_lines, summary_sections, team_href,
 };
-use tt_core::assignments::{
+use tt_rules::assignments::{
     self, AssigneeKey, Assignment, Reason, Sighting, SlotState, Suggestion,
 };
-use tt_core::form::{FormErrors, RawAnswers, input_name, is_on};
-use tt_core::link::Link;
-use tt_core::records::{Event, MatchRecord, Team};
-use tt_core::season::{FieldKind, SeasonSchema};
-use tt_core::user::User;
+use tt_rules::form::{FormErrors, RawAnswers, input_name, is_on};
+use tt_rules::link::Link;
+use tt_rules::records::{Event, MatchRecord, Team};
+use tt_rules::season::{FieldKind, SeasonSchema};
+use tt_rules::user::User;
 
 /// A template failed to render.
 ///
@@ -141,7 +141,7 @@ impl Nav {
 /// The connection chip (I11): this device's link to the server.
 ///
 /// Every state `static/js/link.js` may switch to is rendered, one shown and the
-/// rest hidden, so the words stay in `tt_core::link` and the script only picks
+/// rest hidden, so the words stay in `tt_rules::link` and the script only picks
 /// one. Without the script the chip says Synced, or how many refused entries
 /// wait for a lead (C10b), which is true of a page that just came from the
 /// server.
@@ -159,7 +159,7 @@ pub struct LinkChip {
     pub shown: bool,
     /// Where tapping it goes, before the page's event; empty when nowhere.
     pub href: &'static str,
-    /// The label and meaning have `tt_core::link::COUNT` where the script
+    /// The label and meaning have `tt_rules::link::COUNT` where the script
     /// puts a number (C13's held entries).
     pub counted: bool,
 }
@@ -640,7 +640,7 @@ pub struct ReviewPage {
     /// `"Declined by Kim, 2 minutes ago: that was 1678"`, or `"Put back to
     /// waiting by Kim, ..."` after an undo. Empty while never reviewed.
     pub verdict: String,
-    pub answers: Vec<tt_core::review::AnswerGroup>,
+    pub answers: Vec<tt_rules::review::AnswerGroup>,
     /// Said in place of notes held back from this viewer (U13): whose they
     /// are, e.g. "Only scouts on team 10101 can read these notes."
     pub hidden_notes: String,
@@ -699,7 +699,7 @@ pub struct MySubmission {
     pub state_label: &'static str,
     /// Why a lead declined it. Empty otherwise.
     pub reason: String,
-    pub answers: Vec<tt_core::review::AnswerGroup>,
+    pub answers: Vec<tt_rules::review::AnswerGroup>,
 }
 
 /// A scout's record that the lead scout declined, and how to answer it (L10).
@@ -1585,7 +1585,7 @@ pub struct AccountPage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tt_core::user::Roles;
+    use tt_rules::user::Roles;
 
     fn user(name: &str, roles: Roles) -> User {
         User {
@@ -1854,7 +1854,7 @@ mod tests {
         MatchRecord {
             key: format!("2026mabil_qm{number}"),
             event_key: "2026mabil".into(),
-            comp_level: tt_core::matches::CompLevel::Qualification,
+            comp_level: tt_rules::matches::CompLevel::Qualification,
             set_number: 1,
             match_number: number,
             red: [Some(10101), Some(254), None],
@@ -1869,7 +1869,7 @@ mod tests {
     }
 
     fn season() -> SeasonSchema {
-        tt_core::season::fixture_season().expect("shipped schema")
+        tt_rules::season::fixture_season().expect("shipped schema")
     }
 
     fn scouting_page(picker: Option<MatchPicker>, form: Option<ScoutForm>) -> String {
@@ -2000,7 +2000,7 @@ mod tests {
         errors
             .fields
             .insert("teleop_scored".into(), "Must be between 0 and 60.".into());
-        errors.form.push(tt_core::form::STALE_FORM.into());
+        errors.form.push(tt_rules::form::STALE_FORM.into());
         let draft = Draft {
             record_id: "0191f7ac-1234-7000-8000-000000000001".into(),
             answers: answers(&[

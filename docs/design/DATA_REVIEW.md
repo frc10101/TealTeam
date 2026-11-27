@@ -1,7 +1,7 @@
 # Data review for alliance selection
 
 *Designed 2026-10-21; built into TealTeam 2026-11-10 (simplify plan, step 7).
-The code: `crates/tt-core/src/compare.rs` (the rules),
+The code: `crates/tt-rules/src/compare.rs` (the rules),
 `crates/tt-web/src/compare.rs` (the page),
 `crates/tt-templates/templates/pages/compare.html` and
 `crates/tt-web/static/js/compare.js`.*

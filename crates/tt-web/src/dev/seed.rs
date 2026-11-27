@@ -9,14 +9,14 @@
 
 use anyhow::Context;
 use chrono::{TimeDelta, Utc};
-use tt_core::assignments::AssigneeKey;
-use tt_core::matches::CompLevel;
-use tt_core::picklist::{Entry, PickDoc, Tag};
-use tt_core::record_id::uuid_v7;
-use tt_core::records::{Event, MatchRecord, Team, TeamEventStats};
-use tt_core::review::Decision;
-use tt_core::user::User;
-use tt_repo::{NewAssignment, NewObservation, NewUser, Repo};
+use tt_rules::assignments::AssigneeKey;
+use tt_rules::matches::CompLevel;
+use tt_rules::picklist::{Entry, PickDoc, Tag};
+use tt_rules::record_id::uuid_v7;
+use tt_rules::records::{Event, MatchRecord, Team, TeamEventStats};
+use tt_rules::review::Decision;
+use tt_rules::user::User;
+use tt_storage::{NewAssignment, NewObservation, NewUser, Repo};
 
 use super::{OTHER_TEAM, OUR_TEAM, PASSWORD, USERS};
 use crate::auth::hash_password;
@@ -212,7 +212,7 @@ pub async fn seed(state: &AppState) -> anyhow::Result<()> {
             observed_at: now - TimeDelta::minutes(120 - 8 * i64::from(n)),
         };
         match repo.record_observation(&observation, now).await? {
-            tt_repo::Recorded::Created(id) | tt_repo::Recorded::Duplicate(id) => Ok(id),
+            tt_storage::Recorded::Created(id) | tt_storage::Recorded::Duplicate(id) => Ok(id),
         }
     };
 

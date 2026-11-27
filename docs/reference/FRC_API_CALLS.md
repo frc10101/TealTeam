@@ -2,7 +2,7 @@
 
 > **Reference.** Upstream API behaviour, independent of any one implementation. Still current.
 >
-> The client that calls these endpoints is `crates/tt-upstream/src/first.rs`.
+> The client that calls these endpoints is `crates/tt-official-data/src/first.rs`.
 
 ```mermaid
 sequenceDiagram

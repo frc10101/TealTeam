@@ -12,13 +12,13 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_core::connectivity::{Freshness, describe_age};
-use tt_core::notes::{self, Notes};
-use tt_core::profile;
-use tt_core::records::MatchRecord;
-use tt_core::season::{FieldKind, Payload, SeasonSchema};
-use tt_core::user::User;
-use tt_repo::{Repo, StoredObservation};
+use tt_rules::connectivity::{Freshness, describe_age};
+use tt_rules::notes::{self, Notes};
+use tt_rules::profile;
+use tt_rules::records::MatchRecord;
+use tt_rules::season::{FieldKind, Payload, SeasonSchema};
+use tt_rules::user::User;
+use tt_storage::{Repo, StoredObservation};
 use tt_templates::{
     EventLink, Nav, NoteLine, RosterEntry, TeamAtEvent, TeamCard, TeamMatchLine, TeamPage,
     stat_lines, summary_sections,
@@ -160,7 +160,7 @@ async fn build<R: Repo + Sync>(
         let stats = repo.team_stats(&event.key, number).await?;
         let approved = repo.approved_observations(&event.key).await?;
         let pending = repo.pending_observations(&event.key).await?;
-        tt_repo::Result::Ok((matches, stats, approved, pending))
+        tt_storage::Result::Ok((matches, stats, approved, pending))
     };
     let (matches, stats, approved, pending) = match loaded.await {
         Ok(loaded) => loaded,

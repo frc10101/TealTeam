@@ -3,8 +3,8 @@
 
 use askama::Template;
 use chrono::{DateTime, Utc};
-use tt_core::coach::{self, Standing};
-use tt_core::records::{Event, MatchRecord, TeamEventStats};
+use tt_rules::coach::{self, Standing};
+use tt_rules::records::{Event, MatchRecord, TeamEventStats};
 
 use crate::{Nav, TeamMatchLine, team_href};
 
@@ -163,7 +163,7 @@ impl CoachCard {
 mod tests {
     use super::*;
     use chrono::TimeZone;
-    use tt_core::matches::CompLevel;
+    use tt_rules::matches::CompLevel;
 
     fn at(hour: u32, minute: u32) -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 3, 14, hour, minute, 0).unwrap()

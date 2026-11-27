@@ -8,11 +8,11 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::Utc;
 use tracing::{info, warn};
-use tt_core::connectivity::Freshness;
-use tt_core::ranking::{self, RankingRow, Scored, SortKey, WeightErrors};
-use tt_core::review::ReviewState;
-use tt_core::user::User;
-use tt_repo::{Repo, StoredObservation};
+use tt_rules::connectivity::Freshness;
+use tt_rules::ranking::{self, RankingRow, Scored, SortKey, WeightErrors};
+use tt_rules::review::ReviewState;
+use tt_rules::user::User;
+use tt_storage::{Repo, StoredObservation};
 use tt_templates::{
     Nav, RankingView, RankingsPage, SortLink, THIN_BELOW, WeightGroup, WeightInput, WeightsPage,
 };
@@ -90,7 +90,7 @@ pub async fn page(
         let overrides = state.repo.weight_overrides().await?;
         let roster = state.repo.event_teams(&event.key).await?;
         let stats = state.repo.event_stats(&event.key).await?;
-        tt_repo::Result::Ok((approved, pending, overrides, roster, stats))
+        tt_storage::Result::Ok((approved, pending, overrides, roster, stats))
     };
     let (approved, pending, overrides, roster, stats) = match loaded.await {
         Ok(loaded) => loaded,

@@ -32,9 +32,9 @@ use axum::http::{HeaderValue, Request, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use tracing::{info, warn};
-use tt_core::season;
-use tt_core::user::Roles;
-use tt_repo_sqlite::SqliteRepo;
+use tt_rules::season;
+use tt_rules::user::Roles;
+use tt_storage::SqliteRepo;
 
 use crate::startup::{self, AppState};
 use crate::upstream::Upstream;
@@ -274,7 +274,7 @@ pub async fn open(dir: &Path) -> anyhow::Result<AppState> {
     }
     let url = format!("sqlite://{}?mode=rwc", db.display());
     let repo = SqliteRepo::connect(&url).with_context(|| format!("opening {url}"))?;
-    tt_repo_sqlite::migrate::apply(repo.pool())
+    tt_storage::migrate::apply(repo.pool())
         .await
         .context("applying migrations")?;
     let state = AppState {

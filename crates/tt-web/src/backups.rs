@@ -1,7 +1,7 @@
 //! Backups (Q4): the ten-minute snapshots while serving, and the two commands
 //! a person runs -- `tt-web backup` between match blocks and `tt-web
 //! check-backup` to prove one restores. The snapshotting itself is
-//! `tt_repo_sqlite::backup`.
+//! `tt_storage::backup`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -10,8 +10,8 @@ use anyhow::{Context, bail};
 use chrono::Utc;
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
-use tt_repo_sqlite::backup::{self, Restored};
-use tt_repo_sqlite::storage;
+use tt_storage::backup::{self, Restored};
+use tt_storage::storage;
 
 use crate::config::Config;
 
@@ -172,8 +172,8 @@ fn megabytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tt_repo::Repo;
-    use tt_repo_sqlite::SqliteRepo;
+    use tt_storage::Repo;
+    use tt_storage::SqliteRepo;
 
     fn config(url: &str) -> Config {
         Config::from_lookup(|key| (key == "DATABASE_URL").then(|| url.to_string())).unwrap()
@@ -215,7 +215,7 @@ mod tests {
         let scratch = Scratch::new("copy");
         let url = format!("sqlite://{}", scratch.0.join("tealteam.db").display());
         let repo = SqliteRepo::connect(&url).unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_storage::migrate::apply(repo.pool()).await.unwrap();
         let usb = scratch.0.join("usb");
         std::fs::create_dir(&usb).unwrap();
 

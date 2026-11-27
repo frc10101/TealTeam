@@ -27,8 +27,8 @@ use axum::http::header::CACHE_CONTROL;
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use serde_json::json;
-use tt_core::user::User;
-use tt_repo::Repo;
+use tt_rules::user::User;
+use tt_storage::Repo;
 
 use crate::auth::Auth;
 use crate::events::{self, EventParam};
@@ -132,7 +132,7 @@ pub async fn list(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tt_core::user::Roles;
+    use tt_rules::user::Roles;
 
     fn user(roles: Roles) -> User {
         User {

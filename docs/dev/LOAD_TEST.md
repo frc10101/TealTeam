@@ -5,7 +5,7 @@ syncing works. Thirty scouts' devices save observations, pull changes, and hold
 live streams against a real `tt-web` for two hours. Meanwhile the cable is
 pulled and the power cut, on purpose.
 
-Everything here is `crates/tt-load`.
+Everything here is `crates/tt-load-test`.
 
 ## What a simulated scout does
 
@@ -50,8 +50,8 @@ fault shows up as well.
 ## On one machine
 
 ```
-cargo build --release -p tt-web -p tt-load
-target/release/tt-load run --server target/release/tt-web
+cargo build --release -p tt-web -p tt-load-test
+target/release/tt-load-test run --server target/release/tt-web
 ```
 
 This starts `tt-web` on a fresh database in a new temporary folder, seeds an
@@ -68,7 +68,7 @@ scouts and the server. Every 15 minutes it causes a fault, alternating between t
 
 The run prints progress every five minutes and then the report. It writes the
 report to `report.txt` beside the database and `server.log`. The exit status
-is 0 only if every verdict passed. Run `tt-load help` for the options:
+is 0 only if every verdict passed. Run `tt-load-test help` for the options:
 `--duration 20m` and `--faults-every 4m` make a quick check.
 
 ## Against the event laptop
@@ -80,9 +80,9 @@ this on the event laptop.
 1. On the laptop, stop the event server (`sudo docker compose stop`) and
    start `tt-web` by hand from the checkout on a scratch database:
    `DATABASE_URL=sqlite://./loadtest.db?mode=rwc TEALTEAM_ENV=prod cargo run --release -p tt-web`.
-2. Seed it: `cargo run --release -p tt-load -- seed sqlite://./loadtest.db`.
+2. Seed it: `cargo run --release -p tt-load-test -- seed sqlite://./loadtest.db`.
 3. From another computer on the event network:
-   `tt-load run --url http://10.101.0.1:8080`.
+   `tt-load-test run --url http://10.101.0.1:8080`.
 4. Do the faults by hand. At 15 minutes, pull the laptop's Ethernet cable for
    45 seconds. At 30 minutes, stop the server and start it again. Repeat. The
    report lists every failed request with its time, so each fault shows up.
@@ -154,7 +154,7 @@ commit to the disk before answering. The cost is an fsync per commit.
 | --- | ---: | ---: |
 | One commit on its own, 1,000 in a row: median | 0.01 ms | 0.56 ms |
 | the same, p95 / p99 | 0.03 / 0.03 ms | 0.63 / 1.09 ms |
-| `tt-load`, 10 minutes, 30 scouts, no faults: save p50 / p95 / p99 | 0 / 0 / 4 ms | 2 / 2 / 6 ms |
+| `tt-load-test`, 10 minutes, 30 scouts, no faults: save p50 / p95 / p99 | 0 / 0 / 4 ms | 2 / 2 / 6 ms |
 | the same, heartbeat p50 / p95 (it writes too) | 0 / 0 ms | 2 / 2 ms |
 | the same, every other request p95 | 2 ms or under | 2 ms or under |
 

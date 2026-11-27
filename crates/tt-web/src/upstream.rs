@@ -1,6 +1,6 @@
 //! Upstream sync, wired into the server (I4, I7, I8, I13).
 //!
-//! `tt-upstream` has the clients and the sync; this decides when they run:
+//! `tt-official-data` has the clients and the sync; this decides when they run:
 //!
 //!   - **At boot**, the FIRST event sync, bounded at 60 seconds. In the
 //!     background: the server never waits on the internet to start serving.
@@ -30,15 +30,15 @@ use serde::Serialize;
 use tokio::sync::{Mutex, Notify};
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
-use tt_core::connectivity;
-use tt_repo::Repo;
-use tt_repo_sqlite::SqliteRepo;
+use tt_official_data::Uplink;
+use tt_official_data::first::{EventFilters, FirstClient};
+use tt_official_data::journal::Recorder;
+use tt_official_data::sync::{self, SyncReport};
+use tt_official_data::tba::TbaClient;
+use tt_rules::connectivity;
+use tt_storage::Repo;
+use tt_storage::SqliteRepo;
 use tt_templates::UpstreamPanel;
-use tt_upstream::Uplink;
-use tt_upstream::first::{EventFilters, FirstClient};
-use tt_upstream::journal::Recorder;
-use tt_upstream::sync::{self, SyncReport};
-use tt_upstream::tba::TbaClient;
 
 /// The configured upstream clients and the state they share. One per process,
 /// held in `AppState` so the manual sync and the background loop are talking
@@ -444,7 +444,7 @@ mod tests {
 
     async fn repo() -> Arc<SqliteRepo> {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_storage::migrate::apply(repo.pool())
             .await
             .expect("migrate");
         Arc::new(repo)

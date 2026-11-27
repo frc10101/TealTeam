@@ -5,7 +5,7 @@
 //! user's email and all session rows to anyone who knew the URL
 //! (REBUILD_SPEC.md 12.4). This one is reached only through the `Admin`
 //! extractor (`crate::auth`), which a non-admin's request cannot satisfy, and
-//! `tt_repo_sqlite::admin` leaves `sessions` and `token_key` out of the table
+//! `tt_storage::admin` leaves `sessions` and `token_key` out of the table
 //! list before this module ever sees a row.
 
 use tracing::warn;
@@ -33,7 +33,7 @@ pub async fn page(state: &AppState, nav: Nav, table: Option<&str>, page: Option<
         selected: None,
     };
 
-    let listed = match tt_repo_sqlite::admin::tables(state.repo.pool()).await {
+    let listed = match tt_storage::admin::tables(state.repo.pool()).await {
         Ok(listed) => listed,
         Err(e) => {
             warn!("listing diagnostic tables: {e}");
@@ -55,7 +55,7 @@ pub async fn page(state: &AppState, nav: Nav, table: Option<&str>, page: Option<
         return out;
     };
     let requested_page = page.unwrap_or(0).max(0);
-    match tt_repo_sqlite::admin::rows(state.repo.pool(), table, requested_page).await {
+    match tt_storage::admin::rows(state.repo.pool(), table, requested_page).await {
         Ok(Some(view)) => {
             let rows = view
                 .rows

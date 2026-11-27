@@ -6,8 +6,8 @@
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_core::connectivity::Freshness;
-use tt_repo::Repo;
+use tt_rules::connectivity::Freshness;
+use tt_storage::Repo;
 use tt_templates::{DriveCoachPage, Nav};
 
 use crate::events::EventContext;
@@ -61,7 +61,7 @@ pub async fn page<R: Repo + Sync>(
     let loaded = async {
         let matches = repo.event_matches(&event.key).await?;
         let stats = repo.event_stats(&event.key).await?;
-        tt_repo::Result::Ok((matches, stats))
+        tt_storage::Result::Ok((matches, stats))
     };
     let (matches, stats) = match loaded.await {
         Ok(loaded) => loaded,

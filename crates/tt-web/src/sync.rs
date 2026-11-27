@@ -38,10 +38,10 @@ use chrono::{TimeDelta, Utc};
 use futures_util::stream;
 use serde_json::{Value as JsonValue, json};
 use tracing::warn;
-use tt_core::notes::{self, Notes};
-use tt_core::season::{Payload, SeasonSchema};
-use tt_core::user::User;
-use tt_repo::{Change, Repo};
+use tt_rules::notes::{self, Notes};
+use tt_rules::season::{Payload, SeasonSchema};
+use tt_rules::user::User;
+use tt_storage::{Change, Repo};
 
 use crate::auth::Auth;
 use crate::startup::AppState;

@@ -1,8 +1,8 @@
 //! The home page (U3): `/?event=…`. Who is signed in, and the selected
 //! event's card.
 
-use tt_core::season::SeasonSchema;
-use tt_repo::Repo;
+use tt_rules::season::SeasonSchema;
+use tt_storage::Repo;
 use tt_templates::{HomePage, Nav};
 
 use crate::events::{self, EventContext};

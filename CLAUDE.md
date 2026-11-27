@@ -40,16 +40,15 @@ The root `Cargo.toml` has a comment describing each.
 
 | Crate | What it is |
 | --- | --- |
-| `crates/tt-core` | The rules: season form, scoring, ranking, review, assignments, Compare. No database, no web. |
-| `crates/tt-repo` | The list of storage operations (the `Repo` trait) that the server calls. |
-| `crates/tt-repo-sqlite` | Storage: the SQLite database, its migrations, backups. |
+| `crates/tt-rules` | The rules: season form, scoring, ranking, review, assignments, Compare. No database, no web. |
+| `crates/tt-storage` | Storage: the SQLite database, its migrations, backups, and the list of storage operations the server calls (the `Repo` trait, in `src/repo.rs`). |
 | `crates/tt-templates` | The pages: HTML templates (Askama) and the data each one needs. |
-| `crates/tt-upstream` | Fetching from FIRST and The Blue Alliance. |
-| `crates/tt-web` | The server: web addresses (routes), sign-in, handlers, saved pages, the browser scripts. |
-| `crates/tt-load` | The load test (many fake scouts saving at once). Not used at events. |
+| `crates/tt-official-data` | Fetching from FIRST and The Blue Alliance. |
+| `crates/tt-web` | The server: web addresses (routes), sign-in, handlers, each page's code (what it reads and shows), saved pages, the browser scripts. |
+| `crates/tt-load-test` | The load test (many fake scouts saving at once). Not used at events. |
 
-The season's form is **one file**, `crates/tt-core/seasons/season.json`,
-compiled into the program. `crates/tt-core/seasons/fixture.json` is a frozen
+The season's form is **one file**, `crates/tt-rules/seasons/season.json`,
+compiled into the program. `crates/tt-rules/seasons/fixture.json` is a frozen
 form the tests use: **never edit it for a new game.**
 
 The open work is [docs/plan/ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md). What
@@ -82,7 +81,7 @@ GitHub release.
   done. After changing a page, a script in `static/js/` or `sw.js`, run
   `./check.sh --browser`. Say which checks you ran and what passed.
 - **Never edit a migration that has been applied** (any file already in
-  `crates/tt-repo-sqlite/migrations/` on `main` or on the event laptop). It
+  `crates/tt-storage/migrations/` on `main` or on the event laptop). It
   changes the file's checksum and the server refuses to start. Add a new
   numbered file instead. Tables are dropped by a new migration, too.
 - **A new season is a data file, not Rust.** Change `season.json`, not the
@@ -121,10 +120,10 @@ GitHub release.
 | Set up the laptop server, run an event | [docs/guides/EVENT_SETUP.md](docs/guides/EVENT_SETUP.md) |
 | A page's text or layout | `crates/tt-templates/templates/pages/<page>.html` and its struct in `crates/tt-templates/src/` |
 | What a page shows | the page's module in `crates/tt-web/src/` (for example `review.rs` or `teams.rs`) |
-| A rule (scoring, ranking, review, Compare) | `crates/tt-core/src/<rule>.rs`, with a unit test there |
+| A rule (scoring, ranking, review, Compare) | `crates/tt-rules/src/<rule>.rs`, with a unit test there |
 | A new web address | `router()` in `crates/tt-web/src/startup.rs`, a handler in `crates/tt-web/src/handlers.rs`, and a row in `routes()` in `crates/tt-web/src/dev/checks.rs` |
 | Make a read-only page readable offline | add its path to `SAVED_PATHS` and its address to `pages_for` in `crates/tt-web/src/saved.rs` |
-| A database change | a new file in `crates/tt-repo-sqlite/migrations/`, then the query in `crates/tt-repo-sqlite/src/` |
+| A database change | a new file in `crates/tt-storage/migrations/`, then the query in `crates/tt-storage/src/` |
 | A setting | `crates/tt-web/src/config.rs`, `.env.example` and `docker.env.example` |
 | The Docker setup | `Dockerfile`, `docker-compose.yml`, `deploy/docker/lan/` |
 

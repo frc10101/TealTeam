@@ -10,11 +10,11 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_core::connectivity::describe_age;
-use tt_core::notes::{self, Filter, Notes, Order};
-use tt_core::records::MatchRecord;
-use tt_core::season::{FieldKind, SeasonSchema};
-use tt_repo::{Repo, StoredObservation};
+use tt_rules::connectivity::describe_age;
+use tt_rules::notes::{self, Filter, Notes, Order};
+use tt_rules::records::MatchRecord;
+use tt_rules::season::{FieldKind, SeasonSchema};
+use tt_storage::{Repo, StoredObservation};
 use tt_templates::{FilterOption, Nav, NoteEntry, NotesPage, team_href};
 
 use crate::events::EventContext;
@@ -84,7 +84,7 @@ pub async fn page<R: Repo + Sync>(
         let approved = repo.approved_observations(&event.key).await?;
         let pending = repo.pending_observations(&event.key).await?;
         let matches = repo.event_matches(&event.key).await?;
-        tt_repo::Result::Ok((approved, pending, matches))
+        tt_storage::Result::Ok((approved, pending, matches))
     };
     let (approved, pending, matches) = match loaded.await {
         Ok(loaded) => loaded,

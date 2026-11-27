@@ -8,12 +8,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_core::compare::{self, Better, Cell, DEFAULT_TEAMS, MAX_TEAMS, THIN, TeamMatches, Window};
-use tt_core::connectivity::describe_age;
-use tt_core::graph::{self, POINTS};
-use tt_core::ranking::{self, Scored};
-use tt_core::season::{Payload, SeasonSchema};
-use tt_repo::Repo;
+use tt_rules::compare::{self, Better, Cell, DEFAULT_TEAMS, MAX_TEAMS, THIN, TeamMatches, Window};
+use tt_rules::connectivity::describe_age;
+use tt_rules::graph::{self, POINTS};
+use tt_rules::ranking::{self, Scored};
+use tt_rules::season::{Payload, SeasonSchema};
+use tt_storage::Repo;
 use tt_templates::{
     AddOption, BoxPlot, Choice, CompareCell, CompareColumn, CompareGroup, ComparePage, CompareRow,
     Nav, team_href,
@@ -108,7 +108,7 @@ pub async fn page<R: Repo + Sync>(
         let stats = repo.event_stats(&selected.key).await?;
         let pending = repo.pending_observations(&selected.key).await?;
         let overrides = repo.weight_overrides().await?;
-        tt_repo::Result::Ok((approved, matches, stats, pending.len(), overrides))
+        tt_storage::Result::Ok((approved, matches, stats, pending.len(), overrides))
     };
     let (approved, matches, stats, waiting, overrides) = match loaded.await {
         Ok(loaded) => loaded,
@@ -543,7 +543,7 @@ fn source(
     counted: usize,
     older: usize,
     waiting: usize,
-    stats: &[tt_core::records::TeamEventStats],
+    stats: &[tt_rules::records::TeamEventStats],
     now: DateTime<Utc>,
 ) -> String {
     let mut said = format!(

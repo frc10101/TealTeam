@@ -2,7 +2,7 @@
 
 > **Reference.** Upstream API behaviour, independent of any one implementation. Still current — **read this before writing a TBA deserializer.**
 >
-> Both bugs described here are fixed in `tt_core::upstream` and pinned by tests named after their symptom, so a future "simplification" to direct field access fails loudly rather than silently losing a season of data.
+> Both bugs described here are fixed in `tt_rules::upstream` and pinned by tests named after their symptom, so a future "simplification" to direct field access fails loudly rather than silently losing a season of data.
 >
 > The file paths below (`internal/frc/*.go` and the rest) are from the retired Go port and no longer exist. The upstream *behaviour* they describe is what still matters.
 

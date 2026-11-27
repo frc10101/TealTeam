@@ -16,11 +16,11 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::{info, warn};
-use tt_core::assignments::{self, AssigneeKey};
-use tt_core::connectivity::{describe_age, describe_offset};
-use tt_core::records::MatchRecord;
-use tt_core::user::User;
-use tt_repo::{DEVICE_ONLINE_WINDOW, Device, NewAssignment, Repo, Scout};
+use tt_rules::assignments::{self, AssigneeKey};
+use tt_rules::connectivity::{describe_age, describe_offset};
+use tt_rules::records::MatchRecord;
+use tt_rules::user::User;
+use tt_storage::{DEVICE_ONLINE_WINDOW, Device, NewAssignment, Repo, Scout};
 use tt_templates::{
     AssigneeChoice, AssignmentGrid, AssignmentsPage, DeviceRow, MatchEditor, Nav, PoolEntry,
     RotationRow, TallyRow, assignments_href,
@@ -157,7 +157,7 @@ struct People {
 }
 
 impl People {
-    async fn load(state: &AppState) -> tt_repo::Result<Self> {
+    async fn load(state: &AppState) -> tt_storage::Result<Self> {
         Ok(Self {
             scouts: state.repo.list_scouts().await?,
             devices: state.repo.list_devices().await?,
@@ -369,7 +369,7 @@ pub async fn page(
     let loaded = async {
         let assignments = state.repo.event_assignments(&event.key).await?;
         let sightings = state.repo.event_sightings(&event.key).await?;
-        tt_repo::Result::Ok((assignments, sightings))
+        tt_storage::Result::Ok((assignments, sightings))
     };
     let (assignments, sightings) = match loaded.await {
         Ok(loaded) => loaded,
@@ -602,7 +602,7 @@ pub async fn save_match(state: &AppState, user: &User, pairs: &[(String, String)
         {
             state.repo.unassign(&record.key, stale.team_number).await?;
         }
-        tt_repo::Result::Ok(())
+        tt_storage::Result::Ok(())
     };
     if let Err(e) = stored.await {
         warn!("saving assignments for {}: {e}", record.key);
@@ -749,7 +749,7 @@ pub async fn distribute(
     let loaded = async {
         let matches = state.repo.event_matches(&event).await?;
         let existing = state.repo.event_assignments(&event).await?;
-        tt_repo::Result::Ok((matches, existing))
+        tt_storage::Result::Ok((matches, existing))
     };
     let (matches, existing) = loaded.await.map_err(|e| {
         warn!("loading {event} for auto-distribute: {e}");

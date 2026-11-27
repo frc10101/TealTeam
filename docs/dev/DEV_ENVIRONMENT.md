@@ -13,7 +13,7 @@ cargo dev --check             # the alias in .cargo/config.toml: cargo run -p tt
 ```
 
 A bare `cargo run` works because the root `Cargo.toml` sets
-`default-members = ["crates/tt-web"]` (the workspace also has `tt-load`).
+`default-members = ["crates/tt-web"]` (the workspace also has `tt-load-test`).
 `./check.sh` and CI pass `--workspace` or `-p` on every build, test and clippy
 line, so they still cover every crate.
 

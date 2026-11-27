@@ -20,8 +20,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::cookie::CookieJar;
 use chrono::Utc;
 use serde::Deserialize;
-use tt_core::user::{self, Roles};
-use tt_repo::{NewUser, Repo};
+use tt_rules::user::{self, Roles};
+use tt_storage::{NewUser, Repo};
 use tt_templates::{AccountPage, HelpPage, LeadScoutPage, Nav, Page, SignInPage, SignUpPage};
 
 use crate::accounts;
@@ -62,7 +62,7 @@ fn html(page: impl Page) -> Response {
     }
 }
 
-pub(crate) async fn nav_for(state: &AppState, user: Option<&tt_core::user::User>) -> Nav {
+pub(crate) async fn nav_for(state: &AppState, user: Option<&tt_rules::user::User>) -> Nav {
     let mut nav = Nav::for_user(user, state.repo.health().await.is_ready());
     nav.version = crate::shell::page_version(state);
     nav
@@ -71,7 +71,7 @@ pub(crate) async fn nav_for(state: &AppState, user: Option<&tt_core::user::User>
 /// Nav with the event switcher, plus the event the page is about (U2).
 async fn event_page(
     state: &AppState,
-    user: Option<&tt_core::user::User>,
+    user: Option<&tt_rules::user::User>,
     requested: Option<&str>,
 ) -> (Nav, EventContext) {
     // Each event judged by its own calendar (Q5).
@@ -295,7 +295,7 @@ pub async fn signup(
 
     let created = match created {
         Ok(u) => u,
-        Err(tt_repo::RepoError::Conflict { what }) => {
+        Err(tt_storage::RepoError::Conflict { what }) => {
             return reject(format!("{what} already exists."));
         }
         Err(e) => {
@@ -329,7 +329,7 @@ pub async fn logout(State(state): State<AppState>, jar: CookieJar) -> Response {
 
 // ── Account ─────────────────────────────────────────────────────────────────
 
-fn account_page(nav: Nav, user: &tt_core::user::User, error: String, success: String) -> Response {
+fn account_page(nav: Nav, user: &tt_rules::user::User, error: String, success: String) -> Response {
     html(AccountPage {
         title: "Account".into(),
         nav,
@@ -508,7 +508,7 @@ pub async fn assignments(
 /// with why it did not happen.
 async fn assignment_outcome(
     state: &AppState,
-    user: &tt_core::user::User,
+    user: &tt_rules::user::User,
     requested: Option<&str>,
     outcome: Result<String, Box<assignments::Refused>>,
 ) -> Response {
@@ -631,7 +631,7 @@ pub async fn manual_sync(
 
 async fn lead_scout_page(
     state: &AppState,
-    user: &tt_core::user::User,
+    user: &tt_rules::user::User,
     requested: Option<&str>,
     outcome: Option<&ManualSync>,
     reviewed: String,
@@ -953,7 +953,7 @@ pub async fn review_page(
     let (nav, _) = event_page(&state, Some(&user), requested.as_deref()).await;
     // A verdict led here by "and see the next"; an undo, back to this one.
     let notice = match reviewed.0 {
-        Some(tt_core::review::ReviewState::Pending) | None => reviewed.message(),
+        Some(tt_rules::review::ReviewState::Pending) | None => reviewed.message(),
         Some(_) => format!("{} Here is the next one.", reviewed.message()),
     };
     match review::page(&state, nav, &user, id, notice, Vec::new(), String::new()).await {
@@ -965,7 +965,7 @@ pub async fn review_page(
 /// `POST /api/observations/{id}/approve` and `.../decline`.
 async fn verdict(
     state: AppState,
-    user: tt_core::user::User,
+    user: tt_rules::user::User,
     requested: Option<String>,
     id: i64,
     pairs: Vec<(String, String)>,
@@ -1046,8 +1046,8 @@ pub async fn paper(State(state): State<AppState>, Auth(user): Auth) -> Response 
         form_version: state.season.version,
         sections: tt_templates::form_sections(
             &state.season,
-            &tt_core::form::RawAnswers::default(),
-            &tt_core::form::FormErrors::default(),
+            &tt_rules::form::RawAnswers::default(),
+            &tt_rules::form::FormErrors::default(),
         ),
     })
 }

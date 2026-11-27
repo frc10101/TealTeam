@@ -23,7 +23,7 @@ const SOURCE: &str = include_str!("sw.js");
 pub fn page_version(state: &crate::startup::AppState) -> PageVersion {
     PageVersion {
         build: BUILD_VERSION.to_string(),
-        schema: tt_repo_sqlite::migrate::latest(),
+        schema: tt_storage::migrate::latest(),
         form: state.season.version,
     }
 }

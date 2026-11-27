@@ -2,7 +2,7 @@
 resolver = "2"
 members = ["crates/*"]
 # A bare `cargo run` (and `cargo run -- dev`) picks the server: the workspace has
-# two binaries, tt-web and tt-load, and cargo will not choose between them. CI
+# two binaries, tt-web and tt-load-test, and cargo will not choose between them. CI
 # and check.sh pass --workspace or -p, so build, test and clippy still cover
 # every crate.
 default-members = ["crates/tt-web"]
@@ -12,21 +12,21 @@ default-members = ["crates/tt-web"]
 #
 # What each crate is for (docs/ARCHITECTURE.md has the picture):
 #
-#   tt-core         -- the rules: scoring, the season form, assignments,
-#                      comparisons. No database and no web: plain functions
-#                      that take what they need and are easy to test.
-#   tt-repo         -- the list of things storage can be asked to do.
-#   tt-repo-sqlite  -- storage: the SQLite database. sqlx lives here only.
-#   tt-templates    -- the pages: Askama templates and what each one needs.
-#   tt-upstream     -- the FIRST and TBA clients, and the sync loop.
-#   tt-web          -- the server. The only crate that knows about HTTP.
-#   tt-load         -- the load test.
+#   tt-rules          -- the rules: scoring, the season form, assignments,
+#                        comparisons. No database and no web: plain functions
+#                        that take what they need and are easy to test.
+#   tt-storage        -- storage: the SQLite database, its migrations and
+#                        backups, and `Repo`, the list of things storage can be
+#                        asked to do. sqlx lives here only.
+#   tt-templates      -- the pages: Askama templates and what each one needs.
+#   tt-official-data  -- the FIRST and TBA clients, and the sync loop.
+#   tt-web            -- the server. The only crate that knows about HTTP.
+#   tt-load-test      -- the load test.
 [workspace.dependencies]
-tt-core = { path = "crates/tt-core" }
+tt-rules = { path = "crates/tt-rules" }
 tt-templates = { path = "crates/tt-templates" }
-tt-repo = { path = "crates/tt-repo" }
-tt-repo-sqlite = { path = "crates/tt-repo-sqlite" }
-tt-upstream = { path = "crates/tt-upstream" }
+tt-storage = { path = "crates/tt-storage" }
+tt-official-data = { path = "crates/tt-official-data" }
 
 anyhow = "1"
 askama = "0.16"

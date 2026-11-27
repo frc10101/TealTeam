@@ -5,7 +5,7 @@
 //! not show two events, and nothing could work offline (REBUILD_SPEC.md 12.12).
 //!
 //! Here the event is in the URL, `?event=2026mabil`, and nowhere else. A page
-//! without one shows a sensible default ([`tt_core::records::default_event`]),
+//! without one shows a sensible default ([`tt_rules::records::default_event`]),
 //! and the header switcher is a GET form -- so choosing an event is a plain
 //! navigation, and a retired `POST /api/events/select` has nothing left to do.
 
@@ -16,8 +16,8 @@ use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use tracing::warn;
-use tt_core::records::{Event, default_event};
-use tt_repo::Repo;
+use tt_rules::records::{Event, default_event};
+use tt_storage::Repo;
 use tt_templates::{EventPanel, EventSummary, EventSwitcher, StoredCounts};
 
 /// `?event=`, lowercased, if the URL has a non-blank one.
@@ -169,7 +169,7 @@ pub async fn stored<R: Repo + Sync>(repo: &R, context: &EventContext) -> Option<
     let counted = async {
         let teams = repo.event_teams(&event.key).await?.len();
         let matches = repo.event_matches(&event.key).await?;
-        tt_repo::Result::Ok((teams, matches))
+        tt_storage::Result::Ok((teams, matches))
     };
     match counted.await {
         Ok((teams, matches)) => Some(StoredCounts {
@@ -190,8 +190,8 @@ mod tests {
     use super::*;
     use axum::http::Request;
     use chrono::{DateTime, NaiveDate, Utc};
-    use tt_core::records::Event;
-    use tt_repo_sqlite::SqliteRepo;
+    use tt_rules::records::Event;
+    use tt_storage::SqliteRepo;
 
     fn day(month: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, month, day).unwrap()
@@ -220,7 +220,7 @@ mod tests {
     /// Three events; team 10101 attends only the last.
     async fn repo() -> SqliteRepo {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_storage::migrate::apply(repo.pool())
             .await
             .expect("migrate");
         let now = Utc::now();
@@ -231,7 +231,7 @@ mod tests {
         ] {
             repo.upsert_event(&e, now).await.expect("event");
         }
-        let team = tt_core::records::Team {
+        let team = tt_rules::records::Team {
             number: 10101,
             name: "Teal Team".into(),
             nickname: None,
@@ -325,7 +325,7 @@ mod tests {
     #[tokio::test]
     async fn an_empty_database_is_reported_as_such() {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_storage::migrate::apply(repo.pool())
             .await
             .expect("migrate");
 
