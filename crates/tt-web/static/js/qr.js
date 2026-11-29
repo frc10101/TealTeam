@@ -187,7 +187,7 @@
       this.chunks = new Array(frame.count).fill(null);
     }
     if (frame.id !== this.id || frame.kind !== this.kind) {
-      var other = new Error("That code belongs to another transfer.");
+      var other = /** @type {Error & { other?: boolean }} */ (new Error("That code belongs to another transfer."));
       other.other = true;
       throw other;
     }
@@ -260,7 +260,7 @@
     dark.setAttribute("fill", "#000");
     svg.appendChild(rect);
     svg.appendChild(dark);
-    svg.dataset.text = text;
+    svg.setAttribute("data-text", text);
     return svg;
   }
 

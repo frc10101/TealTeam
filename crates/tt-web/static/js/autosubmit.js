@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  document.querySelectorAll("select[data-autosubmit]").forEach(function (select) {
+  document.querySelectorAll("select[data-autosubmit]").forEach(function (/** @type {HTMLSelectElement} */ select) {
     select.addEventListener("change", function () {
       select.form.submit();
     });

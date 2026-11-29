@@ -10,13 +10,13 @@
 //! record id, which clears the device's entry.
 
 use chrono::{DateTime, Utc};
-use sqlx::Row;
+use rusqlite::{OptionalExtension, Row, params};
 use tt_core::outbox::QueuedObservation;
 use tt_core::season::{parse_payload, payload_to_json};
 use tt_repo::Result;
+use tt_sql::sql::{Context, to_sql, ts_column};
 
 use crate::SqliteRepo;
-use crate::users::{from_sql, query_err, to_sql};
 
 /// A refusal to keep: the entry as pushed, and what the push knew.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,17 +64,13 @@ const SELECT: &str = "SELECT r.*, u.name AS scouter_name, d.name AS device_name,
      LEFT JOIN devices d ON d.id = r.device_id \
      LEFT JOIN users b ON b.id = r.resolved_by";
 
-fn from_row(row: &sqlx::sqlite::SqliteRow) -> Refusal {
-    let id: i64 = row.get("id");
-    let ts = |column: &str| {
-        row.get::<Option<String>, _>(column)
-            .as_deref()
-            .and_then(from_sql)
-    };
+fn from_row(row: &Row) -> rusqlite::Result<Refusal> {
+    let id: i64 = row.get("id")?;
+    let ts = |column: &str| row.get(column).map(ts_column);
     let device_name = match (
-        row.get::<Option<String>, _>("device_name")
+        row.get::<_, Option<String>>("device_name")?
             .filter(|n| !n.trim().is_empty()),
-        row.get::<Option<String>, _>("device_uuid"),
+        row.get::<_, Option<String>>("device_uuid")?,
     ) {
         (Some(name), _) => Some(name.trim().to_string()),
         (None, Some(uuid)) => Some(format!(
@@ -83,38 +79,38 @@ fn from_row(row: &sqlx::sqlite::SqliteRow) -> Refusal {
         )),
         (None, None) => None,
     };
-    let resolution = match row.get::<Option<String>, _>("resolution").as_deref() {
+    let resolution = match row.get::<_, Option<String>>("resolution")?.as_deref() {
         Some("recorded") => Some(Resolution::Recorded(
-            row.get::<Option<i64>, _>("observation_id")
+            row.get::<_, Option<i64>>("observation_id")?
                 .unwrap_or_default(),
         )),
         Some(_) => Some(Resolution::Dismissed),
         None => None,
     };
-    Refusal {
+    Ok(Refusal {
         id,
         entry: QueuedObservation {
-            client_record_id: row.get("client_record_id"),
-            match_key: row.get("match_key"),
-            team_number: row.get("team_number"),
-            payload: parse_payload(&row.get::<String, _>("payload")).unwrap_or_else(|e| {
+            client_record_id: row.get("client_record_id")?,
+            match_key: row.get("match_key")?,
+            team_number: row.get("team_number")?,
+            payload: parse_payload(&row.get::<_, String>("payload")?).unwrap_or_else(|e| {
                 tracing::warn!("refused entry {id} has an unreadable payload: {e}");
                 Default::default()
             }),
-            schema_version: row.get("schema_version"),
-            observed_at: ts("observed_at").unwrap_or_default(),
+            schema_version: row.get("schema_version")?,
+            observed_at: ts("observed_at")?.unwrap_or_default(),
         },
-        scouter_id: row.get("scouter_id"),
-        scouter_name: row.get("scouter_name"),
-        device_id: row.get("device_id"),
+        scouter_id: row.get("scouter_id")?,
+        scouter_name: row.get("scouter_name")?,
+        device_id: row.get("device_id")?,
         device_name,
-        submitting_team: row.get("submitting_team"),
-        reason: row.get("reason"),
-        refused_at: ts("refused_at").unwrap_or_default(),
+        submitting_team: row.get("submitting_team")?,
+        reason: row.get("reason")?,
+        refused_at: ts("refused_at")?.unwrap_or_default(),
         resolution,
-        resolved_by: row.get("resolver_name"),
-        resolved_at: ts("resolved_at"),
-    }
+        resolved_by: row.get("resolver_name")?,
+        resolved_at: ts("resolved_at")?,
+    })
 }
 
 impl SqliteRepo {
@@ -125,64 +121,72 @@ impl SqliteRepo {
     /// not let rewrite theirs.
     pub async fn keep_refusal(&self, refusal: &NewRefusal, now: DateTime<Utc>) -> Result<()> {
         let entry = &refusal.entry;
-        sqlx::query(
-            "INSERT INTO refused_entries (client_record_id, match_key, team_number, payload, \
-                 schema_version, observed_at, scouter_id, device_id, submitting_team, reason, \
-                 refused_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
-             ON CONFLICT (client_record_id) DO UPDATE SET \
-                 reason = excluded.reason, refused_at = excluded.refused_at \
-             WHERE resolution IS NULL AND scouter_id IS excluded.scouter_id",
-        )
-        .bind(&entry.client_record_id)
-        .bind(&entry.match_key)
-        .bind(entry.team_number)
-        .bind(payload_to_json(&entry.payload))
-        .bind(entry.schema_version)
-        .bind(to_sql(entry.observed_at))
-        .bind(refusal.scouter_id)
-        .bind(refusal.device_id)
-        .bind(refusal.submitting_team)
-        .bind(&refusal.reason)
-        .bind(to_sql(now))
-        .execute(self.pool())
-        .await
-        .map_err(|e| query_err("keeping a refused entry", e))?;
-        Ok(())
+        self.run(|store| {
+            store
+                .conn
+                .execute(
+                    "INSERT INTO refused_entries (client_record_id, match_key, team_number, \
+                         payload, schema_version, observed_at, scouter_id, device_id, \
+                         submitting_team, reason, refused_at) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+                     ON CONFLICT (client_record_id) DO UPDATE SET \
+                         reason = excluded.reason, refused_at = excluded.refused_at \
+                     WHERE resolution IS NULL AND scouter_id IS excluded.scouter_id",
+                    params![
+                        entry.client_record_id,
+                        entry.match_key,
+                        entry.team_number,
+                        payload_to_json(&entry.payload),
+                        entry.schema_version,
+                        to_sql(entry.observed_at),
+                        refusal.scouter_id,
+                        refusal.device_id,
+                        refusal.submitting_team,
+                        refusal.reason,
+                        to_sql(now),
+                    ],
+                )
+                .ctx("keeping a refused entry")?;
+            Ok(())
+        })
     }
 
     /// Refusals no lead has dealt with, oldest first.
     pub async fn open_refusals(&self) -> Result<Vec<Refusal>> {
-        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "{SELECT} WHERE r.resolution IS NULL ORDER BY r.id"
-        )))
-        .fetch_all(self.pool())
-        .await
-        .map_err(|e| query_err("reading refused entries", e))?;
-        Ok(rows.iter().map(from_row).collect())
+        self.run(|store| {
+            store.all(
+                &format!("{SELECT} WHERE r.resolution IS NULL ORDER BY r.id"),
+                [],
+                from_row,
+                "reading refused entries",
+            )
+        })
     }
 
     /// How many refusals wait for a lead: all of them, or `scouter`'s, for
     /// the connection chip (C10b). Every page asks, so this reads no rows.
     pub async fn open_refusal_count(&self, scouter: Option<i64>) -> Result<usize> {
-        let count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM refused_entries \
-             WHERE resolution IS NULL AND (?1 IS NULL OR scouter_id = ?1)",
-        )
-        .bind(scouter)
-        .fetch_one(self.pool())
-        .await
-        .map_err(|e| query_err("counting refused entries", e))?;
-        Ok(usize::try_from(count).unwrap_or_default())
+        self.run(|store| {
+            let count: i64 = store
+                .conn
+                .prepare_cached(
+                    "SELECT COUNT(*) FROM refused_entries \
+                     WHERE resolution IS NULL AND (?1 IS NULL OR scouter_id = ?1)",
+                )
+                .and_then(|mut statement| statement.query_row([scouter], |row| row.get(0)))
+                .ctx("counting refused entries")?;
+            Ok(usize::try_from(count).unwrap_or_default())
+        })
     }
 
     pub async fn refusal(&self, id: i64) -> Result<Option<Refusal>> {
-        let row = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT} WHERE r.id = ?")))
-            .bind(id)
-            .fetch_optional(self.pool())
-            .await
-            .map_err(|e| query_err("reading a refused entry", e))?;
-        Ok(row.as_ref().map(from_row))
+        self.run(|store| {
+            store
+                .conn
+                .query_row(&format!("{SELECT} WHERE r.id = ?"), [id], from_row)
+                .optional()
+                .ctx("reading a refused entry")
+        })
     }
 
     /// Mark a refusal dealt with. `false` when someone already had.
@@ -197,20 +201,18 @@ impl SqliteRepo {
             Resolution::Recorded(observation) => ("recorded", Some(observation)),
             Resolution::Dismissed => ("dismissed", None),
         };
-        let done = sqlx::query(
-            "UPDATE refused_entries \
-             SET resolution = ?, observation_id = ?, resolved_by = ?, resolved_at = ? \
-             WHERE id = ? AND resolution IS NULL",
-        )
-        .bind(word)
-        .bind(observation)
-        .bind(by)
-        .bind(to_sql(now))
-        .bind(id)
-        .execute(self.pool())
-        .await
-        .map_err(|e| query_err("resolving a refused entry", e))?;
-        Ok(done.rows_affected() == 1)
+        self.run(|store| {
+            let done = store
+                .conn
+                .execute(
+                    "UPDATE refused_entries \
+                     SET resolution = ?, observation_id = ?, resolved_by = ?, resolved_at = ? \
+                     WHERE id = ? AND resolution IS NULL",
+                    params![word, observation, by, to_sql(now), id],
+                )
+                .ctx("resolving a refused entry")?;
+            Ok(done == 1)
+        })
     }
 }
 
@@ -246,7 +248,7 @@ mod tests {
     #[tokio::test]
     async fn a_refusal_waits_until_a_lead_deals_with_it_and_then_stays() {
         let repo = SqliteRepo::connect("sqlite::memory:").unwrap();
-        crate::migrate::apply(repo.pool()).await.unwrap();
+        crate::migrate::apply(&repo).await.unwrap();
         let scout = NewUser {
             email: "sam@example.com".into(),
             password_hash: "x".into(),

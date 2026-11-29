@@ -185,7 +185,7 @@ mod tests {
 
     async fn repo() -> SqliteRepo {
         let repo = SqliteRepo::connect("sqlite::memory:").unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let event = Event {
             key: "2026mslr".into(),
             name: "Magnolia".into(),

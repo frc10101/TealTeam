@@ -18,7 +18,7 @@ use tt_core::user::User;
 use tt_repo::Result;
 
 use crate::ClientRepo;
-use crate::sql::{Context, to_sql};
+use tt_sql::sql::{Context, to_sql};
 
 const VIEWER: &str = "CREATE TABLE IF NOT EXISTS device_viewer (
     id         INTEGER PRIMARY KEY CHECK (id = 1),
@@ -47,7 +47,8 @@ pub fn user_of(claims: &Claims) -> User {
 
 impl ClientRepo {
     fn ensure_viewer(&self) -> Result<()> {
-        self.conn
+        self.store
+            .conn
             .execute_batch(VIEWER)
             .ctx("making the device's viewer")
     }
@@ -57,7 +58,8 @@ impl ClientRepo {
     pub async fn remember_viewer(&self, claims: &Claims, now: DateTime<Utc>) -> Result<()> {
         self.ensure_viewer()?;
         let json = serde_json::to_string(claims).unwrap_or_default();
-        self.conn
+        self.store
+            .conn
             .execute(
                 "INSERT INTO device_viewer (id, claims, updated_at) VALUES (1, ?, ?) \
                  ON CONFLICT (id) DO UPDATE SET claims = excluded.claims, \
@@ -72,6 +74,7 @@ impl ClientRepo {
     pub fn viewer(&self) -> Result<Option<Claims>> {
         self.ensure_viewer()?;
         let json: Option<String> = self
+            .store
             .conn
             .query_row("SELECT claims FROM device_viewer WHERE id = 1", [], |row| {
                 row.get(0)

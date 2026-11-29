@@ -116,7 +116,7 @@ fn files_of(db: &Path) -> Vec<PathBuf> {
 async fn open(database: &Path) -> anyhow::Result<AppState> {
     let repo = SqliteRepo::connect(&url(database))
         .with_context(|| format!("opening {}", database.display()))?;
-    tt_repo_sqlite::migrate::apply(repo.pool())
+    tt_repo_sqlite::migrate::apply(&repo)
         .await
         .context("applying migrations")?;
     Ok(AppState {
@@ -151,7 +151,7 @@ pub async fn prepare(dir: &Path, fresh: bool) -> anyhow::Result<PathBuf> {
     }
     let state = open(&side).await?;
     seed::seed(&state).await.context("seeding the dev data")?;
-    state.repo.pool().close().await;
+    state.repo.close();
     for (from, to) in files_of(&side).into_iter().zip(files_of(&db)) {
         if from.exists() {
             std::fs::rename(&from, &to)?;

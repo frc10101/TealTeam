@@ -1,5 +1,27 @@
-//! Scout assignments, rankings typed in by hand, and point weights:
-//! `tt_repo_sqlite::{assignments, standings, weights}`, on the device.
+//! Scout assignments (L1, L2), rankings typed in by hand (I14), and point
+//! weights (L12).
+//!
+//! # Typed rankings
+//!
+//! A typed ranking is a copy of the audience display, so it replaces the
+//! event's ranking outright rather than merging into it:
+//!
+//! - Each listed team gets its rank, and the ranking score and record if they
+//!   were typed. Its other ranking columns go to NULL, because `synced_at`
+//!   moves to now and would otherwise vouch for numbers from an older sync.
+//! - The OPR columns are left alone. They are not on the display, and the
+//!   freshness they carry is the same trade TBA's partial syncs already make.
+//! - Every team at the event that was not listed loses its rank, so a typed
+//!   top twenty can never leave a stale "5th" beside a new one.
+//!
+//! The next TBA sync overwrites all of it, which is right: TBA is the source
+//! whenever it can be reached.
+//!
+//! # Point weights
+//!
+//! Only values that differ from the season schema are stored, so a row always
+//! means "changed on purpose" and resetting is emptying the table. A row
+//! naming a field the schema no longer has is harmless: scoring ignores it.
 
 use chrono::{DateTime, Utc};
 use rusqlite::{Row, params};
@@ -8,13 +30,14 @@ use tt_core::season::WeightOverrides;
 use tt_core::standings::Standing;
 use tt_repo::{Device, NewAssignment, Result};
 
-use crate::ClientRepo;
+use crate::Store;
 use crate::sql::{Context, to_sql, ts_column};
 
 fn assignment_from_row(row: &Row) -> rusqlite::Result<Option<Assignment>> {
-    // A snapshot keeps the scouts' names (S10b) but none of `devices`, and
-    // a scout signed up after it was taken is missing too, where on the
-    // server nobody ever is. The grid still reads, with the id for the name.
+    // A device's snapshot keeps the scouts' names (S10b) but none of
+    // `devices`, and a scout signed up after it was taken is missing too,
+    // where on the server nobody ever is. The grid still reads, with the id
+    // for the name.
     let scout = match row.get::<_, Option<i64>>("scouter_id")? {
         Some(id) => Some(Assignee::Scout {
             id,
@@ -27,7 +50,9 @@ fn assignment_from_row(row: &Row) -> rusqlite::Result<Option<Assignment>> {
     let device = match row.get::<_, Option<i64>>("device_id")? {
         Some(id) => {
             let name = match row.get::<_, Option<String>>("device_uuid")? {
-                // Named as the device list names it.
+                // The display name falls back to a UUID prefix exactly as it
+                // does in the device list, so a tablet reads the same on the
+                // grid as everywhere else.
                 Some(device_uuid) => Device {
                     id,
                     device_uuid,
@@ -44,8 +69,9 @@ fn assignment_from_row(row: &Row) -> rusqlite::Result<Option<Assignment>> {
         }
         None => None,
     };
-    // A scout is the more specific instruction; a row with neither is
-    // skipped, as on the server.
+    // A scout is the more specific instruction. The schema's CHECK
+    // guarantees one of the two; a row with neither is skipped rather than
+    // invented an assignee.
     let Some(assignee) = scout.or(device) else {
         return Ok(None);
     };
@@ -66,8 +92,8 @@ fn ensure_team(tx: &rusqlite::Transaction, team_number: i32, ts: &str) -> rusqli
     )
 }
 
-impl ClientRepo {
-    pub(crate) fn event_assignments_impl(&self, event_key: &str) -> Result<Vec<Assignment>> {
+impl Store {
+    pub fn event_assignments(&self, event_key: &str) -> Result<Vec<Assignment>> {
         let rows = self.all(
             "SELECT a.match_key, a.team_number, \
                     a.scouter_id, u.name AS scouter_name, \
@@ -84,7 +110,7 @@ impl ClientRepo {
         Ok(rows.into_iter().flatten().collect())
     }
 
-    pub(crate) fn set_assignments_impl(
+    pub fn set_assignments(
         &self,
         assignments: &[NewAssignment],
         assigned_by: i64,
@@ -97,7 +123,8 @@ impl ClientRepo {
             .ctx("starting assignment write")?;
         for a in assignments {
             ensure_team(&tx, a.team_number, &ts).ctx("ensuring assigned team exists")?;
-            // Exactly one of the two, always.
+            // Exactly one of the two, always: replacing a scout with a tablet
+            // must clear the scout, or the row would name both.
             let (scouter, device) = match a.assignee {
                 AssigneeKey::Scout(id) => (Some(id), None),
                 AssigneeKey::Device(id) => (None, Some(id)),
@@ -127,7 +154,7 @@ impl ClientRepo {
         tx.commit().ctx("committing assignments")
     }
 
-    pub(crate) fn unassign_impl(&self, match_key: &str, team_number: i32) -> Result<()> {
+    pub fn unassign(&self, match_key: &str, team_number: i32) -> Result<()> {
         self.conn
             .execute(
                 "DELETE FROM scout_assignments WHERE match_key = ? AND team_number = ?",
@@ -137,11 +164,7 @@ impl ClientRepo {
         Ok(())
     }
 
-    pub(crate) fn clear_assignments_impl(
-        &self,
-        event_key: &str,
-        match_key: Option<&str>,
-    ) -> Result<u64> {
+    pub fn clear_assignments(&self, event_key: &str, match_key: Option<&str>) -> Result<u64> {
         let gone = self
             .conn
             .execute(
@@ -155,9 +178,9 @@ impl ClientRepo {
 
     // ── Rankings typed in by hand (I14) ─────────────────────────────────────
 
-    /// The server's replace-outright rule: listed teams get their typed rank
-    /// and record, everyone else at the event loses theirs, OPRs stay.
-    pub(crate) fn record_standings_impl(
+    /// Replace outright (see the module docs): listed teams get their typed
+    /// rank and record, everyone else at the event loses theirs, OPRs stay.
+    pub fn record_standings(
         &self,
         event_key: &str,
         standings: &[Standing],
@@ -205,7 +228,7 @@ impl ClientRepo {
 
     // ── Point weights (L12) ─────────────────────────────────────────────────
 
-    pub(crate) fn weight_overrides_impl(&self) -> Result<WeightOverrides> {
+    pub fn weight_overrides(&self) -> Result<WeightOverrides> {
         let rows = self.all(
             "SELECT field_key, option_key, points FROM scouting_point_weights",
             [],
@@ -215,7 +238,7 @@ impl ClientRepo {
         Ok(rows.into_iter().collect())
     }
 
-    pub(crate) fn replace_weight_overrides_impl(
+    pub fn replace_weight_overrides(
         &self,
         overrides: &WeightOverrides,
         now: DateTime<Utc>,

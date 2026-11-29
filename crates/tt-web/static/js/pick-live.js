@@ -71,7 +71,7 @@
           }
         });
         open.forEach(function (id) {
-          var panel = document.getElementById(id);
+          var panel = /** @type {HTMLDetailsElement} */ (document.getElementById(id));
           if (panel) panel.open = true;
         });
       })

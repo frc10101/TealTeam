@@ -55,7 +55,7 @@
   // A change to one of these robots, or a new one for this scout, pushed
   // while the page is open (S9): the kept list is now out of date. The page
   // says so itself; the offline page needs telling.
-  document.addEventListener("tt:assignment-change", function (event) {
+  document.addEventListener("tt:assignment-change", function (/** @type {CustomEvent} */ event) {
     var current = read();
     var change = event.detail;
     if (!current || !change) return;
@@ -71,7 +71,7 @@
   });
 
   document.addEventListener("submit", function (event) {
-    var action = event.target.getAttribute("action") || "";
+    var action = /** @type {Element} */ (event.target).getAttribute("action") || "";
     if (action.indexOf("/api/auth/logout") === 0) remove();
   });
 

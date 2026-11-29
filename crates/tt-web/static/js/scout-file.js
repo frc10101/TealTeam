@@ -165,7 +165,7 @@
     });
   }
 
-  var form = document.getElementById("scout-form");
+  var form = /** @type {HTMLFormElement} */ (document.getElementById("scout-form"));
 
   function uuidv7() {
     var b = new Uint8Array(16);

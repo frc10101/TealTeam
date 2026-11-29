@@ -438,7 +438,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let repo =
             SqliteRepo::connect(&format!("sqlite://{}", dir.join("pi.db").display())).unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let state = AppState {
             repo: Arc::new(repo),
             season: Arc::new(tt_core::season::current_season().unwrap()),
@@ -751,7 +751,7 @@ mod tests {
     #[tokio::test]
     async fn a_lead_corrects_a_refused_entrys_answers_and_the_chip_counts_what_waits() {
         let repo = SqliteRepo::connect("sqlite::memory:").unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let state = AppState {
             repo: Arc::new(repo),
             season: Arc::new(tt_core::season::current_season().unwrap()),
@@ -1009,7 +1009,7 @@ mod tests {
     #[tokio::test]
     async fn a_scout_whose_session_ran_out_still_syncs_with_the_tablets_token() {
         let repo = SqliteRepo::connect("sqlite::memory:").unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let state = AppState {
             repo: Arc::new(repo),
             season: Arc::new(tt_core::season::current_season().unwrap()),
@@ -1224,7 +1224,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let repo =
             SqliteRepo::connect(&format!("sqlite://{}", dir.join("pi.db").display())).unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let tba_base = tba_stub().await;
         // The Pi's own key, and no internet of its own today.
         let uplink = tt_upstream::Uplink::new();

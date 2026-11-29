@@ -50,6 +50,10 @@
 
 "use strict";
 
+// The worker's global, typed as a service worker's for the type check
+// (typecheck/, ./check.sh). It is `self`, and nothing else.
+const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
+
 const BUILD = "__BUILD__";
 const CACHE = "tealteam-shell-" + BUILD;
 const SHELL = "/offline";
@@ -115,6 +119,7 @@ function fromDevice(url) {
 // opens the file for itself and writes it back whole: two at once and the
 // last one wins. So they take turns, and each runs one at a time -- a page
 // that asks again while one is under way gets the same answer.
+/** @type {Promise<any>} */
 let turn = Promise.resolve();
 function inTurn(work) {
   const next = turn.then(work, work);
@@ -204,7 +209,7 @@ function saveForm(request) {
         if (done.saved) {
           tell({ type: "tt-queued" });
           if (request.mode === "navigate") {
-            return Response.redirect(new URL(done.saved, self.location.origin).href, 303);
+            return Response.redirect(new URL(done.saved, sw.location.origin).href, 303);
           }
           return new Response(null, { status: 204, headers: { "x-tealteam-saved": done.saved } });
         }
@@ -225,7 +230,7 @@ function streamUrl() {
     });
 }
 
-self.addEventListener("message", (event) => {
+sw.addEventListener("message", (event) => {
   const data = event.data || {};
   const port = event.ports && event.ports[0];
   if (data.type === "tt-courier") {
@@ -274,12 +279,12 @@ function fill(cache, urls) {
 // To every page of the site, controlled or not: a failed install leaves no
 // cache for a page to read.
 function tell(message) {
-  return self.clients
+  return sw.clients
     .matchAll({ includeUncontrolled: true, type: "window" })
     .then((pages) => pages.forEach((page) => page.postMessage(message)));
 }
 
-self.addEventListener("install", (event) => {
+sw.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
@@ -305,11 +310,11 @@ self.addEventListener("install", (event) => {
       )
       // Take over at once. Pages and files still come from the network
       // first, so an open page does not mix two builds.
-      .then(() => self.skipWaiting()),
+      .then(() => sw.skipWaiting()),
   );
 });
 
-self.addEventListener("activate", (event) => {
+sw.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
@@ -320,14 +325,14 @@ self.addEventListener("activate", (event) => {
             .map((name) => caches.delete(name)),
         ),
       )
-      .then(() => self.clients.claim()),
+      .then(() => sw.clients.claim()),
   );
 });
 
-self.addEventListener("fetch", (event) => {
+sw.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== sw.location.origin) return;
   if (request.method === "POST" && url.pathname === "/api/submission") {
     event.respondWith(saveForm(request));
     return;

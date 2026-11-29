@@ -364,7 +364,7 @@ mod tests {
 
     async fn state() -> AppState {
         let repo = SqliteRepo::connect("sqlite::memory:").unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let state = AppState {
             repo: Arc::new(repo),
             season: Arc::new(tt_core::season::current_season().unwrap()),

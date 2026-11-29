@@ -23,13 +23,15 @@ The server listens on `http://127.0.0.1:8080` by default. Check it with:
 curl http://127.0.0.1:8080/health
 ```
 
+To run it in Docker instead, on any machine, with no Rust toolchain: `cp docker.env.example docker.env && docker compose up -d --build`. See [docs/event/DOCKER.md](docs/event/DOCKER.md).
+
 Run the local verification suite with:
 
 ```sh
 ./check.sh
 ```
 
-Use `./check.sh --fast` to skip the wasm32 builds. The browser tests under `crates/tt-web/tests/browser/` require their documented browser-test tooling and are separate from the default Rust test command. `./check.sh` (without `--fast`) also builds the service-worker client bundle. To build it alone, or the release binary a Pi runs with it embedded:
+Use `./check.sh --fast` to skip the wasm32 builds. `./check.sh --browser` also runs the browser tests under `crates/tt-web/tests/browser/` (`run-all.sh` there): the app in a real headless Chromium, with the server stopped under it. They need Chromium, Node 20+, and the sqlite3 shell, and CI runs them on every push. `./check.sh` type-checks the browser's scripts as well (`deploy/check-js.sh`), when Node is installed. `./check.sh` (without `--fast`) also builds the service-worker client bundle. To build it alone, or the release binary a Pi runs with it embedded:
 
 ```sh
 deploy/build-client.sh     # the bundle, into crates/tt-web/static/client/
@@ -52,9 +54,9 @@ Work from the action items. Read the rebuild spec for what the app *did*, and th
 
 ## Target stack
 
-Rust + axum + Askama + sqlx, over SQLite, on a Raspberry Pi 5 at the event. One server, and it lives at the event — no cloud tier.
+Rust + axum + Askama + rusqlite, over SQLite, on a Raspberry Pi 5 at the event. One server, and it lives at the event — no cloud tier.
 
-Pages are server-rendered HTML that works without JavaScript, styled by one hand-written stylesheet. A few small scripts in `crates/tt-web/static/js/` add to them, with no build step. The retired app's Unpoly and Tailwind are deliberately gone; [ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md) (U8, and the Phase 1 notes) says why.
+Pages are server-rendered HTML that works without JavaScript, styled by one hand-written stylesheet. A few small scripts in `crates/tt-web/static/js/` add to them, with no build step: TypeScript reads them to check them (`crates/tt-web/typecheck/`), and the server sends them as written. The retired app's Unpoly and Tailwind are deliberately gone; [ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md) (U8, and the Phase 1 notes) says why.
 
 The one structural rule to get right on the first commit: split the workspace into a pure `tt-core` / `tt-templates` layer that compiles to `wasm32`, behind a `Repo` trait, with a CI job enforcing it. See [REBUILD_SPEC.md §9](docs/plan/REBUILD_SPEC.md#9-crate-layout-for-the-rebuild). Retrofitting that split was the single largest item in the refurbish plan; building it in costs almost nothing.
 

@@ -1,16 +1,28 @@
-//! Pick lists (U20, L14): `tt_repo_sqlite::picklist`, on the device.
+//! Pick lists (U20, L14).
 //!
-//! The same yrs document and the same row matching. A snapshot carries the
-//! viewer's team's rows but no `pick_list_docs` (it is server-only), so the
-//! first merge here builds the document from the rows, exactly as the server
-//! does for a list stored before L14.
+//! A list is a document (`tt_core::picklist::PickDoc`), stored whole in
+//! `pick_list_docs`, and its rows in `pick_list_entries` are what it reads as.
+//! A change is an update merged into the stored document. The read, the
+//! merge, and both writes share one transaction, and there is one connection,
+//! so nothing else writes in between. Merges commute, so nothing is compared
+//! or retried: two changes made to the same reading of the list both land, as
+//! does a tablet's batch made offline.
+//!
+//! Rows are matched by team and record id, not deleted and re-inserted, so
+//! each keeps its `created_at`, and only rows that changed get a new
+//! `updated_at`. A team whose record id changed -- added on two copies at
+//! once, and the other copy's id won -- is a new row.
+//!
+//! A list with no document yet gets one from its rows, stored at once so it
+//! is only ever made once: one stored before L14, or a device's snapshot,
+//! which carries the viewer's team's rows but no `pick_list_docs`.
 
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 use tt_core::picklist::{Entry, PickDoc, Tag};
 use tt_repo::{RepoError, Result};
 
-use crate::ClientRepo;
+use crate::Store;
 use crate::sql::{Context, to_sql};
 
 fn load(conn: &Connection, owning_team: i32, event_key: &str) -> Result<Vec<Entry>> {
@@ -25,7 +37,8 @@ fn load(conn: &Connection, owning_team: i32, event_key: &str) -> Result<Vec<Entr
             Ok(Entry {
                 record_id: row.get(0)?,
                 team_number: row.get(1)?,
-                // A colour this build does not know shows as untagged.
+                // A colour this build does not know shows as untagged rather
+                // than failing the whole list.
                 tag: row
                     .get::<_, Option<String>>(2)?
                     .as_deref()
@@ -47,8 +60,15 @@ fn doc(conn: &Connection, owning_team: i32, event_key: &str, ts: &str) -> Result
         .optional()
         .ctx("reading a pick list document")?;
     if let Some(state) = state {
-        return PickDoc::load(&state)
-            .map_err(|e| RepoError::Query(format!("reading a pick list document: {e}")));
+        match PickDoc::load(&state) {
+            Ok(doc) => return Ok(doc),
+            // One stored in the format before this one (yrs). The rows are
+            // the same list, so the document is made again from them, below.
+            Err(e) => tracing::warn!(
+                "the stored pick list document for team {owning_team} at {event_key} \
+                 does not read ({e}); making it again from its rows"
+            ),
+        }
     }
     let doc = PickDoc::from_entries(&load(conn, owning_team, event_key)?);
     store_doc(conn, owning_team, event_key, &doc, ts)?;
@@ -73,12 +93,12 @@ fn store_doc(
     Ok(())
 }
 
-impl ClientRepo {
-    pub(crate) fn pick_list_impl(&self, owning_team: i32, event_key: &str) -> Result<Vec<Entry>> {
+impl Store {
+    pub fn pick_list(&self, owning_team: i32, event_key: &str) -> Result<Vec<Entry>> {
         load(&self.conn, owning_team, event_key)
     }
 
-    pub(crate) fn pick_list_doc_impl(
+    pub fn pick_list_doc(
         &self,
         owning_team: i32,
         event_key: &str,
@@ -93,7 +113,7 @@ impl ClientRepo {
         Ok(doc.state())
     }
 
-    pub(crate) fn merge_pick_list_impl(
+    pub fn merge_pick_list(
         &self,
         owning_team: i32,
         event_key: &str,

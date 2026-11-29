@@ -20,7 +20,7 @@
   var RETRY_MS = 5 * 60 * 1000;
 
   function warn(state) {
-    document.querySelectorAll("[data-shell-full]").forEach(function (el) {
+    document.querySelectorAll("[data-shell-full]").forEach(function (/** @type {HTMLElement} */ el) {
       el.hidden = el.dataset.shellFull !== state;
     });
   }

@@ -1,8 +1,9 @@
 //! Server-side [`Repo`] implementation over SQLite.
 //!
-//! This is the only crate in the workspace that depends on sqlx. If you find
-//! yourself wanting `sqlx` anywhere else, the query belongs here behind a trait
-//! method instead.
+//! The queries themselves are `tt-sql`'s, the same code the browser runs on a
+//! device's copy. This crate is what only the server does: opening the file,
+//! migrating it, backing it up, cutting snapshots, and the tables that never
+//! leave the Pi.
 //!
 //! # Why SQLite, and why one writer
 //!
@@ -13,33 +14,49 @@
 //! Postgres in a container next to the app for the same workload, which bought
 //! nothing and cost a second process to keep alive on battery power.
 //!
-//! The pool is capped at one connection deliberately -- see [`connect`].
+//! There is one connection, deliberately -- see [`SqliteRepo::connect`].
+//!
+//! # Why not an async driver
+//!
+//! SQLite is a library call into a local file: there is nothing to await. An
+//! async driver (this was sqlx) wraps it in a worker thread and a channel, and
+//! has no wasm32 build, which is why the browser needed a second copy of every
+//! statement. Here a query runs on the calling thread, which
+//! [`SqliteRepo::run`] first marks as blocking so the runtime moves its other
+//! tasks elsewhere.
 
 pub mod accounts;
 pub mod admin;
+#[cfg(test)]
 mod assignments;
 pub mod backup;
 pub mod bundle;
-mod competition;
 pub mod migrate;
+#[cfg(test)]
 mod observations;
+#[cfg(test)]
 mod picklist;
 pub mod refused;
 pub mod replication;
 pub mod schedule;
 pub mod scratch;
 pub mod snapshot;
+#[cfg(test)]
 mod standings;
 pub mod storage;
 pub mod token_key;
+#[cfg(test)]
 mod upstream;
-mod users;
+#[cfg(test)]
 mod weights;
 
-use chrono::{DateTime, Utc};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
-use std::str::FromStr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use chrono::{DateTime, Utc};
+use rusqlite::{Connection, OpenFlags};
+use tokio::runtime::{Handle, RuntimeFlavor};
 use tracing::warn;
 use tt_core::assignments::{Assignment, Sighting};
 use tt_core::picklist::Entry;
@@ -52,74 +69,172 @@ use tt_repo::{
     Credentials, Device, Health, NewAssignment, NewObservation, NewUser, Recorded, Repo, RepoError,
     Result, Scout, StoredObservation,
 };
+use tt_sql::Store;
+use tt_sql::sql::query_err;
 
-/// Time to wait for a connection before giving up.
+pub use rusqlite;
+
+/// Time to wait for another process's lock before giving up.
 ///
 /// Short on purpose: on a single-writer database a long queue means something is
 /// already wrong, and a scout staring at a spinner is worse than an error they
 /// can retry.
-const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Where a database URL points.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    /// `sqlite::memory:`. Nothing is kept once the connection closes.
+    Memory,
+    /// `sqlite://path`, relative or absolute.
+    File(PathBuf),
+}
+
+impl Target {
+    /// Read a `sqlite:` URL: `sqlite::memory:`, `sqlite://relative/path`,
+    /// `sqlite:///absolute/path`, or `sqlite:path`. A `?mode=...` on the end
+    /// is accepted and ignored: the file is always opened read-write and
+    /// made if missing. Paths are taken as written, with no `%` decoding.
+    pub fn parse(url: &str) -> Result<Target> {
+        let bad = || RepoError::Unavailable(format!("bad database url {url:?}"));
+        let rest = url.strip_prefix("sqlite:").ok_or_else(bad)?;
+        let rest = rest.strip_prefix("//").unwrap_or(rest);
+        let path = rest.split_once('?').map_or(rest, |(path, _)| path);
+        match path {
+            "" => Err(bad()),
+            ":memory:" => Ok(Target::Memory),
+            path => Ok(Target::File(PathBuf::from(path))),
+        }
+    }
+}
+
+struct Inner {
+    target: Target,
+    /// `None` until first used, and again after [`SqliteRepo::close`].
+    store: Mutex<Option<Store>>,
+}
 
 #[derive(Clone)]
 pub struct SqliteRepo {
-    pool: SqlitePool,
+    inner: Arc<Inner>,
 }
 
 impl SqliteRepo {
-    /// Wrap an existing pool. Useful in tests and for sharing one pool with a
-    /// migration runner.
-    pub fn new(pool: SqlitePool) -> Self {
-        Self { pool }
-    }
-
     /// Open (creating if absent) the database at `url` without touching it.
     ///
     /// Connection is **lazy**: this returns successfully even if the file is
     /// unreadable or the disk is missing. That is required behaviour, not
     /// laziness on our part -- the server must boot and serve degraded pages when
     /// storage is unavailable (REBUILD_SPEC.md 8, F5). Call [`SqliteRepo::health`]
-    /// to find out whether it actually works.
+    /// to find out whether it actually works. A file that could not be opened
+    /// is tried again on the next call, so a disk that turns up late is used.
+    ///
+    /// One connection, shared by every clone. SQLite serialises writes anyway,
+    /// and more connections just convert lock contention into confusing
+    /// timeouts.
     pub fn connect(url: &str) -> Result<Self> {
-        let options = SqliteConnectOptions::from_str(url)
-            .map_err(|e| RepoError::Unavailable(format!("bad database url {url:?}: {e}")))?
-            .create_if_missing(true)
-            // WAL: concurrent readers alongside the single writer.
-            .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+        Ok(Self {
+            inner: Arc::new(Inner {
+                target: Target::parse(url)?,
+                store: Mutex::new(None),
+            }),
+        })
+    }
+
+    /// Where this database lives.
+    pub fn target(&self) -> &Target {
+        &self.inner.target
+    }
+
+    fn open(&self) -> Result<Store> {
+        let conn = match &self.inner.target {
+            Target::Memory => Connection::open_in_memory(),
+            Target::File(path) => open_file(path, true),
+        }
+        .map_err(|e| query_err("opening the database", e))?;
+        // WAL: concurrent readers (a backup, tt-ops) alongside the single
+        // writer. A memory database answers "memory", which is fine.
+        conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
             // FULL: a commit is on the disk before the scout is told "saved".
             // Under NORMAL a power cut can roll back the last commits (Q3). It
             // costs an fsync per commit, which the SSD (P3) takes at about one
             // commit a minute without noticing (Q3b, LOAD_TEST.md).
-            .synchronous(sqlx::sqlite::SqliteSynchronous::Full)
-            // Enforce the FK constraints the schema declares. SQLite ignores them
-            // unless asked -- an easy and expensive thing to forget.
-            .foreign_keys(true)
-            // Wait rather than immediately returning SQLITE_BUSY under write
-            // contention.
-            .busy_timeout(ACQUIRE_TIMEOUT);
-
-        let pool = SqlitePoolOptions::new()
-            // One connection. SQLite serialises writes anyway, and a larger pool
-            // just converts lock contention into confusing timeouts.
-            .max_connections(1)
-            .acquire_timeout(ACQUIRE_TIMEOUT)
-            .connect_lazy_with(options);
-
-        Ok(Self::new(pool))
+            .and_then(|()| conn.execute_batch("PRAGMA synchronous = FULL"))
+            // Enforce the FK constraints the schema declares. SQLite ignores
+            // them unless asked -- an easy and expensive thing to forget.
+            .and_then(|()| conn.execute_batch("PRAGMA foreign_keys = ON"))
+            .map_err(|e| query_err("opening the database", e))?;
+        Ok(Store::new(conn))
     }
 
-    /// The underlying pool, for the migration runner (D11).
-    pub fn pool(&self) -> &SqlitePool {
-        &self.pool
+    /// Run `work` on the one connection, and wait for it.
+    ///
+    /// Callers queue on a lock, so there is one statement, or one
+    /// transaction, at a time. On tokio's multi-threaded runtime the thread
+    /// is handed over as blocking for the duration, so other requests are not
+    /// held up behind a slow disk. Do not call it from inside `work`: the
+    /// lock is not re-entrant.
+    pub fn run<T>(&self, work: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
+        let locked = || {
+            let mut slot = self
+                .inner
+                .store
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if slot.is_none() {
+                *slot = Some(self.open()?);
+            }
+            work(slot.as_ref().expect("opened just above"))
+        };
+        blocking(locked)
     }
+
+    /// [`SqliteRepo::run`] for SQL written at the call site: a test's fixture,
+    /// or a tool's one-off read.
+    pub fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {
+        self.run(|store| work(&store.conn).map_err(|e| query_err("query", e)))
+    }
+
+    /// Close the connection, which checkpoints the WAL into the file and
+    /// removes the `-wal` and `-shm` beside it. The next call opens it again.
+    pub fn close(&self) {
+        let mut slot = self
+            .inner
+            .store
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *slot = None;
+    }
+}
+
+/// Run `work`, which reads or writes a disk, on this thread. On tokio's
+/// multi-threaded runtime the thread is first handed over as blocking, so the
+/// requests queued on it move to another.
+pub(crate) fn blocking<T>(work: impl FnOnce() -> T) -> T {
+    match Handle::try_current().map(|handle| handle.runtime_flavor()) {
+        Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(work),
+        // A test's single-threaded runtime, or no runtime at all (tt-ops).
+        _ => work(),
+    }
+}
+
+/// A connection to a database file, with what every connection here wants.
+pub(crate) fn open_file(path: &Path, create: bool) -> rusqlite::Result<Connection> {
+    let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    if create {
+        flags |= OpenFlags::SQLITE_OPEN_CREATE;
+    }
+    let conn = Connection::open_with_flags(path, flags)?;
+    // Wait rather than immediately returning SQLITE_BUSY when another
+    // process (a backup, tt-ops) holds the lock.
+    conn.busy_timeout(BUSY_TIMEOUT)?;
+    Ok(conn)
 }
 
 impl Repo for SqliteRepo {
     async fn health(&self) -> Health {
-        match sqlx::query_scalar::<_, i64>("SELECT 1")
-            .fetch_one(&self.pool)
-            .await
-        {
-            Ok(_) => Health::Ready,
+        match self.run(|s| Ok(s.health())) {
+            Ok(health) => health,
             Err(e) => {
                 warn!("database health probe failed: {e}");
                 Health::Down
@@ -128,51 +243,42 @@ impl Repo for SqliteRepo {
     }
 
     async fn schema_version(&self) -> Result<Option<i64>> {
-        // `user_version` is a SQLite header field, so this works on an empty
-        // database with no tables -- unlike a migrations table, which has to
-        // exist before it can be read.
-        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
-            .fetch_one(&self.pool)
-            .await
-            .map_err(|e| RepoError::Query(format!("reading user_version: {e}")))?;
-
-        Ok((version > 0).then_some(version))
+        self.run(|s| s.schema_version())
     }
 
-    // Each method delegates to an inherent `*_impl` in the submodule that owns
-    // it. Keeping the trait impl a thin index means this block stays readable as
-    // the surface grows, and the SQL sits next to related SQL.
+    // Each method runs `tt_sql::Store`'s of the same name on the connection.
+    // The SQL is there, shared with the browser; this is only the index.
 
     async fn create_user(&self, new_user: NewUser, now: DateTime<Utc>) -> Result<User> {
-        self.create_user_impl(new_user, now).await
+        self.run(|s| s.create_user(new_user, now))
     }
 
     async fn credentials_by_email(&self, email: &str) -> Result<Option<Credentials>> {
-        self.credentials_by_email_impl(email).await
+        self.run(|s| s.credentials_by_email(email))
     }
 
     async fn user_by_id(&self, id: i64) -> Result<Option<User>> {
-        self.user_by_id_impl(id).await
+        self.run(|s| s.user_by_id(id))
     }
 
     async fn password_hash(&self, user_id: i64) -> Result<Option<String>> {
-        self.password_hash_impl(user_id).await
+        self.run(|s| s.password_hash(user_id))
     }
 
     async fn set_password_hash(&self, user_id: i64, hash: &str, now: DateTime<Utc>) -> Result<()> {
-        self.set_password_hash_impl(user_id, hash, now).await
+        self.run(|s| s.set_password_hash(user_id, hash, now))
     }
 
     async fn record_login(&self, user_id: i64, now: DateTime<Utc>) -> Result<()> {
-        self.record_login_impl(user_id, now).await
+        self.run(|s| s.record_login(user_id, now))
     }
 
     async fn has_any_user(&self) -> Result<bool> {
-        self.has_any_user_impl().await
+        self.run(|s| s.has_any_user())
     }
 
     async fn create_session(&self, session: &Session, now: DateTime<Utc>) -> Result<()> {
-        self.create_session_impl(session, now).await
+        self.run(|s| s.create_session(session, now))
     }
 
     async fn session_user(
@@ -180,15 +286,15 @@ impl Repo for SqliteRepo {
         session_id: &str,
         now: DateTime<Utc>,
     ) -> Result<Option<(Session, User)>> {
-        self.session_user_impl(session_id, now).await
+        self.run(|s| s.session_user(session_id, now))
     }
 
     async fn delete_session(&self, session_id: &str) -> Result<()> {
-        self.delete_session_impl(session_id).await
+        self.run(|s| s.delete_session(session_id))
     }
 
     async fn purge_expired_sessions(&self, now: DateTime<Utc>) -> Result<u64> {
-        self.purge_expired_sessions_impl(now).await
+        self.run(|s| s.purge_expired_sessions(now))
     }
 
     async fn touch_device(
@@ -197,11 +303,11 @@ impl Repo for SqliteRepo {
         user: Option<&User>,
         now: DateTime<Utc>,
     ) -> Result<Device> {
-        self.touch_device_impl(device_uuid, user, now).await
+        self.run(|s| s.touch_device(device_uuid, user, now))
     }
 
     async fn device_by_uuid(&self, device_uuid: &str) -> Result<Option<Device>> {
-        self.device_by_uuid_impl(device_uuid).await
+        self.run(|s| s.device_by_uuid(device_uuid))
     }
 
     async fn record_clock_offset(
@@ -210,36 +316,35 @@ impl Repo for SqliteRepo {
         offset_ms: i64,
         now: DateTime<Utc>,
     ) -> Result<()> {
-        self.record_clock_offset_impl(device_uuid, offset_ms, now)
-            .await
+        self.run(|s| s.record_clock_offset(device_uuid, offset_ms, now))
     }
 
     async fn list_devices(&self) -> Result<Vec<Device>> {
-        self.list_devices_impl().await
+        self.run(|s| s.list_devices())
     }
 
     async fn rename_device(&self, id: i64, name: &str, now: DateTime<Utc>) -> Result<()> {
-        self.rename_device_impl(id, name, now).await
+        self.run(|s| s.rename_device(id, name, now))
     }
 
     async fn list_scouts(&self) -> Result<Vec<Scout>> {
-        self.list_scouts_impl().await
+        self.run(|s| s.list_scouts())
     }
 
     async fn upsert_event(&self, event: &Event, now: DateTime<Utc>) -> Result<()> {
-        self.upsert_event_impl(event, now).await
+        self.run(|s| s.upsert_event(event, now))
     }
 
     async fn event(&self, key: &str) -> Result<Option<Event>> {
-        self.event_impl(key).await
+        self.run(|s| s.event(key))
     }
 
     async fn list_events(&self) -> Result<Vec<Event>> {
-        self.list_events_impl().await
+        self.run(|s| s.list_events())
     }
 
     async fn events_for_team(&self, team_number: i32) -> Result<Vec<Event>> {
-        self.events_for_team_impl(team_number).await
+        self.run(|s| s.events_for_team(team_number))
     }
 
     async fn active_events(
@@ -247,19 +352,19 @@ impl Repo for SqliteRepo {
         date: chrono::NaiveDate,
         lookahead_days: i64,
     ) -> Result<Vec<Event>> {
-        self.active_events_impl(date, lookahead_days).await
+        self.run(|s| s.active_events(date, lookahead_days))
     }
 
     async fn upsert_team(&self, team: &Team, now: DateTime<Utc>) -> Result<()> {
-        self.upsert_team_impl(team, now).await
+        self.run(|s| s.upsert_team(team, now))
     }
 
     async fn team(&self, number: i32) -> Result<Option<Team>> {
-        self.team_impl(number).await
+        self.run(|s| s.team(number))
     }
 
     async fn event_teams(&self, event_key: &str) -> Result<Vec<Team>> {
-        self.event_teams_impl(event_key).await
+        self.run(|s| s.event_teams(event_key))
     }
 
     async fn link_event_team(
@@ -268,27 +373,27 @@ impl Repo for SqliteRepo {
         team_number: i32,
         now: DateTime<Utc>,
     ) -> Result<()> {
-        self.link_event_team_impl(event_key, team_number, now).await
+        self.run(|s| s.link_event_team(event_key, team_number, now))
     }
 
     async fn upsert_match(&self, record: &MatchRecord, now: DateTime<Utc>) -> Result<()> {
-        self.upsert_match_impl(record, now).await
+        self.run(|s| s.upsert_match(record, now))
     }
 
     async fn match_by_key(&self, key: &str) -> Result<Option<MatchRecord>> {
-        self.match_by_key_impl(key).await
+        self.run(|s| s.match_by_key(key))
     }
 
     async fn event_matches(&self, event_key: &str) -> Result<Vec<MatchRecord>> {
-        self.event_matches_impl(event_key).await
+        self.run(|s| s.event_matches(event_key))
     }
 
     async fn team_matches(&self, event_key: &str, team_number: i32) -> Result<Vec<MatchRecord>> {
-        self.team_matches_impl(event_key, team_number).await
+        self.run(|s| s.team_matches(event_key, team_number))
     }
 
     async fn event_assignments(&self, event_key: &str) -> Result<Vec<Assignment>> {
-        self.event_assignments_impl(event_key).await
+        self.run(|s| s.event_assignments(event_key))
     }
 
     async fn set_assignments(
@@ -297,20 +402,19 @@ impl Repo for SqliteRepo {
         assigned_by: i64,
         now: DateTime<Utc>,
     ) -> Result<()> {
-        self.set_assignments_impl(assignments, assigned_by, now)
-            .await
+        self.run(|s| s.set_assignments(assignments, assigned_by, now))
     }
 
     async fn unassign(&self, match_key: &str, team_number: i32) -> Result<()> {
-        self.unassign_impl(match_key, team_number).await
+        self.run(|s| s.unassign(match_key, team_number))
     }
 
     async fn clear_assignments(&self, event_key: &str, match_key: Option<&str>) -> Result<u64> {
-        self.clear_assignments_impl(event_key, match_key).await
+        self.run(|s| s.clear_assignments(event_key, match_key))
     }
 
     async fn upsert_team_stats(&self, stats: &TeamEventStats, now: DateTime<Utc>) -> Result<()> {
-        self.upsert_team_stats_impl(stats, now).await
+        self.run(|s| s.upsert_team_stats(stats, now))
     }
 
     async fn team_stats(
@@ -318,11 +422,11 @@ impl Repo for SqliteRepo {
         event_key: &str,
         team_number: i32,
     ) -> Result<Option<TeamEventStats>> {
-        self.team_stats_impl(event_key, team_number).await
+        self.run(|s| s.team_stats(event_key, team_number))
     }
 
     async fn event_stats(&self, event_key: &str) -> Result<Vec<TeamEventStats>> {
-        self.event_stats_impl(event_key).await
+        self.run(|s| s.event_stats(event_key))
     }
 
     async fn record_standings(
@@ -331,7 +435,7 @@ impl Repo for SqliteRepo {
         standings: &[Standing],
         now: DateTime<Utc>,
     ) -> Result<()> {
-        self.record_standings_impl(event_key, standings, now).await
+        self.run(|s| s.record_standings(event_key, standings, now))
     }
 
     async fn record_observation(
@@ -339,33 +443,31 @@ impl Repo for SqliteRepo {
         observation: &NewObservation,
         now: DateTime<Utc>,
     ) -> Result<Recorded> {
-        self.record_observation_impl(observation, now).await
+        self.run(|s| s.record_observation(observation, now))
     }
 
     async fn observed_teams(&self, match_key: &str, scouter_id: i64) -> Result<Vec<i32>> {
-        self.observed_teams_impl(match_key, scouter_id).await
+        self.run(|s| s.observed_teams(match_key, scouter_id))
     }
 
     async fn recorded_by(&self, event_key: &str, scouter_id: i64) -> Result<Vec<(String, i32)>> {
-        self.recorded_by_impl(event_key, scouter_id).await
+        self.run(|s| s.recorded_by(event_key, scouter_id))
     }
 
     async fn event_sightings(&self, event_key: &str) -> Result<Vec<Sighting>> {
-        self.event_sightings_impl(event_key).await
+        self.run(|s| s.event_sightings(event_key))
     }
 
     async fn pending_observations(&self, event_key: &str) -> Result<Vec<StoredObservation>> {
-        self.observations_in_state_impl(event_key, ReviewState::Pending)
-            .await
+        self.run(|s| s.observations_in_state(event_key, ReviewState::Pending))
     }
 
     async fn approved_observations(&self, event_key: &str) -> Result<Vec<StoredObservation>> {
-        self.observations_in_state_impl(event_key, ReviewState::Approved)
-            .await
+        self.run(|s| s.observations_in_state(event_key, ReviewState::Approved))
     }
 
     async fn weight_overrides(&self) -> Result<WeightOverrides> {
-        self.weight_overrides_impl().await
+        self.run(|s| s.weight_overrides())
     }
 
     async fn replace_weight_overrides(
@@ -373,11 +475,11 @@ impl Repo for SqliteRepo {
         overrides: &WeightOverrides,
         now: DateTime<Utc>,
     ) -> Result<()> {
-        self.replace_weight_overrides_impl(overrides, now).await
+        self.run(|s| s.replace_weight_overrides(overrides, now))
     }
 
     async fn observation(&self, id: i64) -> Result<Option<StoredObservation>> {
-        self.observation_impl(id).await
+        self.run(|s| s.observation(id))
     }
 
     async fn review_observation(
@@ -387,8 +489,7 @@ impl Repo for SqliteRepo {
         reviewer_id: i64,
         now: DateTime<Utc>,
     ) -> Result<bool> {
-        self.review_observation_impl(id, decision, reviewer_id, now)
-            .await
+        self.run(|s| s.review_observation(id, decision, reviewer_id, now))
     }
 
     async fn reopen_observation(
@@ -397,7 +498,7 @@ impl Repo for SqliteRepo {
         reopener_id: i64,
         now: DateTime<Utc>,
     ) -> Result<bool> {
-        self.reopen_observation_impl(id, reopener_id, now).await
+        self.run(|s| s.reopen_observation(id, reopener_id, now))
     }
 
     async fn declined_for(
@@ -405,11 +506,11 @@ impl Repo for SqliteRepo {
         event_key: &str,
         scouter_id: i64,
     ) -> Result<Vec<StoredObservation>> {
-        self.declined_for_impl(event_key, scouter_id).await
+        self.run(|s| s.declined_for(event_key, scouter_id))
     }
 
     async fn pick_list(&self, owning_team: i32, event_key: &str) -> Result<Vec<Entry>> {
-        self.pick_list_impl(owning_team, event_key).await
+        self.run(|s| s.pick_list(owning_team, event_key))
     }
 
     async fn pick_list_doc(
@@ -418,7 +519,7 @@ impl Repo for SqliteRepo {
         event_key: &str,
         now: DateTime<Utc>,
     ) -> Result<Vec<u8>> {
-        self.pick_list_doc_impl(owning_team, event_key, now).await
+        self.run(|s| s.pick_list_doc(owning_team, event_key, now))
     }
 
     async fn merge_pick_list(
@@ -428,16 +529,15 @@ impl Repo for SqliteRepo {
         update: &[u8],
         now: DateTime<Utc>,
     ) -> Result<Vec<Entry>> {
-        self.merge_pick_list_impl(owning_team, event_key, update, now)
-            .await
+        self.run(|s| s.merge_pick_list(owning_team, event_key, update, now))
     }
 
     async fn append_upstream(&self, entry: &tt_repo::NewUpstream) -> Result<Option<i64>> {
-        self.append_upstream_impl(entry).await
+        self.run(|s| s.append_upstream(entry))
     }
 
     async fn upstream_since(&self, after: i64, limit: i64) -> Result<Vec<tt_repo::UpstreamEntry>> {
-        self.upstream_since_impl(after, limit).await
+        self.run(|s| s.upstream_since(after, limit))
     }
 
     async fn latest_upstream(
@@ -445,7 +545,7 @@ impl Repo for SqliteRepo {
         api: &str,
         path: &str,
     ) -> Result<Option<tt_repo::UpstreamEntry>> {
-        self.latest_upstream_impl(api, path).await
+        self.run(|s| s.latest_upstream(api, path))
     }
 
     async fn changes_since(
@@ -454,17 +554,33 @@ impl Repo for SqliteRepo {
         limit: i64,
         settled_before: DateTime<Utc>,
     ) -> Result<Vec<tt_repo::Change>> {
-        self.changes_since_impl(after, limit, settled_before).await
+        self.run(|s| s.changes_since(after, limit, settled_before))
     }
 
     async fn log_heads(&self) -> Result<(i64, i64)> {
-        self.log_heads_impl().await
+        self.run(|s| s.log_heads())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn urls_read_as_they_always_have() {
+        let file = |path: &str| Some(Target::File(path.into()));
+        let parse = |url: &str| Target::parse(url).ok();
+        assert_eq!(parse("sqlite::memory:"), Some(Target::Memory));
+        assert_eq!(parse("sqlite://./tealteam.db"), file("./tealteam.db"));
+        assert_eq!(
+            parse("sqlite:///srv/tealteam/data/tealteam.db"),
+            file("/srv/tealteam/data/tealteam.db")
+        );
+        assert_eq!(parse("sqlite://x.db?mode=rwc"), file("x.db"));
+        assert_eq!(parse("sqlite:x.db"), file("x.db"));
+        assert_eq!(parse("postgres://somewhere/db"), None);
+        assert_eq!(parse("sqlite://"), None);
+    }
 
     #[tokio::test]
     async fn in_memory_database_is_healthy() {
@@ -482,9 +598,7 @@ mod tests {
     async fn schema_version_reads_back_what_was_set() {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
         // PRAGMA does not accept bind parameters.
-        sqlx::query("PRAGMA user_version = 7")
-            .execute(repo.pool())
-            .await
+        repo.with(|c| c.execute_batch("PRAGMA user_version = 7"))
             .expect("set version");
 
         assert_eq!(repo.schema_version().await.expect("probe"), Some(7));
@@ -498,15 +612,44 @@ mod tests {
         let repo =
             SqliteRepo::connect("sqlite:///nonexistent-dir/tealteam.db").expect("lazy connect");
         assert_eq!(repo.health().await, Health::Down);
+        let err = repo.has_any_user().await.unwrap_err();
+        assert!(matches!(err, RepoError::Unavailable(_)), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_database_that_turns_up_late_is_used() {
+        // The SSD was not mounted at boot; someone plugs it in.
+        let db = TempDb::new("late");
+        let folder = db.0.join("mounted-later");
+        let repo = SqliteRepo::connect(&format!("sqlite://{}", folder.join("t.db").display()))
+            .expect("lazy connect");
+        assert_eq!(repo.health().await, Health::Down);
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(repo.health().await, Health::Ready);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn it_runs_on_the_servers_runtime_too() {
+        // The other tests use the single-threaded test runtime, where a
+        // query simply runs. The server's is multi-threaded, where the
+        // thread is handed over first.
+        let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
+        migrate::apply(&repo).await.expect("migrate");
+        let asked = (0..8).map(|_| {
+            let repo = repo.clone();
+            tokio::spawn(async move { repo.has_any_user().await })
+        });
+        for answer in asked {
+            assert!(!answer.await.unwrap().unwrap());
+        }
     }
 
     #[tokio::test]
     async fn foreign_keys_are_enforced() {
         // SQLite ignores FK constraints unless explicitly enabled; verify we did.
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        let enabled: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
-            .fetch_one(repo.pool())
-            .await
+        let enabled: i64 = repo
+            .with(|c| c.query_row("PRAGMA foreign_keys", [], |row| row.get(0)))
             .expect("read pragma");
         assert_eq!(enabled, 1);
     }
@@ -538,52 +681,55 @@ mod tests {
         // not NORMAL, so a power cut cannot undo a confirmed save (Q3b).
         let db = TempDb::new("wal");
         let repo = SqliteRepo::connect(&db.url()).expect("connect");
-        let mode: String = sqlx::query_scalar("PRAGMA journal_mode")
-            .fetch_one(repo.pool())
-            .await
+        let mode: String = repo
+            .with(|c| c.query_row("PRAGMA journal_mode", [], |row| row.get(0)))
             .unwrap();
         assert_eq!(mode, "wal");
-        let sync: i64 = sqlx::query_scalar("PRAGMA synchronous")
-            .fetch_one(repo.pool())
-            .await
+        let sync: i64 = repo
+            .with(|c| c.query_row("PRAGMA synchronous", [], |row| row.get(0)))
             .unwrap();
         assert_eq!(sync, 2, "FULL");
     }
 
-    #[tokio::test]
-    async fn there_is_one_writer_and_the_next_one_waits() {
-        // P3. The pool's one connection is the single writer: while a
-        // transaction is open, nothing else in the process can write, and a
-        // second write waits for it rather than failing with SQLITE_BUSY.
+    #[test]
+    fn there_is_one_writer_and_the_next_one_waits() {
+        // P3. The one connection is the single writer: while a transaction is
+        // open, nothing else in the process can write, and a second write
+        // waits for it rather than failing with SQLITE_BUSY.
         let db = TempDb::new("writer");
         let repo = SqliteRepo::connect(&db.url()).expect("connect");
-        assert_eq!(repo.pool().options().get_max_connections(), 1);
-        sqlx::query("CREATE TABLE t (n INTEGER)")
-            .execute(repo.pool())
-            .await
+        repo.with(|c| c.execute_batch("CREATE TABLE t (n INTEGER)"))
             .unwrap();
 
-        let mut first = repo.pool().begin().await.unwrap();
-        sqlx::query("INSERT INTO t VALUES (1)")
-            .execute(&mut *first)
-            .await
-            .unwrap();
+        let (started, has_started) = std::sync::mpsc::channel();
+        let first = {
+            let repo = repo.clone();
+            std::thread::spawn(move || {
+                repo.with(|c| {
+                    let tx = c.unchecked_transaction()?;
+                    tx.execute("INSERT INTO t VALUES (1)", [])?;
+                    started.send(()).unwrap();
+                    std::thread::sleep(Duration::from_millis(200));
+                    tx.commit()
+                })
+            })
+        };
+        has_started.recv().unwrap();
+        let asked = std::time::Instant::now();
+        repo.with(|c| c.execute("INSERT INTO t VALUES (2)", []))
+            .expect("then landed");
+        assert!(
+            asked.elapsed() >= Duration::from_millis(150),
+            "the second write waited"
+        );
+        first.join().unwrap().unwrap();
 
-        let pool = repo.pool().clone();
-        let second = tokio::spawn(async move {
-            sqlx::query("INSERT INTO t VALUES (2)")
-                .execute(&pool)
-                .await
-                .map(|_| ())
-        });
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        assert!(!second.is_finished(), "the second write waited");
-
-        first.commit().await.unwrap();
-        second.await.unwrap().expect("then landed");
-        let rows: Vec<i64> = sqlx::query_scalar("SELECT n FROM t ORDER BY rowid")
-            .fetch_all(repo.pool())
-            .await
+        let rows: Vec<i64> = repo
+            .with(|c| {
+                c.prepare("SELECT n FROM t ORDER BY rowid")?
+                    .query_map([], |row| row.get(0))?
+                    .collect()
+            })
             .unwrap();
         assert_eq!(rows, [1, 2]);
     }
@@ -593,7 +739,7 @@ mod tests {
         // Q4: the deliberate restore test.
         let db = TempDb::new("backup");
         let repo = SqliteRepo::connect(&db.url()).expect("connect");
-        migrate::apply(repo.pool()).await.expect("migrate");
+        migrate::apply(&repo).await.expect("migrate");
         let user = NewUser {
             email: "kim@example.com".into(),
             name: "Kim".into(),
@@ -603,9 +749,7 @@ mod tests {
         };
         // No checkpoints: what follows stays in the -wal file, where a copy
         // of tealteam.db alone would miss it. The snapshot must not.
-        sqlx::query("PRAGMA wal_autocheckpoint = 0")
-            .execute(repo.pool())
-            .await
+        repo.with(|c| c.query_row("PRAGMA wal_autocheckpoint = 0", [], |_| Ok(())))
             .unwrap();
         repo.create_user(user, Utc::now()).await.expect("user");
         let late = NewUser {
@@ -624,23 +768,34 @@ mod tests {
 
         // The server's writer is mid-transaction; the snapshot does not wait
         // for it, and does not see its uncommitted row.
-        let mut open_tx = repo.pool().begin().await.unwrap();
-        sqlx::query(
-            "INSERT INTO events (tba_key, name, created_at, updated_at) VALUES ('x', 'x', '', '')",
-        )
-        .execute(&mut *open_tx)
-        .await
-        .unwrap();
         let dir = db.0.join("backups");
         std::fs::create_dir(&dir).unwrap();
-        let taken = tokio::time::timeout(
-            Duration::from_secs(3),
-            backup::snapshot(&db.url(), &dir, Utc::now()),
-        )
-        .await
-        .expect("did not wait for the writer")
-        .expect("snapshot");
-        open_tx.rollback().await.unwrap();
+        let url = db.url();
+        let taken = repo
+            .with(|c| {
+                let open_tx = c.unchecked_transaction()?;
+                open_tx.execute(
+                    "INSERT INTO events (tba_key, name, created_at, updated_at) \
+                     VALUES ('x', 'x', '', '')",
+                    [],
+                )?;
+                // Another thread, as the timed backup is another task.
+                let taken = std::thread::scope(|scope| {
+                    scope
+                        .spawn(|| {
+                            tokio::runtime::Builder::new_current_thread()
+                                .build()
+                                .unwrap()
+                                .block_on(backup::snapshot(&url, &dir, Utc::now()))
+                        })
+                        .join()
+                        .unwrap()
+                });
+                open_tx.rollback()?;
+                Ok(taken)
+            })
+            .unwrap()
+            .expect("snapshot");
         assert!(backup::taken_at(taken.file_name().unwrap().to_str().unwrap()).is_some());
         assert!(!std::fs::read_dir(&dir).unwrap().any(|e| {
             e.unwrap()
@@ -664,7 +819,7 @@ mod tests {
         let fresh = db.0.join("restored.db");
         std::fs::copy(&taken, &fresh).unwrap();
         let back = SqliteRepo::connect(&format!("sqlite://{}", fresh.display())).unwrap();
-        migrate::apply(back.pool()).await.unwrap();
+        migrate::apply(&back).await.unwrap();
         let sam = back
             .credentials_by_email("sam@example.com")
             .await

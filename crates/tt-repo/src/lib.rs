@@ -34,7 +34,7 @@ use tt_core::user::{Roles, Session, User};
 /// Anything that can go wrong reaching storage.
 ///
 /// Deliberately not an alias for the adapter's own error type: `tt-web` handles
-/// these without knowing whether sqlx, OPFS, or a network hop produced them.
+/// these without knowing whether SQLite, OPFS, or a network hop produced them.
 #[derive(Debug, Error)]
 pub enum RepoError {
     /// Storage is unreachable. On the server this is a dead pool; in a browser
@@ -567,7 +567,7 @@ pub trait LocalRepo {
     /// A team's pick list for an event, best first.
     async fn pick_list(&self, owning_team: i32, event_key: &str) -> Result<Vec<Entry>>;
 
-    /// The same list as a yrs document (L14), its whole state as one update:
+    /// The same list as a document (L14, `tt_core::picklist::PickDoc`), whole:
     /// what a change is made to, or a tablet keeps a copy of. A list with no
     /// document yet gets one from its rows, made and stored once.
     async fn pick_list_doc(
@@ -577,7 +577,7 @@ pub trait LocalRepo {
         now: DateTime<Utc>,
     ) -> Result<Vec<u8>>;
 
-    /// Merge a yrs update into the team's list, and store the rows it now
+    /// Merge an update into the team's list's document, and store the rows it now
     /// reads as. Updates commute: one made to an older reading of the list
     /// still lands, and one merged twice lands once. The list after.
     async fn merge_pick_list(

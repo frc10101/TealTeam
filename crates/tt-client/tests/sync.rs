@@ -60,7 +60,7 @@ async fn device(test: &str) -> ClientRepo {
     let _ = std::fs::remove_dir_all(&dir.0);
     std::fs::create_dir_all(&dir.0).unwrap();
     let pi = SqliteRepo::connect(&format!("sqlite://{}", dir.0.join("pi.db").display())).unwrap();
-    tt_repo_sqlite::migrate::apply(pi.pool()).await.unwrap();
+    tt_repo_sqlite::migrate::apply(&pi).await.unwrap();
     let date = NaiveDate::from_ymd_opt(2026, 3, 13);
     let event = Event {
         key: "2026here".into(),

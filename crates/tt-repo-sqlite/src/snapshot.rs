@@ -42,15 +42,13 @@
 use std::path::Path;
 
 use chrono::{DateTime, Utc};
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
-use sqlx::{ConnectOptions, Connection, Row, SqliteConnection};
+use rusqlite::{Connection, params};
 use tt_repo::{RepoError, Result};
+use tt_sql::sql::Context;
 
-use crate::scratch::Scratch;
-
-use crate::SqliteRepo;
 use crate::replication::{FROM_UPSTREAM, NEVER_REPLICATED, REPLICATED, SERVER_ONLY};
-use crate::users::query_err;
+use crate::scratch::Scratch;
+use crate::{SqliteRepo, blocking, open_file};
 
 /// The `sync_state` sources a snapshot's cursors are stored under.
 pub const CHANGES_SOURCE: &str = "server:changes";
@@ -98,11 +96,9 @@ pub async fn build(repo: &SqliteRepo, audience: &(impl Audience + Sync)) -> Resu
     let taken_at = Utc::now();
     let scratch = Scratch::new("snapshot")
         .map_err(|e| RepoError::Unavailable(format!("making a scratch directory: {e}")))?;
-    sqlx::query("VACUUM INTO ?")
-        .bind(utf8(&scratch)?)
-        .execute(repo.pool())
-        .await
-        .map_err(|e| query_err("copying the database for a snapshot", e))?;
+    let path = utf8(&scratch)?;
+    repo.with(|c| c.execute("VACUUM INTO ?", [path]))
+        .map_err(|e| RepoError::Query(format!("copying the database for a snapshot: {e}")))?;
     // An in-memory database copies into memory too, and leaves no file.
     if !scratch.path().exists() {
         return Err(RepoError::Unavailable(
@@ -110,146 +106,125 @@ pub async fn build(repo: &SqliteRepo, audience: &(impl Audience + Sync)) -> Resu
         ));
     }
 
-    let mut conn = open(scratch.path()).await?;
-    let cut = cut(&mut conn, audience, taken_at).await;
-    let _ = conn.close().await;
-    let (changes, upstream) = cut?;
-
-    let bytes = std::fs::read(scratch.path()).map_err(|e| {
-        RepoError::Unavailable(format!("reading {}: {e}", scratch.path().display()))
-    })?;
-    Ok(Snapshot {
-        bytes,
-        changes,
-        upstream,
-        taken_at,
+    blocking(|| {
+        // Dropped, and so closed, before the file is read back.
+        let (changes, upstream) = cut(&open(scratch.path())?, audience, taken_at)?;
+        let bytes = std::fs::read(scratch.path()).map_err(|e| {
+            RepoError::Unavailable(format!("reading {}: {e}", scratch.path().display()))
+        })?;
+        Ok(Snapshot {
+            bytes,
+            changes,
+            upstream,
+            taken_at,
+        })
     })
 }
 
-async fn open(path: &Path) -> Result<SqliteConnection> {
-    SqliteConnectOptions::new()
-        .filename(path)
-        .create_if_missing(false)
-        // Emptying users must not cascade into the assignments that name them.
-        .foreign_keys(false)
-        .journal_mode(SqliteJournalMode::Delete)
-        .connect()
-        .await
+fn open(path: &Path) -> Result<Connection> {
+    open_file(path, false)
+        .and_then(|conn| {
+            // Emptying users must not cascade into the assignments that name
+            // them. And a rollback journal: OPFS has no `-wal` beside the file.
+            conn.execute_batch("PRAGMA foreign_keys = OFF")?;
+            conn.query_row("PRAGMA journal_mode = DELETE", [], |_| Ok(()))?;
+            Ok(conn)
+        })
         .map_err(|e| RepoError::Unavailable(format!("opening {}: {e}", path.display())))
 }
 
+/// Every value of a one-column query.
+fn column<T: rusqlite::types::FromSql>(conn: &Connection, sql: &str) -> rusqlite::Result<Vec<T>> {
+    conn.prepare(sql)?
+        .query_map([], |row| row.get(0))?
+        .collect()
+}
+
 /// Step 2 and 3 of the module docs, on the scratch copy. Returns the cursors.
-async fn cut(
-    conn: &mut SqliteConnection,
-    audience: &(impl Audience + Sync),
-    now: DateTime<Utc>,
-) -> Result<(i64, i64)> {
-    let err = |what: &'static str| move |e: sqlx::Error| query_err(what, e);
+fn cut(conn: &Connection, audience: &impl Audience, now: DateTime<Utc>) -> Result<(i64, i64)> {
     // Read before anything below writes: the redaction's updates fire the
     // change triggers on this copy.
-    let (changes, upstream): (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT COALESCE(MAX(seq), 0) FROM changes), \
-                (SELECT COALESCE(MAX(seq), 0) FROM upstream)",
-    )
-    .fetch_one(&mut *conn)
-    .await
-    .map_err(err("reading a snapshot's cursors"))?;
+    let (changes, upstream): (i64, i64) = conn
+        .query_row(
+            "SELECT (SELECT COALESCE(MAX(seq), 0) FROM changes), \
+                    (SELECT COALESCE(MAX(seq), 0) FROM upstream)",
+            [],
+            |row| row.try_into(),
+        )
+        .ctx("reading a snapshot's cursors")?;
 
-    let mut tx = conn.begin().await.map_err(err("starting a snapshot"))?;
+    let tx = conn.unchecked_transaction().ctx("starting a snapshot")?;
 
     // Events out of scope, from every table that names one.
     for table in REPLICATED.iter().chain(FROM_UPSTREAM) {
-        let by_event: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = 'event_key')",
-        )
-        .bind(table)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(err("reading a table's columns"))?;
+        let by_event: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = 'event_key')",
+                [table],
+                |row| row.get(0),
+            )
+            .ctx("reading a table's columns")?;
         if !by_event {
             continue;
         }
         // Table names from replication.rs, constants: nothing from outside.
-        let keys: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT DISTINCT event_key FROM {table}"
-        )))
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(err("reading a table's events"))?;
+        let keys: Vec<String> = column(&tx, &format!("SELECT DISTINCT event_key FROM {table}"))
+            .ctx("reading a table's events")?;
         for key in keys.iter().filter(|k| !audience.has_event(k)) {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-                "DELETE FROM {table} WHERE event_key = ?"
-            )))
-            .bind(key)
-            .execute(&mut *tx)
-            .await
-            .map_err(err("cutting an event from a snapshot"))?;
+            tx.execute(&format!("DELETE FROM {table} WHERE event_key = ?"), [key])
+                .ctx("cutting an event from a snapshot")?;
         }
     }
 
     // Other teams' pick lists, and every one for a viewer with no team.
-    sqlx::query("DELETE FROM pick_list_entries WHERE owning_team IS NOT ?")
-        .bind(audience.team())
-        .execute(&mut *tx)
-        .await
-        .map_err(err("cutting pick lists from a snapshot"))?;
+    tx.execute(
+        "DELETE FROM pick_list_entries WHERE owning_team IS NOT ?",
+        [audience.team()],
+    )
+    .ctx("cutting pick lists from a snapshot")?;
 
     // Answers as the viewer may read them.
-    let rows = sqlx::query("SELECT id, submitting_team, payload FROM observations")
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(err("reading observations for a snapshot"))?;
-    for row in rows {
-        let (id, writer, payload): (i64, Option<i32>, String) =
-            (row.get(0), row.get(1), row.get(2));
+    let observations: Vec<(i64, Option<i32>, String)> = tx
+        .prepare("SELECT id, submitting_team, payload FROM observations")
+        .and_then(|mut statement| statement.query_map([], |row| row.try_into())?.collect())
+        .ctx("reading observations for a snapshot")?;
+    for (id, writer, payload) in observations {
         if let Some(shown) = audience.answers(writer, &payload) {
-            sqlx::query("UPDATE observations SET payload = ? WHERE id = ?")
-                .bind(shown)
-                .bind(id)
-                .execute(&mut *tx)
-                .await
-                .map_err(err("redacting a snapshot's notes"))?;
+            tx.execute(
+                "UPDATE observations SET payload = ? WHERE id = ?",
+                params![shown, id],
+            )
+            .ctx("redacting a snapshot's notes")?;
         }
     }
 
     // The people the rows left name, by id and name, and nothing else about
     // them. The email must stay unique, so it is the id.
-    sqlx::query(
+    tx.execute_batch(
         "DELETE FROM users WHERE id NOT IN ( \
              SELECT scouter_id FROM scout_assignments WHERE scouter_id IS NOT NULL \
              UNION SELECT assigned_by FROM scout_assignments WHERE assigned_by IS NOT NULL \
              UNION SELECT scouter_id FROM observations WHERE scouter_id IS NOT NULL \
-             UNION SELECT reviewed_by FROM observations WHERE reviewed_by IS NOT NULL)",
-    )
-    .execute(&mut *tx)
-    .await
-    .map_err(err("cutting users from a snapshot"))?;
-    sqlx::query(
-        "UPDATE users SET email = '#' || id, password_hash = '', team_number = NULL, \
+             UNION SELECT reviewed_by FROM observations WHERE reviewed_by IS NOT NULL); \
+         UPDATE users SET email = '#' || id, password_hash = '', team_number = NULL, \
              is_admin = 0, is_lead_scout = 0, is_coach = 0, \
-             last_login_at = NULL, last_seen_at = NULL",
+             last_login_at = NULL, last_seen_at = NULL;",
     )
-    .execute(&mut *tx)
-    .await
-    .map_err(err("cutting users from a snapshot"))?;
+    .ctx("cutting users from a snapshot")?;
 
     // The upstream log: the newest response per path, in scope.
-    sqlx::query(
+    tx.execute(
         "DELETE FROM upstream WHERE seq NOT IN (SELECT MAX(seq) FROM upstream GROUP BY api, path)",
+        [],
     )
-    .execute(&mut *tx)
-    .await
-    .map_err(err("cutting the upstream log for a snapshot"))?;
-    let paths: Vec<(i64, String)> = sqlx::query_as("SELECT seq, path FROM upstream")
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(err("reading the upstream log for a snapshot"))?;
+    .ctx("cutting the upstream log for a snapshot")?;
+    let paths: Vec<(i64, String)> = tx
+        .prepare("SELECT seq, path FROM upstream")
+        .and_then(|mut statement| statement.query_map([], |row| row.try_into())?.collect())
+        .ctx("reading the upstream log for a snapshot")?;
     for (seq, _) in paths.iter().filter(|(_, p)| !audience.has_upstream(p)) {
-        sqlx::query("DELETE FROM upstream WHERE seq = ?")
-            .bind(seq)
-            .execute(&mut *tx)
-            .await
-            .map_err(err("cutting the upstream log for a snapshot"))?;
+        tx.execute("DELETE FROM upstream WHERE seq = ?", [seq])
+            .ctx("cutting the upstream log for a snapshot")?;
     }
 
     // Last, so the triggers' rows from the redaction above go too.
@@ -258,31 +233,24 @@ async fn cut(
         .chain(SERVER_ONLY)
         .filter(|t| !["users", "upstream"].contains(*t))
     {
-        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
-            .execute(&mut *tx)
-            .await
-            .map_err(err("emptying a table in a snapshot"))?;
+        tx.execute(&format!("DELETE FROM {table}"), [])
+            .ctx("emptying a table in a snapshot")?;
     }
     let team = audience.team().map(|team| (TEAM_SOURCE, i64::from(team)));
     for (source, cursor) in [(CHANGES_SOURCE, changes), (UPSTREAM_SOURCE, upstream)]
         .into_iter()
         .chain(team)
     {
-        sqlx::query("INSERT INTO sync_state (source, cursor, applied_at) VALUES (?, ?, ?)")
-            .bind(source)
-            .bind(cursor)
-            .bind(now.to_rfc3339())
-            .execute(&mut *tx)
-            .await
-            .map_err(err("writing a snapshot's cursors"))?;
+        tx.execute(
+            "INSERT INTO sync_state (source, cursor, applied_at) VALUES (?, ?, ?)",
+            params![source, cursor, now.to_rfc3339()],
+        )
+        .ctx("writing a snapshot's cursors")?;
     }
-    tx.commit().await.map_err(err("finishing a snapshot"))?;
+    tx.commit().ctx("finishing a snapshot")?;
 
     // Rewrite the file, so what was deleted is not still in it.
-    sqlx::query("VACUUM")
-        .execute(&mut *conn)
-        .await
-        .map_err(err("compacting a snapshot"))?;
+    conn.execute_batch("VACUUM").ctx("compacting a snapshot")?;
     Ok((changes, upstream))
 }
 
@@ -316,7 +284,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let repo = SqliteRepo::connect(&format!("sqlite://{}", dir.join("pi.db").display()))
             .expect("connect");
-        crate::migrate::apply(repo.pool()).await.expect("migrate");
+        crate::migrate::apply(&repo).await.expect("migrate");
         let t = "'2026-03-14T10:00:00Z'";
         for sql in [
             format!(
@@ -366,30 +334,27 @@ mod tests {
              ('tba', '/events/2026', '[]', 'x')"
                 .into(),
         ] {
-            sqlx::query(sqlx::AssertSqlSafe(sql))
-                .execute(repo.pool())
-                .await
-                .expect("seed");
+            repo.with(|c| c.execute(&sql, [])).expect("seed");
         }
         repo
     }
 
-    async fn rows<T>(conn: &mut SqliteConnection, sql: &'static str) -> Vec<T>
-    where
-        T: Send + Unpin + for<'r> sqlx::Decode<'r, sqlx::Sqlite> + sqlx::Type<sqlx::Sqlite>,
-    {
-        sqlx::query_scalar(sql).fetch_all(conn).await.expect(sql)
+    async fn rows<T: rusqlite::types::FromSql>(conn: &mut Connection, sql: &str) -> Vec<T> {
+        column(conn, sql).expect(sql)
     }
 
     #[tokio::test]
     async fn a_snapshot_holds_what_the_viewer_may_see_and_where_to_pull_from() {
         let repo = seeded("cut").await;
-        let heads: (i64, i64) = sqlx::query_as(
-            "SELECT (SELECT MAX(seq) FROM changes), (SELECT MAX(seq) FROM upstream)",
-        )
-        .fetch_one(repo.pool())
-        .await
-        .unwrap();
+        let heads: (i64, i64) = repo
+            .with(|c| {
+                c.query_row(
+                    "SELECT (SELECT MAX(seq) FROM changes), (SELECT MAX(seq) FROM upstream)",
+                    [],
+                    |row| row.try_into(),
+                )
+            })
+            .unwrap();
 
         let snap = build(&repo, &Ours).await.expect("snapshot");
         assert_eq!(
@@ -427,12 +392,9 @@ mod tests {
         let file =
             std::env::temp_dir().join(format!("tt-snapshot-test-{}.sqlite", std::process::id()));
         std::fs::write(&file, &snap.bytes).unwrap();
-        let mut conn = SqliteConnectOptions::new()
-            .filename(&file)
-            .read_only(true)
-            .connect()
-            .await
-            .expect("a client can open it");
+        let mut conn =
+            Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .expect("a client can open it");
         let ok: Vec<String> = rows(&mut conn, "PRAGMA integrity_check").await;
         assert_eq!(ok, ["ok"]);
 
@@ -440,11 +402,11 @@ mod tests {
             if ["users", "upstream", "sync_state"].contains(empty) {
                 continue;
             }
-            let n: i64 =
-                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {empty}")))
-                    .fetch_one(&mut conn)
-                    .await
-                    .unwrap();
+            let n: i64 = conn
+                .query_row(&format!("SELECT count(*) FROM {empty}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
             assert_eq!(n, 0, "{empty} is empty");
         }
         let events: Vec<String> = rows(&mut conn, "SELECT tba_key FROM events ORDER BY 1").await;
@@ -493,7 +455,7 @@ mod tests {
                 format!("{TEAM_SOURCE}=10101"),
             ]
         );
-        let _ = conn.close().await;
+        drop(conn);
         let _ = std::fs::remove_file(&file);
     }
 
@@ -525,12 +487,15 @@ mod tests {
             "no team to record"
         );
 
-        let left: (i64, i64) = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM pick_list_entries)",
-        )
-        .fetch_one(repo.pool())
-        .await
-        .unwrap();
+        let left: (i64, i64) = repo
+            .with(|c| {
+                c.query_row(
+                    "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM pick_list_entries)",
+                    [],
+                    |row| row.try_into(),
+                )
+            })
+            .unwrap();
         assert_eq!(left, (2, 2), "only the copy was cut");
     }
 }

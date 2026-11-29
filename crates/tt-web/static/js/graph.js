@@ -15,7 +15,7 @@
   "use strict";
 
   var root = document.getElementById("graph");
-  var form = document.getElementById("graph-form");
+  var form = /** @type {HTMLFormElement} */ (document.getElementById("graph-form"));
   if (!root || !form || typeof uPlot === "undefined") return;
 
   var data = JSON.parse(root.getAttribute("data-graph"));
@@ -39,7 +39,7 @@
   data.metrics.forEach(function (m, i) { metrics[m.key] = { label: m.label, index: i }; });
 
   // The chips redraw on their own.
-  form.querySelector("[data-graph-show]").hidden = true;
+  /** @type {HTMLElement} */ (form.querySelector("[data-graph-show]")).hidden = true;
 
   function say(text) { status.textContent = text; }
 
@@ -59,7 +59,7 @@
 
   function query(season) {
     var params = new URLSearchParams();
-    var event = form.querySelector('input[name="event"]');
+    var event = /** @type {HTMLInputElement} */ (form.querySelector('input[name="event"]'));
     if (event) params.append("event", event.value);
     params.append("chosen", "1");
     chosen("team").forEach(function (c) { params.append("team", c.value); });
@@ -88,7 +88,7 @@
   // The same tables the server draws, for what is on now.
   function redrawTables(onTeams, onMetrics) {
     tables.textContent = "";
-    tables.parentNode.hidden = !onTeams.length;
+    tables.parentElement.hidden = !onTeams.length;
     onTeams.forEach(function (t) {
       var team = teams[t.value];
       var table = document.createElement("table");
@@ -130,7 +130,7 @@
     redrawTables(onTeams, onMetrics);
     if (plot) { plot.destroy(); plot = null; }
     readout.hidden = true;
-    root.setAttribute("data-lines", 0);
+    root.setAttribute("data-lines", "0");
     if (!onTeams.length || !onMetrics.length) {
       say(onTeams.length ? "Tap a metric to draw it." : "Tap a team to draw it.");
       return;
@@ -225,7 +225,7 @@
       hooks: { setCursor: [function (u) { read(u.cursor.idx, onTeams, onMetrics); }] },
     }, columns, root);
     // How many lines are drawn, for tests/browser/graph.mjs.
-    root.setAttribute("data-lines", series.length - 1);
+    root.setAttribute("data-lines", String(series.length - 1));
 
     // uPlot follows the mouse; on a touch screen, a tap moves its cursor.
     plot.over.addEventListener("pointerdown", function (e) {
@@ -284,7 +284,7 @@
   }
 
   form.addEventListener("change", function (e) {
-    var input = e.target;
+    var input = /** @type {HTMLInputElement} */ (e.target);
     // Other events' numbers are not on this page: that one is a navigation.
     if (input.name === "span") {
       location.search = query(input.checked);
@@ -305,12 +305,12 @@
       }
       var free = 1;
       while (taken.indexOf(free) >= 0) free++;
-      chip.setAttribute("data-slot", free);
+      chip.setAttribute("data-slot", String(free));
     } else {
       chip.setAttribute("data-slot", "0");
     }
     draw();
-    var season = form.querySelector('input[name="span"]');
+    var season = /** @type {HTMLInputElement} */ (form.querySelector('input[name="span"]'));
     history.replaceState(null, "", query(season && season.checked));
   });
 

@@ -1,7 +1,8 @@
-//! Observations and their review: `tt_repo_sqlite::observations`, on the
-//! device. A scout with no signal records through the outbox
-//! (`ClientRepo::queue_observation`, C7), which calls this and queues the
-//! push; the rows fire the same `changes` triggers as on the server.
+//! Observations (U4) and their review (L8-L10).
+//!
+//! A scout with no signal records through the browser's outbox
+//! (`tt_client::ClientRepo::queue_observation`, C7), which calls this and
+//! queues the push; the rows fire the same `changes` triggers either way.
 
 use chrono::{DateTime, Utc};
 use rusqlite::{OptionalExtension, Row, params};
@@ -10,7 +11,7 @@ use tt_core::review::{Decision, ReviewState};
 use tt_core::season::{parse_payload, payload_to_json};
 use tt_repo::{NewObservation, Recorded, RepoError, Result, StoredObservation};
 
-use crate::ClientRepo;
+use crate::Store;
 use crate::sql::{Context, is_unique_violation, query_err, to_sql, ts_column};
 
 fn stored_from_row(row: &Row) -> rusqlite::Result<StoredObservation> {
@@ -46,8 +47,8 @@ const STORED: &str = "SELECT o.*, s.name AS scouter_name, r.name AS reviewer_nam
                       LEFT JOIN users s ON s.id = o.scouter_id \
                       LEFT JOIN users r ON r.id = o.reviewed_by";
 
-impl ClientRepo {
-    pub(crate) fn record_observation_impl(
+impl Store {
+    pub fn record_observation(
         &self,
         observation: &NewObservation,
         now: DateTime<Utc>,
@@ -57,6 +58,11 @@ impl ClientRepo {
             .conn
             .unchecked_transaction()
             .ctx("starting observation write")?;
+        // Match slots are plain team numbers, but observations reference
+        // `teams`, and the schedule routinely lists robots before the roster
+        // sync has created them. A placeholder row satisfies the key; the
+        // next roster sync overwrites its name, because upsert_team replaces
+        // it.
         tx.execute(
             "INSERT INTO teams (team_number, name, created_at, updated_at) VALUES (?, ?, ?, ?) \
              ON CONFLICT (team_number) DO NOTHING",
@@ -69,8 +75,9 @@ impl ClientRepo {
         )
         .ctx("ensuring observed team exists")?;
 
-        // DO NOTHING covers only client_record_id; the per-scout coverage
-        // index still fails, and is a conflict.
+        // DO NOTHING covers only client_record_id. Any other unique violation
+        // -- the per-scout coverage index -- still fails, and is reported as
+        // a conflict below.
         let inserted = tx
             .query_row(
                 "INSERT INTO observations (client_record_id, match_key, team_number, event_key, \
@@ -118,7 +125,7 @@ impl ClientRepo {
         Ok(recorded)
     }
 
-    pub(crate) fn observed_teams_impl(&self, match_key: &str, scouter_id: i64) -> Result<Vec<i32>> {
+    pub fn observed_teams(&self, match_key: &str, scouter_id: i64) -> Result<Vec<i32>> {
         self.all(
             "SELECT team_number FROM observations \
              WHERE match_key = ? AND scouter_id = ? AND review_state <> 'declined' \
@@ -129,11 +136,7 @@ impl ClientRepo {
         )
     }
 
-    pub(crate) fn recorded_by_impl(
-        &self,
-        event_key: &str,
-        scouter_id: i64,
-    ) -> Result<Vec<(String, i32)>> {
+    pub fn recorded_by(&self, event_key: &str, scouter_id: i64) -> Result<Vec<(String, i32)>> {
         self.all(
             "SELECT match_key, team_number FROM observations \
              WHERE event_key = ? AND scouter_id = ? AND review_state <> 'declined' \
@@ -144,7 +147,7 @@ impl ClientRepo {
         )
     }
 
-    pub(crate) fn observations_in_state_impl(
+    pub fn observations_in_state(
         &self,
         event_key: &str,
         state: ReviewState,
@@ -160,14 +163,14 @@ impl ClientRepo {
         )
     }
 
-    pub(crate) fn observation_impl(&self, id: i64) -> Result<Option<StoredObservation>> {
+    pub fn observation(&self, id: i64) -> Result<Option<StoredObservation>> {
         self.conn
             .query_row(&format!("{STORED} WHERE o.id = ?"), [id], stored_from_row)
             .optional()
             .ctx("loading observation")
     }
 
-    pub(crate) fn review_observation_impl(
+    pub fn review_observation(
         &self,
         id: i64,
         decision: &Decision,
@@ -179,8 +182,8 @@ impl ClientRepo {
             Decision::Decline(reason) => Some(reason.as_str()),
         };
         let ts = to_sql(now);
-        // Guarded on the state, as on the server: a second review changes
-        // nothing and says so.
+        // One statement, guarded on the state: two leads pressing at once
+        // cannot both review it, and the second learns so from the count.
         let done = self
             .conn
             .execute(
@@ -196,14 +199,16 @@ impl ClientRepo {
         Ok(done == 1)
     }
 
-    pub(crate) fn reopen_observation_impl(
+    pub fn reopen_observation(
         &self,
         id: i64,
         reopener_id: i64,
         now: DateTime<Utc>,
     ) -> Result<bool> {
         let ts = to_sql(now);
-        // The server's undo, guarded the same way.
+        // Guarded like a review: a second undo changes nothing. A declined
+        // row the scout has since recorded again stays declined -- the new
+        // record answered it, and the coverage index allows only one.
         let done = self
             .conn
             .execute(
@@ -222,11 +227,7 @@ impl ClientRepo {
         Ok(done == 1)
     }
 
-    pub(crate) fn declined_for_impl(
-        &self,
-        event_key: &str,
-        scouter_id: i64,
-    ) -> Result<Vec<StoredObservation>> {
+    pub fn declined_for(&self, event_key: &str, scouter_id: i64) -> Result<Vec<StoredObservation>> {
         self.all(
             &format!(
                 "{STORED} \
@@ -244,7 +245,7 @@ impl ClientRepo {
         )
     }
 
-    pub(crate) fn event_sightings_impl(&self, event_key: &str) -> Result<Vec<Sighting>> {
+    pub fn event_sightings(&self, event_key: &str) -> Result<Vec<Sighting>> {
         self.all(
             "SELECT match_key, team_number, scouter_id, device_id, \
                     review_state = 'approved' FROM observations \

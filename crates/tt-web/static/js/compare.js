@@ -7,20 +7,20 @@
 (function () {
   "use strict";
 
-  var form = document.getElementById("compare-form");
+  var form = /** @type {HTMLFormElement} */ (document.getElementById("compare-form"));
   if (!form) return;
   var status = document.getElementById("compare-status");
-  var show = form.querySelector("[data-compare-show]");
+  var show = /** @type {HTMLElement} */ (form.querySelector("[data-compare-show]"));
   if (show) show.hidden = true;
 
   form.addEventListener("change", function (e) {
-    if (e.target.tagName !== "SELECT") return;
+    if (/** @type {Element} */ (e.target).tagName !== "SELECT") return;
     if (status) status.textContent = "Updating…";
     form.submit();
   });
 
-  var add = document.getElementById("compare-add");
-  var search = document.getElementById("compare-search");
+  var add = /** @type {HTMLDetailsElement} */ (document.getElementById("compare-add"));
+  var search = /** @type {HTMLInputElement} */ (document.getElementById("compare-search"));
   if (!add || !search) return;
   var items = Array.prototype.slice.call(add.querySelectorAll("li[data-search]"));
   var none = document.getElementById("compare-none");

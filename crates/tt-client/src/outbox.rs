@@ -25,7 +25,7 @@ use tt_core::record_id;
 use tt_repo::{NewObservation, Recorded, RepoError, Result};
 
 use crate::ClientRepo;
-use crate::sql::{Context, from_sql, to_sql, ts_column};
+use tt_sql::sql::{Context, from_sql, to_sql, ts_column};
 
 const OUTBOX: &str = "CREATE TABLE IF NOT EXISTS outbox (
     record_id TEXT    PRIMARY KEY,
@@ -63,7 +63,8 @@ struct Export<'a> {
 
 impl ClientRepo {
     pub(crate) fn ensure_outbox(&self) -> Result<()> {
-        self.conn
+        self.store
+            .conn
             .execute_batch(OUTBOX)
             .ctx("making the device's outbox")
     }
@@ -97,7 +98,7 @@ impl ClientRepo {
             client_record_id: id.clone(),
             ..observation.clone()
         };
-        let recorded = self.record_observation_impl(&observation, now)?;
+        let recorded = self.store.record_observation(&observation, now)?;
         let Recorded::Created(row) = recorded else {
             return Ok(recorded);
         };
@@ -109,7 +110,7 @@ impl ClientRepo {
             schema_version: observation.schema_version,
             observed_at: observation.observed_at,
         };
-        let queued = self.conn.execute(
+        let queued = self.store.conn.execute(
             "INSERT INTO outbox (record_id, kind, body, queued_at) \
              VALUES (?, 'observation', ?, ?) ON CONFLICT (record_id) DO NOTHING",
             params![id, to_json(&body), to_sql(now)],
@@ -118,9 +119,10 @@ impl ClientRepo {
             // Nothing is saved until this returns: take the row back, so the
             // file never holds an observation that will not be sent.
             let _ = self
+                .store
                 .conn
                 .execute("DELETE FROM observations WHERE id = ?", [row]);
-            return Err(crate::sql::query_err("queueing an observation", e));
+            return Err(tt_sql::sql::query_err("queueing an observation", e));
         }
         Ok(recorded)
     }
@@ -128,7 +130,7 @@ impl ClientRepo {
     /// Everything in the outbox, oldest first: waiting, and refused.
     pub fn outbox(&self) -> Result<Vec<Queued>> {
         self.ensure_outbox()?;
-        let rows = self.all(
+        let rows = self.store.all(
             "SELECT body, queued_at, attempts, tried_at, refused FROM outbox \
              ORDER BY queued_at, record_id",
             [],
@@ -176,6 +178,7 @@ impl ClientRepo {
     pub async fn discard_refused(&self, record_id: &str) -> Result<bool> {
         self.ensure_outbox()?;
         let gone = self
+            .store
             .conn
             .execute(
                 "DELETE FROM outbox WHERE record_id = ? AND refused IS NOT NULL",
@@ -197,7 +200,7 @@ impl ClientRepo {
         scouter: Option<i64>,
     ) -> Result<Vec<QueuedObservation>> {
         self.ensure_outbox()?;
-        let bodies = self.all(
+        let bodies = self.store.all(
             "SELECT q.body FROM outbox q \
              LEFT JOIN observations o ON o.client_record_id = q.record_id \
              WHERE q.refused IS NULL AND q.record_id > ?1 \
@@ -212,7 +215,8 @@ impl ClientRepo {
 
     pub(crate) fn mark_tried(&self, record_ids: &[&str], now: DateTime<Utc>) -> Result<()> {
         for id in record_ids {
-            self.conn
+            self.store
+                .conn
                 .execute(
                     "UPDATE outbox SET attempts = attempts + 1, tried_at = ? WHERE record_id = ?",
                     params![to_sql(now), id],
@@ -225,7 +229,11 @@ impl ClientRepo {
     /// The Pi said no: keep the entry with why, and take its observation off
     /// this device's tables, unless the Pi's own copy has already arrived.
     pub(crate) fn mark_refused(&self, record_id: &str, reason: &str) -> Result<()> {
-        let tx = self.conn.unchecked_transaction().ctx("noting a refusal")?;
+        let tx = self
+            .store
+            .conn
+            .unchecked_transaction()
+            .ctx("noting a refusal")?;
         let waiting = tx
             .execute(
                 "UPDATE outbox SET refused = ? WHERE record_id = ?",
@@ -246,7 +254,8 @@ impl ClientRepo {
     /// already keeps it (C10), so a fresh copy loses nothing by dropping it.
     pub fn waiting_count(&self) -> Result<usize> {
         self.ensure_outbox()?;
-        self.conn
+        self.store
+            .conn
             .query_row(
                 "SELECT COUNT(*) FROM outbox WHERE refused IS NULL",
                 [],
@@ -259,7 +268,8 @@ impl ClientRepo {
     /// Whether `record_id` is still waiting to be sent.
     pub fn is_queued(&self, record_id: &str) -> Result<bool> {
         self.ensure_outbox()?;
-        self.conn
+        self.store
+            .conn
             .query_row(
                 "SELECT 1 FROM outbox WHERE record_id = ? AND refused IS NULL",
                 [record_id],

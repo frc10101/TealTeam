@@ -19,12 +19,12 @@
 //! what is in it.
 
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 
 use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
-use sqlx::sqlite::SqliteConnectOptions;
-use sqlx::{ConnectOptions, Connection, SqliteConnection};
+use rusqlite::Connection;
 use tt_repo::{RepoError, Result};
+
+use crate::{Target, blocking, open_file};
 
 /// How often the server takes one.
 pub const EVERY: TimeDelta = TimeDelta::minutes(10);
@@ -78,14 +78,15 @@ pub async fn snapshot(url: &str, dir: &Path, at: DateTime<Utc>) -> Result<PathBu
     // VACUUM INTO refuses to overwrite; a leftover partial is garbage anyway.
     let _ = std::fs::remove_file(&partial);
 
-    let mut conn = open(url).await?;
-    let result = sqlx::query("VACUUM INTO ?")
-        .bind(partial.to_str().ok_or_else(|| {
-            RepoError::Unavailable(format!("{} is not a UTF-8 path", partial.display()))
-        })?)
-        .execute(&mut conn)
-        .await;
-    let _ = conn.close().await;
+    let path = partial.to_str().ok_or_else(|| {
+        RepoError::Unavailable(format!("{} is not a UTF-8 path", partial.display()))
+    })?;
+    // A connection of its own, dropped as soon as the copy is made.
+    let result = blocking(|| {
+        open(url)?
+            .execute("VACUUM INTO ?", [path])
+            .map_err(|e| RepoError::Query(e.to_string()))
+    });
     if let Err(e) = result {
         let _ = std::fs::remove_file(&partial);
         return Err(RepoError::Query(format!(
@@ -169,9 +170,8 @@ async fn restore_into(backup: &Path, fresh: &Path) -> Result<Restored> {
     let url = format!("sqlite://{}", fresh.display());
     let repo = crate::SqliteRepo::connect(&url)?;
 
-    let ok: String = sqlx::query_scalar("PRAGMA integrity_check")
-        .fetch_one(repo.pool())
-        .await
+    let ok: String = repo
+        .with(|c| c.query_row("PRAGMA integrity_check", [], |row| row.get(0)))
         .map_err(|e| RepoError::Query(format!("{} is not a database: {e}", backup.display())))?;
     if ok != "ok" {
         return Err(RepoError::Query(format!(
@@ -180,42 +180,36 @@ async fn restore_into(backup: &Path, fresh: &Path) -> Result<Restored> {
         )));
     }
 
-    let before = applied(&repo).await;
-    crate::migrate::apply(repo.pool()).await?;
-    let migrated = applied(&repo).await.saturating_sub(before);
+    let applied = || repo.with(|c| Ok(crate::migrate::applied_count(c)));
+    let before = applied()?;
+    crate::migrate::apply(&repo).await?;
+    let migrated = usize::try_from(applied()?.saturating_sub(before)).unwrap_or_default();
 
     let mut counts = Vec::new();
     for table in COUNTED {
         // Table names from COUNTED, a constant: nothing from outside.
-        let sql = sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}"));
-        let n: i64 = sqlx::query_scalar(sql)
-            .fetch_one(repo.pool())
-            .await
+        let n: i64 = repo
+            .with(|c| {
+                c.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+            })
             .map_err(|e| RepoError::Query(format!("counting {table}: {e}")))?;
         counts.push((table, n));
     }
-    repo.pool().close().await;
+    repo.close();
     Ok(Restored { counts, migrated })
-}
-
-async fn applied(repo: &crate::SqliteRepo) -> usize {
-    sqlx::query_scalar::<_, i64>("SELECT count(*) FROM _sqlx_migrations")
-        .fetch_one(repo.pool())
-        .await
-        .map(|n| n as usize)
-        .unwrap_or(0)
 }
 
 /// A connection of its own, for reading. Waits out the writer rather than
 /// failing if it happens to be mid-checkpoint.
-async fn open(url: &str) -> Result<SqliteConnection> {
-    SqliteConnectOptions::from_str(url)
-        .map_err(|e| RepoError::Unavailable(format!("bad database url {url:?}: {e}")))?
-        .create_if_missing(false)
-        .busy_timeout(std::time::Duration::from_secs(5))
-        .connect()
-        .await
-        .map_err(|e| RepoError::Unavailable(format!("opening {url} to back it up: {e}")))
+fn open(url: &str) -> Result<Connection> {
+    let unavailable =
+        |why: String| RepoError::Unavailable(format!("opening {url} to back it up: {why}"));
+    match Target::parse(url)? {
+        Target::File(path) => open_file(&path, false).map_err(|e| unavailable(e.to_string())),
+        Target::Memory => Err(unavailable("a database in memory has no file".into())),
+    }
 }
 
 #[cfg(test)]

@@ -142,7 +142,7 @@ impl Pi {
         std::fs::create_dir_all(&dir).unwrap();
         let repo =
             SqliteRepo::connect(&format!("sqlite://{}", dir.join("pi.db").display())).unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let today = NaiveDate::from_ymd_opt(2026, 3, 14);
         let event = Event {
             key: "2026here".into(),

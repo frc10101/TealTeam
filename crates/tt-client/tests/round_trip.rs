@@ -40,9 +40,9 @@ struct Pair {
 async fn fresh(test: &str) -> Pair {
     let dir = Dir::new(&format!("round-trip-{test}"));
     let blank = SqliteRepo::connect(&dir.url("blank.db")).unwrap();
-    tt_repo_sqlite::migrate::apply(blank.pool()).await.unwrap();
+    tt_repo_sqlite::migrate::apply(&blank).await.unwrap();
     // Closing the last connection checkpoints the WAL into the file.
-    blank.pool().close().await;
+    blank.close();
     let bytes = std::fs::read(dir.0.join("blank.db")).unwrap();
     let server = SqliteRepo::connect(&dir.url("blank.db")).unwrap();
     let device = ClientRepo::from_bytes(&bytes).expect("the device opens it");

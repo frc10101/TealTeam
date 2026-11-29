@@ -2,14 +2,15 @@
 name = "tt-repo-sqlite"
 version = "0.1.0"
 edition = "2024"
-description = "Server-side Repo implementation over SQLite. The only crate that depends on sqlx."
+description = "The server's Repo: the Pi's database file, its migrations, backups and snapshots."
 
 [dependencies]
 tt-core = { workspace = true }
 tt-repo = { workspace = true }
-sqlx = { workspace = true }
-tracing = { workspace = true }
-chrono = { workspace = true }
-
-[dev-dependencies]
+# Every query. This crate opens the file and runs them off the async threads.
+tt-sql = { workspace = true }
+rusqlite = { workspace = true }
+sha2 = { workspace = true }
 tokio = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true, features = ["clock"] }

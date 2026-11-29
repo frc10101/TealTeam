@@ -99,7 +99,7 @@ pub async fn run() -> anyhow::Result<()> {
         Health::Ready => {
             // Forward-only. Nothing in this path can drop anything, regardless of
             // configuration -- see tt_repo_sqlite::migrate.
-            tt_repo_sqlite::migrate::apply(repo.pool())
+            tt_repo_sqlite::migrate::apply(&repo)
                 .await
                 .context("applying migrations")?;
 
@@ -194,7 +194,7 @@ pub async fn bulk_load() -> anyhow::Result<()> {
     if !repo.health().await.is_ready() {
         anyhow::bail!("database unavailable at {}", config.database_url);
     }
-    tt_repo_sqlite::migrate::apply(repo.pool())
+    tt_repo_sqlite::migrate::apply(&repo)
         .await
         .context("applying migrations")?;
 
@@ -436,9 +436,8 @@ async fn health_json(State(state): State<AppState>) -> impl IntoResponse {
 
 pub(crate) fn init_tracing() {
     use tracing_subscriber::EnvFilter;
-    // sqlx logs every statement at INFO, which buries everything else.
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn,tower_http=info"));
+        .unwrap_or_else(|_| EnvFilter::new("info,tower_http=info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 }
 
@@ -462,7 +461,7 @@ mod tests {
     /// A state backed by a migrated in-memory database, for tests that write.
     pub(super) async fn migrated_state() -> AppState {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_repo_sqlite::migrate::apply(&repo)
             .await
             .expect("migrate");
         AppState {
@@ -2064,12 +2063,8 @@ mod flow_tests {
             Some(&sam),
         )
         .await;
-        sqlx::query(
-            "INSERT INTO pick_list_entries (client_record_id, owning_team, event_key, picked_team, \
-             created_at, updated_at) VALUES ('pick-1', 10101, '2026now', 254, 'x', 'x')",
-        )
-        .execute(state.repo.pool())
-        .await
+        state.repo.with(|c| c.execute("INSERT INTO pick_list_entries (client_record_id, owning_team, event_key, picked_team, \
+             created_at, updated_at) VALUES ('pick-1', 10101, '2026now', 254, 'x', 'x')", []))
         .unwrap();
         let pull = |cookie: String, query: String| {
             let state = state.clone();
@@ -2131,9 +2126,9 @@ mod flow_tests {
         );
 
         // A deletion is a change like any other.
-        sqlx::query("DELETE FROM observations")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.execute("DELETE FROM observations", []))
             .unwrap();
         tokio::time::sleep(
             (crate::sync::LAG + chrono::TimeDelta::milliseconds(200))
@@ -2253,13 +2248,16 @@ mod flow_tests {
     async fn the_grid_and_the_scouts_page_listen_for_assignment_changes_from_now_on() {
         // S9. Sam (user 1) is assigned 254 in Q2.
         let (state, sam) = scouting().await;
-        sqlx::query(
-            "INSERT INTO scout_assignments (match_key, team_number, event_key, scouter_id, \
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO scout_assignments (match_key, team_number, event_key, scouter_id, \
              created_at, updated_at) VALUES ('2026now_qm2', 254, '2026now', 1, 'x', 'x')",
-        )
-        .execute(state.repo.pool())
-        .await
-        .unwrap();
+                    [],
+                )
+            })
+            .unwrap();
         let (heads, _) = state.repo.log_heads().await.unwrap();
         assert!(heads > 0, "the insert was logged");
 
@@ -2316,14 +2314,8 @@ mod flow_tests {
         let (state, sam) = scouting().await;
         seed_match(&state, 3, false).await;
         for (number, team) in [(1, 254), (2, 254), (3, 10101)] {
-            sqlx::query(
-                "INSERT INTO scout_assignments (match_key, team_number, event_key, scouter_id, \
-                 created_at, updated_at) VALUES (?, ?, '2026now', 1, 'x', 'x')",
-            )
-            .bind(format!("2026now_qm{number}"))
-            .bind(team)
-            .execute(state.repo.pool())
-            .await
+            state.repo.with(|c| c.execute("INSERT INTO scout_assignments (match_key, team_number, event_key, scouter_id, \
+                 created_at, updated_at) VALUES (?, ?, '2026now', 1, 'x', 'x')", (format!("2026now_qm{number}"), team)))
             .unwrap();
         }
 
@@ -2376,9 +2368,9 @@ mod flow_tests {
         assert!(scout.contains(r#"src="/static/js/agenda.js""#));
 
         // Nothing assigned: an empty list to keep, replacing an older one.
-        sqlx::query("DELETE FROM scout_assignments")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.execute("DELETE FROM scout_assignments", []))
             .unwrap();
         let scout = text(get(&state, "/submission?event=2026now", Some(&sam)).await).await;
         assert!(!scout.contains(r#"id="my-assignments""#));
@@ -2496,9 +2488,9 @@ mod flow_tests {
     }
 
     async fn observations(state: &AppState) -> i64 {
-        sqlx::query_scalar("SELECT COUNT(*) FROM observations")
-            .fetch_one(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.query_row("SELECT COUNT(*) FROM observations", [], |row| row.get(0)))
             .expect("count")
     }
 
@@ -2663,39 +2655,43 @@ mod flow_tests {
             "/submission?event=2026now&match=2026now_qm2&saved=254"
         );
 
-        use sqlx::Row;
-        let row = sqlx::query(
-            "SELECT client_record_id, event_key, alliance, payload, schema_version, \
-                    scouter_id, device_id, submitting_team, review_state \
-             FROM observations",
-        )
-        .fetch_one(state.repo.pool())
-        .await
-        .expect("one row");
-        assert_eq!(row.get::<String, _>("client_record_id"), RECORD_ID);
-        assert_eq!(row.get::<String, _>("event_key"), "2026now");
-        assert_eq!(
-            row.get::<String, _>("alliance"),
-            "red",
-            "read off the match"
+        type Stored = (
+            String,
+            String,
+            String,
+            String,
+            i64,
+            Option<i64>,
+            Option<i64>,
+            Option<i32>,
+            String,
         );
+        let (record_id, event_key, alliance, payload, schema, scouter, device, team, review): Stored =
+            state
+                .repo
+                .with(|c| {
+                    c.query_row(
+                        "SELECT client_record_id, event_key, alliance, payload, schema_version, \
+                                scouter_id, device_id, submitting_team, review_state \
+                         FROM observations",
+                        [],
+                        |row| row.try_into(),
+                    )
+                })
+                .expect("one row");
+        assert_eq!(record_id, RECORD_ID);
+        assert_eq!(event_key, "2026now");
+        assert_eq!(alliance, "red", "read off the match");
         assert_eq!(
-            row.get::<String, _>("payload"),
+            payload,
             r#"{"auto_flower_pollen_pickup":false,"auto_launched":0,"auto_leave":false,"auto_park":false,"fouls_observed":0,"launched":9,"notes":"tippy on the ramp","robot_status":"played","teleop_park":true}"#,
             "untouched counters are zeros and unticked boxes are noes"
         );
-        assert_eq!(row.get::<i64, _>("schema_version"), state.season.version);
-        assert_eq!(row.get::<Option<i64>, _>("scouter_id"), Some(1));
-        assert!(
-            row.get::<Option<i64>, _>("device_id").is_some(),
-            "the tablet"
-        );
-        assert_eq!(
-            row.get::<Option<i32>, _>("submitting_team"),
-            Some(10101),
-            "resolved at write time (L7)"
-        );
-        assert_eq!(row.get::<String, _>("review_state"), "pending");
+        assert_eq!(schema, state.season.version);
+        assert_eq!(scouter, Some(1));
+        assert!(device.is_some(), "the tablet");
+        assert_eq!(team, Some(10101), "resolved at write time (L7)");
+        assert_eq!(review, "pending");
 
         let confirmation = text(get(&state, &next, Some(&cookies)).await).await;
         assert!(confirmation.contains("Saved team 254 in Q2."));
@@ -2878,19 +2874,9 @@ mod flow_tests {
         device: Option<i64>,
     ) {
         let now = chrono::Utc::now().to_rfc3339();
-        sqlx::query(
-            "INSERT INTO scout_assignments \
+        state.repo.with(|c| c.execute("INSERT INTO scout_assignments \
                  (match_key, team_number, event_key, scouter_id, device_id, created_at, updated_at) \
-             VALUES (?, ?, '2026now', ?, ?, ?, ?)",
-        )
-        .bind(format!("2026now_qm{number}"))
-        .bind(team)
-        .bind(scouter)
-        .bind(device)
-        .bind(&now)
-        .bind(&now)
-        .execute(state.repo.pool())
-        .await
+             VALUES (?, ?, '2026now', ?, ?, ?, ?)", (format!("2026now_qm{number}"), team, scouter, device, &now, &now)))
         .expect("assign");
     }
 
@@ -2963,13 +2949,17 @@ mod flow_tests {
     // ── Changing assignments (L2) ───────────────────────────────────────────
 
     async fn stored_assignments(state: &AppState) -> Vec<(String, i32, Option<i64>, Option<i64>)> {
-        sqlx::query_as(
-            "SELECT match_key, team_number, scouter_id, device_id FROM scout_assignments \
+        state
+            .repo
+            .with(|c| {
+                c.prepare(
+                    "SELECT match_key, team_number, scouter_id, device_id FROM scout_assignments \
              ORDER BY match_key, team_number",
-        )
-        .fetch_all(state.repo.pool())
-        .await
-        .expect("assignments")
+                )?
+                .query_map([], |row| row.try_into())?
+                .collect()
+            })
+            .expect("assignments")
     }
 
     /// A second scout, Kim (user 2), who has not been seen.
@@ -3135,9 +3125,14 @@ mod flow_tests {
         let (state, admin) = scouting().await;
         // Team 254 is assigned, then TBA swaps a surrogate into its slot.
         assign(&state, 2, 254, Some(1), None).await;
-        sqlx::query("UPDATE matches SET red2 = 9999 WHERE tba_key = '2026now_qm2'")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "UPDATE matches SET red2 = 9999 WHERE tba_key = '2026now_qm2'",
+                    [],
+                )
+            })
             .expect("reschedule");
         let body = text(get(&state, "/lead-scout/assignments", Some(&admin)).await).await;
         assert!(body.contains("Open the match and save it to drop them."));
@@ -3625,17 +3620,17 @@ mod flow_tests {
         assert!(!nav.contains("Pick List"));
 
         // A coach can, once they have a team -- and sees their own team's list.
-        sqlx::query("UPDATE users SET is_coach = 1 WHERE id = 2")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.execute("UPDATE users SET is_coach = 1 WHERE id = 2", []))
             .expect("promote");
         let body = text(get(&state, "/pick-list?event=2026now", Some(&kim)).await).await;
         assert!(body.contains("Your account has no team, and a pick list belongs to a team."));
         assert!(body.contains(r#"href="/pick-list?event=2026now">Pick List</a>"#));
 
-        sqlx::query("UPDATE users SET team_number = 254 WHERE id = 2")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.execute("UPDATE users SET team_number = 254 WHERE id = 2", []))
             .expect("team");
         let body = text(get(&state, "/pick-list?event=2026now", Some(&kim)).await).await;
         assert!(picked(&body).is_empty(), "team 254's list, not 10101's");
@@ -3649,7 +3644,7 @@ mod flow_tests {
 
     // ── Pick list copies (L14) ──────────────────────────────────────────────
 
-    /// Post a yrs update to the list's document, as a device would.
+    /// Post an update to the list's document, as a device would.
     async fn send_copy(state: &AppState, cookie: &str, update: Vec<u8>) -> Response {
         let req = Request::builder()
             .method("POST")
@@ -3684,7 +3679,7 @@ mod flow_tests {
             response.headers()[header::CONTENT_TYPE],
             "application/octet-stream"
         );
-        let mut tablet = PickDoc::load(&bytes(response).await).expect("a yrs document");
+        let mut tablet = PickDoc::load(&bytes(response).await).expect("a document");
         assert_eq!(tablet.entries().len(), 2);
 
         // ...and, offline, moves 10101 to the top. Meanwhile the coach
@@ -3710,7 +3705,7 @@ mod flow_tests {
         // Sending it again changes nothing; a garbled body is refused.
         offline = bytes(send_copy(&state, &admin, offline).await).await;
         assert_eq!(PickDoc::load(&offline).unwrap().entries(), rows);
-        let response = send_copy(&state, &admin, b"not yrs".to_vec()).await;
+        let response = send_copy(&state, &admin, b"not a list".to_vec()).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         assert_eq!(state.repo.pick_list(10101, "2026now").await.unwrap(), rows);
     }
@@ -3726,9 +3721,14 @@ mod flow_tests {
         assert_eq!(location(&response), "/");
 
         // A coach on another team gets that team's list, which is empty.
-        sqlx::query("UPDATE users SET is_coach = 1, team_number = 254 WHERE id = 2")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "UPDATE users SET is_coach = 1, team_number = 254 WHERE id = 2",
+                    [],
+                )
+            })
             .expect("promote");
         let response = get(&state, "/api/pick-list/doc?event=2026now", Some(&kim)).await;
         let theirs = tt_core::picklist::PickDoc::load(&bytes(response).await).unwrap();
@@ -3909,9 +3909,9 @@ mod flow_tests {
         let (state, admin) = scouting().await;
         let kim = with_kim(&state).await;
         // Kim reviews: make Kim a lead.
-        sqlx::query("UPDATE users SET is_lead_scout = 1 WHERE id = 2")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.execute("UPDATE users SET is_lead_scout = 1 WHERE id = 2", []))
             .expect("promote");
         for (team, id, answers) in [
             (254, RECORD_ID, GOOD_ANSWERS),
@@ -3934,10 +3934,15 @@ mod flow_tests {
     }
 
     async fn review_state(state: &AppState, id: i64) -> (String, Option<String>) {
-        sqlx::query_as("SELECT review_state, review_note FROM observations WHERE id = ?")
-            .bind(id)
-            .fetch_one(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.query_row(
+                    "SELECT review_state, review_note FROM observations WHERE id = ?",
+                    (id,),
+                    |row| row.try_into(),
+                )
+            })
             .expect("row")
     }
 
@@ -4043,9 +4048,14 @@ mod flow_tests {
             .await,
         )
         .expect("session");
-        sqlx::query("UPDATE users SET is_lead_scout = 1 WHERE email = 'lee@example.com'")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "UPDATE users SET is_lead_scout = 1 WHERE email = 'lee@example.com'",
+                    [],
+                )
+            })
             .expect("promote");
         let other = text(get(&state, page, Some(&lee)).await).await;
         assert!(other.contains("<h1>Q2 · Team 254 · Red 2</h1>"), "{other}");
@@ -4055,9 +4065,14 @@ mod flow_tests {
     #[tokio::test]
     async fn notes_saved_without_a_team_are_read_by_nobody() {
         let (state, sam, _) = two_pending().await;
-        sqlx::query("UPDATE observations SET submitting_team = NULL WHERE id = 1")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "UPDATE observations SET submitting_team = NULL WHERE id = 1",
+                    [],
+                )
+            })
             .expect("teamless");
         let body = text(
             get(
@@ -4637,17 +4652,17 @@ mod flow_tests {
         let (state, sam) = ranked().await;
         let hour_ago = (chrono::Utc::now() - chrono::TimeDelta::hours(1))
             .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-        sqlx::query("UPDATE observations SET observed_at = ? WHERE id = 1")
-            .bind(hour_ago)
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "UPDATE observations SET observed_at = ? WHERE id = 1",
+                    (hour_ago,),
+                )
+            })
             .expect("an hour ago");
-        sqlx::query(
-            "UPDATE observations SET payload = json_set(payload, '$.notes', 'Plays DEFENSE well') \
-             WHERE id = 2",
-        )
-        .execute(state.repo.pool())
-        .await
+        state.repo.with(|c| c.execute("UPDATE observations SET payload = json_set(payload, '$.notes', 'Plays DEFENSE well') \
+             WHERE id = 2", []))
         .expect("a second note");
         (state, sam)
     }
@@ -4740,9 +4755,13 @@ mod flow_tests {
                 .await
                 .contains("0 of 2 notes match.")
         );
-        let sam_id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE name = 'Sam'")
-            .fetch_one(state.repo.pool())
-            .await
+        let sam_id: i64 = state
+            .repo
+            .with(|c| {
+                c.query_row("SELECT id FROM users WHERE name = 'Sam'", [], |row| {
+                    row.get(0)
+                })
+            })
             .expect("sam");
         let scout = text(
             get(
@@ -4805,9 +4824,14 @@ mod flow_tests {
     /// each match, 9 pieces in teleop in Q2 and 1 in Q1.
     async fn graphed() -> (AppState, String) {
         let (state, sam) = ranked().await;
-        sqlx::query("UPDATE observations SET match_key = '2026now_qm1' WHERE id = 3")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "UPDATE observations SET match_key = '2026now_qm1' WHERE id = 3",
+                    [],
+                )
+            })
             .expect("into Q1");
         (state, sam)
     }
@@ -5094,14 +5118,10 @@ mod flow_tests {
             .upsert_match(&record, chrono::Utc::now())
             .await
             .expect("match");
-        sqlx::query(
-            "INSERT INTO observations (client_record_id, match_key, team_number, event_key, \
+        state.repo.with(|c| c.execute("INSERT INTO observations (client_record_id, match_key, team_number, event_key, \
              alliance, payload, schema_version, review_state, observed_at, created_at, updated_at) \
              VALUES ('early-1', '2026early_qm7', 254, '2026early', 'red', \
-             '{\"launched\":20}', 1, 'approved', 'x', 'x', 'x')",
-        )
-        .execute(state.repo.pool())
-        .await
+             '{\"launched\":20}', 1, 'approved', 'x', 'x', 'x')", []))
         .expect("an earlier observation");
 
         let page = "/graph?event=2026now&chosen=1&team=254&metric=f.launched";
@@ -5228,17 +5248,22 @@ mod flow_tests {
         )
         .await;
         let coach = session_cookie_from(&response).expect("session");
-        sqlx::query("UPDATE users SET is_coach = 1 WHERE email = 'lee@example.com'")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| {
+                c.execute(
+                    "UPDATE users SET is_coach = 1 WHERE email = 'lee@example.com'",
+                    [],
+                )
+            })
             .expect("promote");
         let body = text(get(&state, "/drive-coach", Some(&coach)).await).await;
         assert!(body.contains("Your account has no team number"));
 
         // A team that is not on this event's schedule.
-        sqlx::query("UPDATE users SET team_number = 9999 WHERE id = 1")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.execute("UPDATE users SET team_number = 9999 WHERE id = 1", []))
             .expect("move team");
         let body = text(get(&state, "/drive-coach?event=2026now", Some(&admin)).await).await;
         assert!(body.contains("Team 9999 is not on the schedule at This Weekend."));
@@ -5761,33 +5786,21 @@ mod flow_tests {
     /// A bundle as a client would push it: one TBA response, `body`, for
     /// `path`, as row `seq` of the log `phone-1`.
     async fn bundle_bytes(dir: &std::path::Path, seq: i64, path: &str, body: &str) -> Vec<u8> {
-        use sqlx::{ConnectOptions, Connection};
         let file = dir.join(format!("bundle-{seq}.sqlite"));
-        let mut conn = sqlx::sqlite::SqliteConnectOptions::new()
-            .filename(&file)
-            .create_if_missing(true)
-            .journal_mode(sqlx::sqlite::SqliteJournalMode::Delete)
-            .connect()
-            .await
-            .unwrap();
-        sqlx::raw_sql(
+        let conn = tt_repo_sqlite::rusqlite::Connection::open(&file).unwrap();
+        conn.execute_batch(
             "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); \
              INSERT INTO meta VALUES ('format', '1'), ('log', 'phone-1'); \
              CREATE TABLE upstream (seq INTEGER PRIMARY KEY, api TEXT NOT NULL, \
                path TEXT NOT NULL, etag TEXT, body TEXT NOT NULL, fetched_at TEXT NOT NULL);",
         )
-        .execute(&mut conn)
-        .await
         .unwrap();
-        sqlx::query("INSERT INTO upstream VALUES (?, 'tba', ?, NULL, ?, ?)")
-            .bind(seq)
-            .bind(path)
-            .bind(body)
-            .bind(chrono::Utc::now().to_rfc3339())
-            .execute(&mut conn)
-            .await
-            .unwrap();
-        conn.close().await.unwrap();
+        conn.execute(
+            "INSERT INTO upstream VALUES (?, 'tba', ?, NULL, ?, ?)",
+            (seq, path, body, chrono::Utc::now().to_rfc3339()),
+        )
+        .unwrap();
+        drop(conn);
         std::fs::read(&file).unwrap()
     }
 
@@ -5822,7 +5835,7 @@ mod flow_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let repo =
             SqliteRepo::connect(&format!("sqlite://{}", dir.join("pi.db").display())).unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let state = AppState {
             repo: Arc::new(repo),
             season: Arc::new(season::current_season().expect("embedded schema")),
@@ -5894,7 +5907,7 @@ mod flow_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let repo =
             SqliteRepo::connect(&format!("sqlite://{}", dir.join("pi.db").display())).unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let state = AppState {
             repo: Arc::new(repo),
             season: Arc::new(season::current_season().expect("embedded schema")),
@@ -6174,9 +6187,9 @@ mod flow_tests {
                 .unwrap()
                 .is_none()
         );
-        let observations: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM observations")
-            .fetch_one(state.repo.pool())
-            .await
+        let observations: i64 = state
+            .repo
+            .with(|c| c.query_row("SELECT COUNT(*) FROM observations", [], |row| row.get(0)))
             .unwrap();
         assert_eq!(observations, 1, "the observation survives");
         // Nobody is left assigned to a robot that is no longer in its match.
@@ -6296,9 +6309,9 @@ mod flow_tests {
                 .unwrap()
                 .is_none()
         );
-        let observations: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM observations")
-            .fetch_one(state.repo.pool())
-            .await
+        let observations: i64 = state
+            .repo
+            .with(|c| c.query_row("SELECT COUNT(*) FROM observations", [], |row| row.get(0)))
             .unwrap();
         assert_eq!(observations, 1, "the observation survives");
     }
@@ -6407,9 +6420,9 @@ mod flow_tests {
         );
 
         // The drive coach for 7842: Q1 with 18664, against 19459 and 21830.
-        sqlx::query("UPDATE users SET team_number = 7842")
-            .execute(state.repo.pool())
-            .await
+        state
+            .repo
+            .with(|c| c.execute("UPDATE users SET team_number = 7842", []))
             .unwrap();
         let coach = text(get(&state, "/drive-coach?event=2026usalatq", Some(&admin)).await).await;
         assert!(coach.contains("<h1>Drive Coach · 7842</h1>"), "{coach}");

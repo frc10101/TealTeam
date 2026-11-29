@@ -57,7 +57,7 @@
     }
   } catch (e) {}
 
-  var form = document.getElementById("scout-form");
+  var form = /** @type {HTMLFormElement} */ (document.getElementById("scout-form"));
   if (!form || !form.dataset.draft) return;
   var key = form.dataset.draft;
 

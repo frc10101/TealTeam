@@ -29,7 +29,7 @@
   var MAGIC = "SQLite format 3\u0000";
 
   function fail(reason, detail) {
-    var e = new Error(detail || reason);
+    var e = /** @type {Error & { reason?: string }} */ (new Error(detail || reason));
     e.reason = reason;
     return e;
   }
@@ -66,7 +66,7 @@
   }
 
   function schema() {
-    var meta = document.querySelector('meta[name="tt-schema"]');
+    var meta = /** @type {HTMLMetaElement} */ (document.querySelector('meta[name="tt-schema"]'));
     return meta ? meta.content : null;
   }
 

@@ -208,7 +208,7 @@ struct Fixture {
 async fn fixture(test: &str) -> Fixture {
     let dir = Dir::new(test);
     let pi = SqliteRepo::connect(&dir.url("pi.db")).unwrap();
-    tt_repo_sqlite::migrate::apply(pi.pool()).await.unwrap();
+    tt_repo_sqlite::migrate::apply(&pi).await.unwrap();
     let (sam, lee, tablet) = seed(&pi).await;
     let snap = snapshot::build(&pi, &Ours).await.expect("snapshot");
 
@@ -603,10 +603,10 @@ async fn a_backup_in_wal_mode_opens_too() {
     // database that says WAL in its header, which memory cannot open as is.
     let dir = Dir::new("wal");
     let pi = SqliteRepo::connect(&dir.url("pi.db")).unwrap();
-    tt_repo_sqlite::migrate::apply(pi.pool()).await.unwrap();
+    tt_repo_sqlite::migrate::apply(&pi).await.unwrap();
     pi.upsert_team(&team(254, "Poofs"), at(0)).await.unwrap();
     // Closing the last connection checkpoints and removes the -wal file.
-    pi.pool().close().await;
+    pi.close();
     let bytes = std::fs::read(dir.0.join("pi.db")).unwrap();
     assert_eq!((bytes[18], bytes[19]), (2, 2), "a WAL file");
 

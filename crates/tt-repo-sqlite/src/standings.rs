@@ -1,92 +1,9 @@
-//! Rankings typed in by hand (I14), written over the synced ones.
-//!
-//! A typed ranking is a snapshot of the audience display, so it replaces the
-//! event's ranking outright rather than merging into it:
-//!
-//! - Each listed team gets its rank, and the ranking score and record if they
-//!   were typed. Its other ranking columns go to NULL, because `synced_at`
-//!   moves to now and would otherwise vouch for numbers from an older sync.
-//! - The OPR columns are left alone. They are not on the display, and the
-//!   freshness they carry is the same trade TBA's partial syncs already make.
-//! - Every team at the event that was not listed loses its rank, so a typed
-//!   top twenty can never leave a stale "5th" beside a new one.
-//!
-//! The next TBA sync overwrites all of it, which is right: TBA is the source
-//! whenever it can be reached.
-
-use chrono::{DateTime, Utc};
-use tt_core::standings::Standing;
-use tt_repo::Result;
+//! Tests of `tt_sql`'s standings queries, run through the server's repo on this
+//! build's schema. The queries themselves are in `tt-sql`.
 
 use crate::SqliteRepo;
-use crate::users::{query_err, to_sql};
-
-impl SqliteRepo {
-    pub(crate) async fn record_standings_impl(
-        &self,
-        event_key: &str,
-        standings: &[Standing],
-        now: DateTime<Utc>,
-    ) -> Result<()> {
-        let ts = to_sql(now);
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|e| query_err("starting standings write", e))?;
-
-        sqlx::query("UPDATE team_event_stats SET rank = NULL WHERE event_key = ?")
-            .bind(event_key)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| query_err("clearing ranks", e))?;
-
-        for s in standings {
-            // With no roster synced, typed teams may not exist yet. The next
-            // roster sync replaces the placeholder name.
-            sqlx::query(
-                "INSERT INTO teams (team_number, name, created_at, updated_at) \
-                 VALUES (?, ?, ?, ?) ON CONFLICT (team_number) DO NOTHING",
-            )
-            .bind(s.team_number)
-            .bind(format!("Team {}", s.team_number))
-            .bind(&ts)
-            .bind(&ts)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| query_err("ensuring ranked team exists", e))?;
-
-            let record = s.record;
-            sqlx::query(
-                "INSERT INTO team_event_stats (team_number, event_key, rank, qual_average, \
-                     wins, losses, ties, matches_played, synced_at) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
-                 ON CONFLICT (team_number, event_key) DO UPDATE SET \
-                    rank = excluded.rank, qual_average = excluded.qual_average, \
-                    wins = excluded.wins, losses = excluded.losses, ties = excluded.ties, \
-                    matches_played = excluded.matches_played, \
-                    avg_match_points = NULL, dq_count = NULL, qual_points = NULL, \
-                    total_points = NULL, synced_at = excluded.synced_at",
-            )
-            .bind(s.team_number)
-            .bind(event_key)
-            .bind(s.rank)
-            .bind(s.ranking_score)
-            .bind(record.map(|r| r.wins))
-            .bind(record.map(|r| r.losses))
-            .bind(record.map(|r| r.ties))
-            .bind(record.map(|r| r.played()))
-            .bind(&ts)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| query_err("storing a typed rank", e))?;
-        }
-
-        tx.commit()
-            .await
-            .map_err(|e| query_err("committing standings", e))
-    }
-}
+use chrono::Utc;
+use tt_core::standings::Standing;
 
 #[cfg(test)]
 mod tests {
@@ -113,7 +30,7 @@ mod tests {
     /// Two events, and teams 254 and 118.
     async fn repo() -> SqliteRepo {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        crate::migrate::apply(repo.pool()).await.expect("migrate");
+        crate::migrate::apply(&repo).await.expect("migrate");
         let now = Utc::now();
         for key in ["2026mabil", "2026nhgrs"] {
             repo.upsert_event(&event(key), now).await.expect("event");
@@ -179,7 +96,7 @@ mod tests {
             },
             standing(2, 254),
         ];
-        repo.record_standings_impl("2026mabil", &typed, now)
+        repo.record_standings("2026mabil", &typed, now)
             .await
             .expect("record");
 
@@ -213,10 +130,10 @@ mod tests {
     #[tokio::test]
     async fn another_events_ranks_are_untouched() {
         let repo = repo().await;
-        repo.record_standings_impl("2026nhgrs", &[standing(1, 254)], Utc::now())
+        repo.record_standings("2026nhgrs", &[standing(1, 254)], Utc::now())
             .await
             .expect("other");
-        repo.record_standings_impl("2026mabil", &[standing(1, 118)], Utc::now())
+        repo.record_standings("2026mabil", &[standing(1, 118)], Utc::now())
             .await
             .expect("this");
 

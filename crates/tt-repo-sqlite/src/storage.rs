@@ -11,9 +11,8 @@
 //! overlay, tmpfs, another OS) is reported as unknown, never as an error.
 
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 
-use sqlx::sqlite::SqliteConnectOptions;
+use crate::Target;
 
 /// What a database file sits on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,14 +68,15 @@ impl Location {
 /// Where `url` puts the database. `None` when the URL does not parse, which
 /// `SqliteRepo::connect` reports in its own words.
 pub fn locate(url: &str) -> Option<Location> {
-    let options = SqliteConnectOptions::from_str(url).ok()?;
-    let file = options.get_filename();
-    if file.as_os_str().is_empty() || file == Path::new(":memory:") || url.contains(":memory:") {
-        return Some(Location {
-            path: None,
-            medium: Medium::Memory,
-        });
-    }
+    let file = match Target::parse(url).ok()? {
+        Target::File(file) => file,
+        Target::Memory => {
+            return Some(Location {
+                path: None,
+                medium: Medium::Memory,
+            });
+        }
+    };
     let path = if file.is_absolute() {
         file.to_path_buf()
     } else {

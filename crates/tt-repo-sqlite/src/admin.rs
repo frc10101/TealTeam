@@ -10,11 +10,12 @@
 //! Every statement below is a `SELECT`. There is no function here, and no
 //! planned one, that writes.
 
-use sqlx::sqlite::SqlitePool;
-use sqlx::{Row, TypeInfo, ValueRef};
+use rusqlite::types::ValueRef;
 use tt_repo::Result;
+use tt_sql::Store;
+use tt_sql::sql::Context;
 
-use crate::users::query_err;
+use crate::SqliteRepo;
 
 /// Never listed, and never queryable by name, however it is asked for: a
 /// session id is a bearer credential good for the rest of its life, and
@@ -54,15 +55,19 @@ pub struct DiagnosticRows {
 /// [`HIDDEN_TABLES`] never appears here, so there is no later step -- not a
 /// crafted `table` parameter, not a table some future migration adds -- that
 /// can surface one: [`rows`] only ever looks a name up in what this returned.
-pub async fn tables(pool: &SqlitePool) -> Result<Vec<DiagnosticTable>> {
-    let names: Vec<String> = sqlx::query_scalar(
+pub async fn tables(repo: &SqliteRepo) -> Result<Vec<DiagnosticTable>> {
+    repo.run(list)
+}
+
+fn list(store: &Store) -> Result<Vec<DiagnosticTable>> {
+    let names: Vec<String> = store.all(
         "SELECT name FROM sqlite_master WHERE type = 'table' \
          AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_%' ESCAPE '\\' \
          ORDER BY name",
-    )
-    .fetch_all(pool)
-    .await
-    .map_err(|e| query_err("listing tables", e))?;
+        [],
+        |row| row.get(0),
+        "listing tables",
+    )?;
 
     let mut out = Vec::with_capacity(names.len());
     for name in names {
@@ -72,12 +77,12 @@ pub async fn tables(pool: &SqlitePool) -> Result<Vec<DiagnosticTable>> {
         // `name` is only ever one `sqlite_master` itself just said exists,
         // never a caller's input, so building SQL from it here cannot inject
         // anything.
-        let row_count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            r#"SELECT COUNT(*) FROM "{name}""#
-        )))
-        .fetch_one(pool)
-        .await
-        .map_err(|e| query_err(&format!("counting {name}"), e))?;
+        let row_count: i64 = store
+            .conn
+            .query_row(&format!(r#"SELECT COUNT(*) FROM "{name}""#), [], |row| {
+                row.get(0)
+            })
+            .ctx(&format!("counting {name}"))?;
         out.push(DiagnosticTable { name, row_count });
     }
     Ok(out)
@@ -87,106 +92,92 @@ pub async fn tables(pool: &SqlitePool) -> Result<Vec<DiagnosticTable>> {
 ///
 /// `Ok(None)` for anything not in [`tables`] -- a hidden table, a typo, or not
 /// a table at all -- rather than building a query from an unchecked name.
-pub async fn rows(pool: &SqlitePool, table: &str, page: i64) -> Result<Option<DiagnosticRows>> {
-    let Some(found) = tables(pool).await?.into_iter().find(|t| t.name == table) else {
-        return Ok(None);
-    };
-    let page = page.max(0);
-    // `?page=` is the admin's to type: a huge one is past the end, not an
-    // overflow.
-    let offset = page.saturating_mul(PAGE_SIZE);
+pub async fn rows(repo: &SqliteRepo, table: &str, page: i64) -> Result<Option<DiagnosticRows>> {
+    repo.run(|store| {
+        let Some(found) = list(store)?.into_iter().find(|t| t.name == table) else {
+            return Ok(None);
+        };
+        let page = page.max(0);
+        // `?page=` is the admin's to type: a huge one is past the end, not an
+        // overflow.
+        let offset = page.saturating_mul(PAGE_SIZE);
 
-    // `table` is only used below once it has matched a name `tables` itself
-    // returned, so it carries no caller-chosen text into the query either.
-    let columns: Vec<String> = sqlx::query(sqlx::AssertSqlSafe(format!(
-        r#"PRAGMA table_info("{table}")"#
-    )))
-    .fetch_all(pool)
-    .await
-    .map_err(|e| query_err(&format!("reading {table}'s columns"), e))?
-    .into_iter()
-    .map(|r| r.get::<String, _>("name"))
-    .collect();
+        // `table` is only used below once it has matched a name `list` itself
+        // returned, so it carries no caller-chosen text into the query either.
+        let what = format!("reading {table}");
+        let mut statement = store
+            .conn
+            .prepare(&format!(
+                r#"SELECT * FROM "{table}" LIMIT {PAGE_SIZE} OFFSET {offset}"#
+            ))
+            .ctx(&what)?;
+        let columns: Vec<String> = statement
+            .column_names()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let masked_rows = statement
+            .query_map([], |row| {
+                columns
+                    .iter()
+                    .enumerate()
+                    .map(|(i, name)| {
+                        let value = cell_to_string(row.get_ref(i)?);
+                        Ok(if MASKED_COLUMNS.contains(&name.as_str()) {
+                            value.map(|_| MASK.to_string())
+                        } else {
+                            value
+                        })
+                    })
+                    .collect()
+            })
+            .and_then(|rows| rows.collect())
+            .ctx(&what)?;
 
-    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
-        r#"SELECT * FROM "{table}" LIMIT {PAGE_SIZE} OFFSET {offset}"#
-    )))
-    .fetch_all(pool)
-    .await
-    .map_err(|e| query_err(&format!("reading {table}"), e))?;
-
-    let masked_rows = fetched
-        .iter()
-        .map(|row| {
-            columns
-                .iter()
-                .enumerate()
-                .map(|(i, name)| {
-                    let value = cell_to_string(row, i);
-                    if MASKED_COLUMNS.contains(&name.as_str()) {
-                        value.map(|_| MASK.to_string())
-                    } else {
-                        value
-                    }
-                })
-                .collect()
-        })
-        .collect();
-
-    Ok(Some(DiagnosticRows {
-        table: found.name,
-        columns,
-        rows: masked_rows,
-        total: found.row_count,
-        page,
-        page_size: PAGE_SIZE,
-    }))
+        Ok(Some(DiagnosticRows {
+            table: found.name,
+            columns,
+            rows: masked_rows,
+            total: found.row_count,
+            page,
+            page_size: PAGE_SIZE,
+        }))
+    })
 }
 
-/// One cell, read without assuming its type ahead of time.
+/// One cell, by the type the value itself has.
 ///
-/// SQLite is dynamically typed per value, not per column, and guessing wrong
-/// has a silent failure mode worth avoiding: decoding a `REAL` as `i64` calls
-/// `sqlite3_value_int64`, which truncates rather than erroring, so a careless
-/// "try `i64` first" would quietly show the wrong number instead of failing
-/// loudly. Checking the value's own type first avoids that.
-fn cell_to_string(row: &sqlx::sqlite::SqliteRow, index: usize) -> Option<String> {
-    let raw = row.try_get_raw(index).ok()?;
-    if raw.is_null() {
-        return None;
-    }
-    match raw.type_info().name() {
-        "INTEGER" => row.try_get::<i64, _>(index).ok().map(|v| v.to_string()),
-        "REAL" => row.try_get::<f64, _>(index).ok().map(|v| v.to_string()),
-        "TEXT" => row.try_get::<String, _>(index).ok(),
-        "BLOB" => row
-            .try_get::<Vec<u8>, _>(index)
-            .ok()
-            .map(|b| format!("<{} bytes>", b.len())),
-        other => Some(format!("<{other}>")),
+/// SQLite is dynamically typed per value, not per column, so the column's
+/// declared type is no guide: asking for an `i64` where a `REAL` is stored
+/// would be a wrong number or an error, depending on the driver.
+fn cell_to_string(value: ValueRef<'_>) -> Option<String> {
+    match value {
+        ValueRef::Null => None,
+        ValueRef::Integer(n) => Some(n.to_string()),
+        ValueRef::Real(x) => Some(x.to_string()),
+        ValueRef::Text(text) => Some(String::from_utf8_lossy(text).into_owned()),
+        ValueRef::Blob(bytes) => Some(format!("<{} bytes>", bytes.len())),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SqliteRepo;
 
-    async fn migrated() -> SqlitePool {
+    async fn migrated() -> SqliteRepo {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        crate::migrate::apply(repo.pool()).await.expect("migrate");
-        repo.pool().clone()
+        crate::migrate::apply(&repo).await.expect("migrate");
+        repo
     }
 
-    async fn insert_user(pool: &SqlitePool, email: &str, name: &str) {
-        sqlx::query(
-            "INSERT INTO users (email, name, password_hash, created_at, updated_at) \
-             VALUES (?, ?, 'argon2-hash', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
-        )
-        .bind(email)
-        .bind(name)
-        .execute(pool)
-        .await
+    async fn insert_user(pool: &SqliteRepo, email: &str, name: &str) {
+        pool.with(|c| {
+            c.execute(
+                "INSERT INTO users (email, name, password_hash, created_at, updated_at) \
+                 VALUES (?, ?, 'argon2-hash', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                [email, name],
+            )
+        })
         .expect("insert user");
     }
 

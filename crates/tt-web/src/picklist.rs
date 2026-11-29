@@ -284,7 +284,7 @@ pub enum Refused {
 }
 
 /// A copy of the list, exchanged (L14): `update`, if any, is merged into the
-/// team's list, and the whole of the list comes back as a yrs document. A
+/// team's list, and the whole of the list comes back as a document. A
 /// copy that was edited offline sends what it did and catches up on what
 /// everyone else did in one round trip, and nothing is lost on either side.
 ///

@@ -156,7 +156,7 @@ fn observation(id: &str, number: i32, writer: i32, scouter: i64) -> NewObservati
 async fn fixture(dir: &Dir, season: &SeasonSchema) -> (SqliteRepo, ClientRepo) {
     let url = format!("sqlite://{}", dir.0.join("pi.db").display());
     let pi = SqliteRepo::connect(&url).unwrap();
-    tt_repo_sqlite::migrate::apply(pi.pool()).await.unwrap();
+    tt_repo_sqlite::migrate::apply(&pi).await.unwrap();
 
     let user = |email: &str, name: &str, team: i32| NewUser {
         email: email.into(),

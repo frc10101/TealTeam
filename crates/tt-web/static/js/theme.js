@@ -30,7 +30,8 @@
   document.addEventListener("DOMContentLoaded", function () { apply(current); });
 
   document.addEventListener("click", function (e) {
-    var button = e.target.closest && e.target.closest("[data-theme-cycle]");
+    var target = /** @type {Element} */ (e.target);
+    var button = target.closest && target.closest("[data-theme-cycle]");
     if (!button) return;
     current = NEXT[current];
     try { localStorage.setItem(KEY, current); } catch (err) { /* this page only */ }

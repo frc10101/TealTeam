@@ -1,161 +1,9 @@
-//! Scout assignments against SQLite (L1, L2).
-//!
-//! The grid's read, and the lead scout's writes: set, distribute, clear.
-
-use chrono::{DateTime, Utc};
-use sqlx::Row;
-use tt_core::assignments::{Assignee, AssigneeKey, Assignment};
-use tt_repo::{Device, NewAssignment, Result};
+//! Tests of `tt_sql`'s assignments queries, run through the server's repo on this
+//! build's schema. The queries themselves are in `tt-sql`.
 
 use crate::SqliteRepo;
-use crate::users::{from_sql, query_err, to_sql};
-
-fn assignment_from_row(row: &sqlx::sqlite::SqliteRow) -> Option<Assignment> {
-    let scout = row
-        .get::<Option<i64>, _>("scouter_id")
-        .map(|id| Assignee::Scout {
-            id,
-            name: row.get("scouter_name"),
-        });
-    // The display name falls back to a UUID prefix exactly as it does in the
-    // device list, so a tablet reads the same on the grid as everywhere else.
-    let device = || {
-        let id = row.get::<Option<i64>, _>("device_id")?;
-        let device = Device {
-            id,
-            device_uuid: row.get("device_uuid"),
-            name: row.get("device_name"),
-            team_number: None,
-            last_seen_at: row
-                .get::<Option<String>, _>("last_seen_at")
-                .as_deref()
-                .and_then(from_sql),
-            last_user_id: None,
-            clock_offset_ms: None,
-        };
-        Some(Assignee::Device {
-            id,
-            name: device.display_name(),
-        })
-    };
-
-    Some(Assignment {
-        match_key: row.get("match_key"),
-        team_number: row.get("team_number"),
-        // The schema's CHECK guarantees one of the two; a row with neither is
-        // skipped rather than invented an assignee.
-        assignee: scout.or_else(device)?,
-    })
-}
-
-impl SqliteRepo {
-    pub(crate) async fn event_assignments_impl(&self, event_key: &str) -> Result<Vec<Assignment>> {
-        let rows = sqlx::query(
-            "SELECT a.match_key, a.team_number, \
-                    a.scouter_id, u.name AS scouter_name, \
-                    a.device_id, d.device_uuid, d.name AS device_name, d.last_seen_at \
-             FROM scout_assignments a \
-             LEFT JOIN users u ON u.id = a.scouter_id \
-             LEFT JOIN devices d ON d.id = a.device_id \
-             WHERE a.event_key = ? \
-             ORDER BY a.match_key, a.team_number",
-        )
-        .bind(event_key)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| query_err("listing assignments", e))?;
-        Ok(rows.iter().filter_map(assignment_from_row).collect())
-    }
-
-    pub(crate) async fn set_assignments_impl(
-        &self,
-        assignments: &[NewAssignment],
-        assigned_by: i64,
-        now: DateTime<Utc>,
-    ) -> Result<()> {
-        let ts = to_sql(now);
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|e| query_err("starting assignment write", e))?;
-
-        for a in assignments {
-            // As for observations: the schedule names robots before the roster
-            // sync creates them, and the row references `teams`. The next
-            // roster sync replaces the placeholder name.
-            sqlx::query(
-                "INSERT INTO teams (team_number, name, created_at, updated_at) \
-                 VALUES (?, ?, ?, ?) ON CONFLICT (team_number) DO NOTHING",
-            )
-            .bind(a.team_number)
-            .bind(format!("Team {}", a.team_number))
-            .bind(&ts)
-            .bind(&ts)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| query_err("ensuring assigned team exists", e))?;
-
-            // Exactly one of the two, always: replacing a scout with a tablet
-            // must clear the scout, or the row would name both.
-            let (scouter, device) = match a.assignee {
-                AssigneeKey::Scout(id) => (Some(id), None),
-                AssigneeKey::Device(id) => (None, Some(id)),
-            };
-            sqlx::query(
-                "INSERT INTO scout_assignments (match_key, team_number, event_key, scouter_id, \
-                     device_id, assigned_by, created_at, updated_at) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
-                 ON CONFLICT (match_key, team_number) DO UPDATE SET \
-                    scouter_id  = excluded.scouter_id, \
-                    device_id   = excluded.device_id, \
-                    assigned_by = excluded.assigned_by, \
-                    updated_at  = excluded.updated_at",
-            )
-            .bind(&a.match_key)
-            .bind(a.team_number)
-            .bind(&a.event_key)
-            .bind(scouter)
-            .bind(device)
-            .bind(assigned_by)
-            .bind(&ts)
-            .bind(&ts)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| query_err("assigning a robot", e))?;
-        }
-
-        tx.commit()
-            .await
-            .map_err(|e| query_err("committing assignments", e))
-    }
-
-    pub(crate) async fn unassign_impl(&self, match_key: &str, team_number: i32) -> Result<()> {
-        sqlx::query("DELETE FROM scout_assignments WHERE match_key = ? AND team_number = ?")
-            .bind(match_key)
-            .bind(team_number)
-            .execute(&self.pool)
-            .await
-            .map_err(|e| query_err("removing an assignment", e))?;
-        Ok(())
-    }
-
-    pub(crate) async fn clear_assignments_impl(
-        &self,
-        event_key: &str,
-        match_key: Option<&str>,
-    ) -> Result<u64> {
-        let done = sqlx::query(
-            "DELETE FROM scout_assignments WHERE event_key = ? AND (?2 IS NULL OR match_key = ?2)",
-        )
-        .bind(event_key)
-        .bind(match_key)
-        .execute(&self.pool)
-        .await
-        .map_err(|e| query_err("clearing assignments", e))?;
-        Ok(done.rows_affected())
-    }
-}
+use tt_core::assignments::{Assignee, AssigneeKey, Assignment};
+use tt_repo::NewAssignment;
 
 #[cfg(test)]
 mod tests {
@@ -185,7 +33,7 @@ mod tests {
     /// one of them named.
     async fn repo() -> SqliteRepo {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        crate::migrate::apply(repo.pool()).await.expect("migrate");
+        crate::migrate::apply(&repo).await.expect("migrate");
         let now = Utc::now();
 
         for key in ["2026mabil", "2026nhgrs"] {
@@ -263,21 +111,10 @@ mod tests {
         scouter: Option<i64>,
         device: Option<i64>,
     ) {
-        let now = crate::users::to_sql(Utc::now());
-        sqlx::query(
-            "INSERT INTO scout_assignments \
+        let now = tt_sql::sql::to_sql(Utc::now());
+        repo.with(|c| c.execute("INSERT INTO scout_assignments \
                  (match_key, team_number, event_key, scouter_id, device_id, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(format!("{event_key}_qm1"))
-        .bind(team)
-        .bind(event_key)
-        .bind(scouter)
-        .bind(device)
-        .bind(&now)
-        .bind(&now)
-        .execute(repo.pool())
-        .await
+             VALUES (?, ?, ?, ?, ?, ?, ?)", (format!("{event_key}_qm1"), team, event_key, scouter, device, &now, &now)))
         .expect("assign");
     }
 
@@ -360,9 +197,12 @@ mod tests {
         let found = repo.event_assignments("2026mabil").await.expect("list");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].assignee.key(), AssigneeKey::Device(1));
-        let scouter: Option<i64> = sqlx::query_scalar("SELECT scouter_id FROM scout_assignments")
-            .fetch_one(repo.pool())
-            .await
+        let scouter: Option<i64> = repo
+            .with(|c| {
+                c.query_row("SELECT scouter_id FROM scout_assignments", [], |row| {
+                    row.get(0)
+                })
+            })
             .expect("row");
         assert_eq!(
             scouter, None,

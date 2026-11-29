@@ -1,314 +1,10 @@
-//! Scouting observations against SQLite (U4).
-//!
-//! Only the write path and what the scouting form needs to read. The review
-//! queue (L8-L10) reads this table too, and adds its own queries here.
-
-use chrono::{DateTime, Utc};
-use sqlx::Row;
-use tt_core::assignments::Sighting;
-use tt_core::review::{Decision, ReviewState};
-use tt_core::season::{parse_payload, payload_to_json};
-use tt_repo::{NewObservation, Recorded, RepoError, Result, StoredObservation};
+//! Tests of `tt_sql`'s observations queries, run through the server's repo on this
+//! build's schema. The queries themselves are in `tt-sql`.
 
 use crate::SqliteRepo;
-use crate::users::{from_sql, is_unique_violation, query_err, to_sql};
-
-fn stored_from_row(row: &sqlx::sqlite::SqliteRow) -> StoredObservation {
-    let ts = |column: &str| {
-        row.get::<Option<String>, _>(column)
-            .as_deref()
-            .and_then(from_sql)
-    };
-    let id: i64 = row.get("id");
-    StoredObservation {
-        id,
-        match_key: row.get("match_key"),
-        event_key: row.get("event_key"),
-        team_number: row.get("team_number"),
-        alliance: row.get("alliance"),
-        payload: parse_payload(&row.get::<String, _>("payload")).unwrap_or_else(|e| {
-            tracing::warn!("observation {id} has an unreadable payload: {e}");
-            Default::default()
-        }),
-        schema_version: row.get("schema_version"),
-        scouter_id: row.get("scouter_id"),
-        scouter_name: row.get("scouter_name"),
-        submitting_team: row.get("submitting_team"),
-        // The CHECK constraint allows nothing else; pending is the safe reading.
-        review_state: ReviewState::parse(&row.get::<String, _>("review_state"))
-            .unwrap_or(ReviewState::Pending),
-        review_note: row.get("review_note"),
-        reviewer_name: row.get("reviewer_name"),
-        reviewed_at: ts("reviewed_at"),
-        observed_at: ts("observed_at"),
-        created_at: ts("created_at"),
-    }
-}
-
-impl SqliteRepo {
-    pub(crate) async fn record_observation_impl(
-        &self,
-        observation: &NewObservation,
-        now: DateTime<Utc>,
-    ) -> Result<Recorded> {
-        let ts = to_sql(now);
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|e| query_err("starting observation write", e))?;
-
-        // Match slots are plain team numbers, but observations reference
-        // `teams`, and the TBA schedule routinely lists robots before the FIRST
-        // roster sync has created them. A placeholder row satisfies the key; the
-        // next roster sync overwrites its name, because upsert_team replaces it.
-        sqlx::query(
-            "INSERT INTO teams (team_number, name, created_at, updated_at) VALUES (?, ?, ?, ?) \
-             ON CONFLICT (team_number) DO NOTHING",
-        )
-        .bind(observation.team_number)
-        .bind(format!("Team {}", observation.team_number))
-        .bind(&ts)
-        .bind(&ts)
-        .execute(&mut *tx)
-        .await
-        .map_err(|e| query_err("ensuring observed team exists", e))?;
-
-        // DO NOTHING covers only client_record_id. Any other unique violation
-        // -- the per-scout coverage index -- still fails, and is reported as a
-        // conflict below.
-        let inserted = sqlx::query(
-            "INSERT INTO observations (client_record_id, match_key, team_number, event_key, \
-                 alliance, payload, schema_version, scouter_id, device_id, submitting_team, \
-                 observed_at, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
-             ON CONFLICT (client_record_id) DO NOTHING \
-             RETURNING id",
-        )
-        .bind(&observation.client_record_id)
-        .bind(&observation.match_key)
-        .bind(observation.team_number)
-        .bind(&observation.event_key)
-        .bind(observation.alliance)
-        .bind(payload_to_json(&observation.payload))
-        .bind(observation.schema_version)
-        .bind(observation.scouter_id)
-        .bind(observation.device_id)
-        .bind(observation.submitting_team)
-        .bind(to_sql(observation.observed_at))
-        .bind(&ts)
-        .bind(&ts)
-        .fetch_optional(&mut *tx)
-        .await;
-
-        let recorded = match inserted {
-            Ok(Some(row)) => Recorded::Created(row.get("id")),
-            Ok(None) => {
-                let id =
-                    sqlx::query_scalar("SELECT id FROM observations WHERE client_record_id = ?")
-                        .bind(&observation.client_record_id)
-                        .fetch_one(&mut *tx)
-                        .await
-                        .map_err(|e| query_err("loading duplicate observation", e))?;
-                Recorded::Duplicate(id)
-            }
-            Err(e) if is_unique_violation(&e) => {
-                return Err(RepoError::Conflict {
-                    what: "An observation of this robot in this match by this scout",
-                });
-            }
-            Err(e) => return Err(query_err("recording observation", e)),
-        };
-
-        tx.commit()
-            .await
-            .map_err(|e| query_err("committing observation", e))?;
-        Ok(recorded)
-    }
-
-    pub(crate) async fn observed_teams_impl(
-        &self,
-        match_key: &str,
-        scouter_id: i64,
-    ) -> Result<Vec<i32>> {
-        sqlx::query_scalar(
-            "SELECT team_number FROM observations \
-             WHERE match_key = ? AND scouter_id = ? AND review_state <> 'declined' \
-             ORDER BY team_number",
-        )
-        .bind(match_key)
-        .bind(scouter_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| query_err("listing observed teams", e))
-    }
-
-    pub(crate) async fn recorded_by_impl(
-        &self,
-        event_key: &str,
-        scouter_id: i64,
-    ) -> Result<Vec<(String, i32)>> {
-        sqlx::query_as(
-            "SELECT match_key, team_number FROM observations \
-             WHERE event_key = ? AND scouter_id = ? AND review_state <> 'declined' \
-             ORDER BY match_key, team_number",
-        )
-        .bind(event_key)
-        .bind(scouter_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| query_err("listing recorded robots", e))
-    }
-
-    /// An event's observations in one review state, oldest first.
-    pub(crate) async fn observations_in_state_impl(
-        &self,
-        event_key: &str,
-        state: ReviewState,
-    ) -> Result<Vec<StoredObservation>> {
-        let rows = sqlx::query(
-            "SELECT o.*, s.name AS scouter_name, r.name AS reviewer_name \
-             FROM observations o \
-             LEFT JOIN users s ON s.id = o.scouter_id \
-             LEFT JOIN users r ON r.id = o.reviewed_by \
-             WHERE o.event_key = ? AND o.review_state = ? \
-             ORDER BY o.created_at, o.id",
-        )
-        .bind(event_key)
-        .bind(state.as_str())
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| query_err("listing observations", e))?;
-        Ok(rows.iter().map(stored_from_row).collect())
-    }
-
-    pub(crate) async fn observation_impl(&self, id: i64) -> Result<Option<StoredObservation>> {
-        let row = sqlx::query(
-            "SELECT o.*, s.name AS scouter_name, r.name AS reviewer_name \
-             FROM observations o \
-             LEFT JOIN users s ON s.id = o.scouter_id \
-             LEFT JOIN users r ON r.id = o.reviewed_by \
-             WHERE o.id = ?",
-        )
-        .bind(id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| query_err("loading observation", e))?;
-        Ok(row.as_ref().map(stored_from_row))
-    }
-
-    pub(crate) async fn review_observation_impl(
-        &self,
-        id: i64,
-        decision: &Decision,
-        reviewer_id: i64,
-        now: DateTime<Utc>,
-    ) -> Result<bool> {
-        let note = match decision {
-            Decision::Approve => None,
-            Decision::Decline(reason) => Some(reason.as_str()),
-        };
-        let ts = to_sql(now);
-        // One statement, guarded on the state: two leads pressing at once
-        // cannot both review it, and the second learns so from the count.
-        let done = sqlx::query(
-            "UPDATE observations SET \
-                review_state = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?, \
-                updated_at = ?, \
-                submitting_team = COALESCE(submitting_team, \
-                    (SELECT team_number FROM users WHERE id = observations.scouter_id)) \
-             WHERE id = ? AND review_state = 'pending'",
-        )
-        .bind(decision.state().as_str())
-        .bind(note)
-        .bind(reviewer_id)
-        .bind(&ts)
-        .bind(&ts)
-        .bind(id)
-        .execute(&self.pool)
-        .await
-        .map_err(|e| query_err("reviewing observation", e))?;
-        Ok(done.rows_affected() == 1)
-    }
-
-    pub(crate) async fn reopen_observation_impl(
-        &self,
-        id: i64,
-        reopener_id: i64,
-        now: DateTime<Utc>,
-    ) -> Result<bool> {
-        let ts = to_sql(now);
-        // Guarded like a review: a second undo changes nothing. A declined
-        // row the scout has since recorded again stays declined -- the new
-        // record answered it, and the coverage index allows only one.
-        let done = sqlx::query(
-            "UPDATE observations SET \
-                review_state = 'pending', review_note = NULL, reviewed_by = ?, \
-                reviewed_at = ?, updated_at = ? \
-             WHERE id = ? AND review_state <> 'pending' \
-               AND NOT EXISTS (SELECT 1 FROM observations again \
-                   WHERE again.match_key = observations.match_key \
-                     AND again.team_number = observations.team_number \
-                     AND again.scouter_id = observations.scouter_id \
-                     AND again.id <> observations.id AND again.review_state <> 'declined')",
-        )
-        .bind(reopener_id)
-        .bind(&ts)
-        .bind(&ts)
-        .bind(id)
-        .execute(&self.pool)
-        .await
-        .map_err(|e| query_err("reopening observation", e))?;
-        Ok(done.rows_affected() == 1)
-    }
-
-    pub(crate) async fn declined_for_impl(
-        &self,
-        event_key: &str,
-        scouter_id: i64,
-    ) -> Result<Vec<StoredObservation>> {
-        let rows = sqlx::query(
-            "SELECT o.*, s.name AS scouter_name, r.name AS reviewer_name \
-             FROM observations o \
-             LEFT JOIN users s ON s.id = o.scouter_id \
-             LEFT JOIN users r ON r.id = o.reviewed_by \
-             WHERE o.event_key = ? AND o.scouter_id = ? AND o.review_state = 'declined' \
-               AND NOT EXISTS (SELECT 1 FROM observations again \
-                   WHERE again.match_key = o.match_key AND again.team_number = o.team_number \
-                     AND again.scouter_id = o.scouter_id AND again.review_state <> 'declined') \
-             ORDER BY o.reviewed_at DESC, o.id DESC",
-        )
-        .bind(event_key)
-        .bind(scouter_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| query_err("listing declined observations", e))?;
-        Ok(rows.iter().map(stored_from_row).collect())
-    }
-
-    pub(crate) async fn event_sightings_impl(&self, event_key: &str) -> Result<Vec<Sighting>> {
-        let rows = sqlx::query(
-            "SELECT match_key, team_number, scouter_id, device_id, \
-                    review_state = 'approved' AS approved FROM observations \
-             WHERE event_key = ? AND review_state <> 'declined' \
-             ORDER BY match_key, team_number, id",
-        )
-        .bind(event_key)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| query_err("listing sightings", e))?;
-        Ok(rows
-            .iter()
-            .map(|row| Sighting {
-                match_key: row.get("match_key"),
-                team_number: row.get("team_number"),
-                scouter_id: row.get("scouter_id"),
-                device_id: row.get("device_id"),
-                approved: row.get("approved"),
-            })
-            .collect())
-    }
-}
+use chrono::Utc;
+use tt_core::review::{Decision, ReviewState};
+use tt_repo::{NewObservation, Recorded, RepoError};
 
 #[cfg(test)]
 mod tests {
@@ -325,7 +21,7 @@ mod tests {
     /// 10101 and 254 are on a synced roster.
     async fn repo() -> SqliteRepo {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        crate::migrate::apply(repo.pool()).await.expect("migrate");
+        crate::migrate::apply(&repo).await.expect("migrate");
         let now = Utc::now();
 
         repo.upsert_event(
@@ -419,9 +115,7 @@ mod tests {
     }
 
     async fn count(repo: &SqliteRepo) -> i64 {
-        sqlx::query_scalar("SELECT COUNT(*) FROM observations")
-            .fetch_one(repo.pool())
-            .await
+        repo.with(|c| c.query_row("SELECT COUNT(*) FROM observations", [], |row| row.get(0)))
             .expect("count")
     }
 
@@ -436,19 +130,21 @@ mod tests {
             panic!("expected a new row, got {recorded:?}");
         };
 
-        let row = sqlx::query(
-            "SELECT review_state, payload, schema_version, alliance, submitting_team \
-             FROM observations WHERE id = ?",
-        )
-        .bind(id)
-        .fetch_one(repo.pool())
-        .await
-        .expect("row");
-        assert_eq!(row.get::<String, _>("review_state"), "pending");
-        assert_eq!(row.get::<String, _>("payload"), r#"{"launched":9}"#);
-        assert_eq!(row.get::<i64, _>("schema_version"), 1);
-        assert_eq!(row.get::<String, _>("alliance"), "red");
-        assert_eq!(row.get::<Option<i32>, _>("submitting_team"), Some(10101));
+        let row: (String, String, i64, String, Option<i32>) = repo
+            .with(|c| {
+                c.query_row(
+                    "SELECT review_state, payload, schema_version, alliance, submitting_team \
+                     FROM observations WHERE id = ?",
+                    [id],
+                    |row| row.try_into(),
+                )
+            })
+            .expect("row");
+        assert_eq!(row.0, "pending");
+        assert_eq!(row.1, r#"{"launched":9}"#);
+        assert_eq!(row.2, 1);
+        assert_eq!(row.3, "red");
+        assert_eq!(row.4, Some(10101));
     }
 
     #[tokio::test]
@@ -510,9 +206,7 @@ mod tests {
         repo.record_observation(&observation(1, 254), Utc::now())
             .await
             .expect("first");
-        sqlx::query("UPDATE observations SET review_state = 'declined'")
-            .execute(repo.pool())
-            .await
+        repo.with(|c| c.execute("UPDATE observations SET review_state = 'declined'", []))
             .expect("decline");
 
         assert!(repo.observed_teams(MATCH, 1).await.unwrap().is_empty());
@@ -608,10 +302,13 @@ mod tests {
         repo.record_observation(&declined, Utc::now())
             .await
             .expect("record");
-        sqlx::query("UPDATE observations SET review_state = 'declined' WHERE team_number = 1")
-            .execute(repo.pool())
-            .await
-            .expect("decline");
+        repo.with(|c| {
+            c.execute(
+                "UPDATE observations SET review_state = 'declined' WHERE team_number = 1",
+                [],
+            )
+        })
+        .expect("decline");
         let Recorded::Created(id) = repo
             .record_observation(&observation(3, 2), Utc::now())
             .await
@@ -773,13 +470,16 @@ mod tests {
         );
 
         // The change log replicates the undo, and still holds the decline.
-        let states: Vec<String> = sqlx::query_scalar(
-            "SELECT json_extract(payload, '$.review_state') FROM changes \
+        let states: Vec<String> = repo
+            .with(|c| {
+                c.prepare(
+                    "SELECT json_extract(payload, '$.review_state') FROM changes \
              WHERE entity = 'observation' ORDER BY seq",
-        )
-        .fetch_all(&repo.pool)
-        .await
-        .unwrap();
+                )?
+                .query_map([], |row| row.get(0))?
+                .collect()
+            })
+            .unwrap();
         assert_eq!(states, ["pending", "declined", "pending"]);
 
         // Declined, then recorded again: the new record is the one to review.

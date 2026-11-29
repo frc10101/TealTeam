@@ -33,7 +33,7 @@ pub async fn page(state: &AppState, nav: Nav, table: Option<&str>, page: Option<
         selected: None,
     };
 
-    let listed = match tt_repo_sqlite::admin::tables(state.repo.pool()).await {
+    let listed = match tt_repo_sqlite::admin::tables(&state.repo).await {
         Ok(listed) => listed,
         Err(e) => {
             warn!("listing diagnostic tables: {e}");
@@ -55,7 +55,7 @@ pub async fn page(state: &AppState, nav: Nav, table: Option<&str>, page: Option<
         return out;
     };
     let requested_page = page.unwrap_or(0).max(0);
-    match tt_repo_sqlite::admin::rows(state.repo.pool(), table, requested_page).await {
+    match tt_repo_sqlite::admin::rows(&state.repo, table, requested_page).await {
         Ok(Some(view)) => {
             let rows = view
                 .rows

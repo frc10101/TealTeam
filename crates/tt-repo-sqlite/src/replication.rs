@@ -34,7 +34,7 @@ pub const FROM_UPSTREAM: &[&str] = &[
 ///
 /// The pick list documents (L14) do reach clients, but not as rows: a lead's
 /// copy is exchanged whole through `/api/pick-list/doc`, which checks whose
-/// list it is, since a yrs update is merged, not replayed. Their rows, in
+/// list it is, since an update to one is merged, not replayed. Their rows, in
 /// `pick_list_entries`, replicate as usual.
 ///
 /// Handoff scans (T1) are the audit trail of which lead scanned a tablet's
@@ -63,14 +63,10 @@ mod tests {
     #[tokio::test]
     async fn every_table_is_classified_and_only_the_replicated_ones_feed_changes() {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        crate::migrate::apply(repo.pool()).await.expect("migrate");
+        crate::migrate::apply(&repo).await.expect("migrate");
 
-        let tables: BTreeSet<String> = sqlx::query_scalar(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' \
-             AND name NOT LIKE '\\_%' ESCAPE '\\'",
-        )
-        .fetch_all(repo.pool())
-        .await
+        let tables: BTreeSet<String> = repo.with(|c| c.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' \
+             AND name NOT LIKE '\\_%' ESCAPE '\\'")?.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>())
         .unwrap()
         .into_iter()
         .collect();
@@ -86,15 +82,18 @@ mod tests {
             assert!(tables.contains(name), "{name} is listed but does not exist");
         }
 
-        let fed: BTreeSet<String> = sqlx::query_scalar(
-            "SELECT DISTINCT tbl_name FROM sqlite_master \
+        let fed: BTreeSet<String> = repo
+            .with(|c| {
+                c.prepare(
+                    "SELECT DISTINCT tbl_name FROM sqlite_master \
              WHERE type = 'trigger' AND sql LIKE '%INSERT INTO changes%'",
-        )
-        .fetch_all(repo.pool())
-        .await
-        .unwrap()
-        .into_iter()
-        .collect();
+                )?
+                .query_map([], |row| row.get(0))?
+                .collect::<rusqlite::Result<Vec<String>>>()
+            })
+            .unwrap()
+            .into_iter()
+            .collect();
         let replicated: BTreeSet<String> = REPLICATED.iter().map(|t| t.to_string()).collect();
         assert_eq!(
             fed, replicated,

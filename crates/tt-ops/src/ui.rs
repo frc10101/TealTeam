@@ -990,7 +990,6 @@ mod tests {
         out
     }
 
-    // The lazy sqlx pool wants a runtime even to be made.
     #[tokio::test]
     async fn every_tab_draws_with_an_empty_database() {
         let mut app = app();
@@ -1007,7 +1006,6 @@ mod tests {
         assert!(text.contains("Restart the server") || text.contains("Start the server"));
     }
 
-    // The lazy sqlx pool wants a runtime even to be made.
     #[tokio::test]
     async fn the_logs_tab_shows_held_lines_and_filters() {
         let mut app = app();
@@ -1021,7 +1019,6 @@ mod tests {
         assert!(!text.contains("listening"));
     }
 
-    // The lazy sqlx pool wants a runtime even to be made.
     #[tokio::test]
     async fn modals_draw_over_the_page() {
         let mut app = app();

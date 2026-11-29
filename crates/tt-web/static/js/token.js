@@ -115,7 +115,7 @@
   };
 
   document.addEventListener("submit", function (event) {
-    var action = event.target.getAttribute("action") || "";
+    var action = /** @type {Element} */ (event.target).getAttribute("action") || "";
     if (action.indexOf("/api/auth/logout") === 0 || action.indexOf("/api/auth/login") === 0) remove();
   });
 

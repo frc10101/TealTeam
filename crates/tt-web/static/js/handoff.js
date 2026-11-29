@@ -22,12 +22,13 @@
 (function () {
   "use strict";
 
-  var panel = document.querySelector("[data-handoff]");
+  var panel = /** @type {HTMLDetailsElement} */ (document.querySelector("[data-handoff]"));
   if (!panel || !window.ttQr || !window.ttScan || !window.ttToken || !window.ttHmac) return;
 
   var PREFIX = "tt-draft:v1:";
   var SHOWN = "tt-handoff:v1:";
   var SHOW_MS = 600;
+  /** @returns {HTMLElement} */
   var $ = function (name) {
     return panel.querySelector("[data-handoff-" + name + "]");
   };
@@ -39,8 +40,8 @@
   var framesBox = $("frames");
   var part = $("part");
   var pauseButton = $("pause");
-  var video = $("video");
-  var photoInput = $("photo");
+  var video = /** @type {HTMLVideoElement} */ ($("video"));
+  var photoInput = /** @type {HTMLInputElement} */ ($("photo"));
   var status = $("status");
 
   var cycling = null;

@@ -264,7 +264,7 @@ mod tests {
 
     async fn repo() -> Arc<SqliteRepo> {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_repo_sqlite::migrate::apply(&repo)
             .await
             .expect("migrate");
         Arc::new(repo)

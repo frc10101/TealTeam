@@ -163,7 +163,7 @@
   // push of the outbox, and the file if the new build refuses it. A sync
   // still under way at the cap carries on in the worker, and what it did not
   // send is still in the copy after the reload.
-  document.addEventListener("tt:before-update", function (event) {
+  document.addEventListener("tt:before-update", function (/** @type {CustomEvent} */ event) {
     if (!event.detail || !event.detail.waitFor) return;
     if (stream) {
       stream.close();

@@ -10,7 +10,7 @@
     var input = counter.querySelector("input");
     if (!input) return;
 
-    counter.querySelectorAll("[data-step]").forEach(function (button) {
+    counter.querySelectorAll("[data-step]").forEach(function (/** @type {HTMLElement} */ button) {
       button.hidden = false;
       button.addEventListener("click", function () {
         var min = Number(input.min);

@@ -10,7 +10,7 @@
   }
 
   var here = section(location.pathname);
-  document.querySelectorAll(".nav-links a").forEach(function (link) {
+  document.querySelectorAll(".nav-links a").forEach(function (/** @type {HTMLAnchorElement} */ link) {
     if (section(link.pathname) === here) link.setAttribute("aria-current", "page");
   });
 })();

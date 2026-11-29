@@ -17,7 +17,7 @@ jobs:
   #
   # This is the most important job in the file and the cheapest. tt-core and
   # tt-templates must compile to wasm32-unknown-unknown, which they can only do
-  # while they stay free of sqlx, axum, tokio's net/fs features, reqwest, and
+  # while they stay free of rusqlite, axum, tokio's net/fs features, reqwest, and
   # chrono's "clock" feature.
   #
   # That is not a hypothetical constraint. The retired Rust implementation put
@@ -54,8 +54,9 @@ jobs:
       - name: Build the upstream clients for wasm32
         run: cargo build -p tt-upstream --target wasm32-unknown-unknown --locked
 
-      # The browser's repo (C4), on its own for the same reason. Its SQLite
-      # is C that sqlite-wasm-rs compiles with clang, which the runner has.
+      # The browser's repo (C4), on its own for the same reason, and with it
+      # tt-sql, the queries the server runs too. Its SQLite is C that
+      # sqlite-wasm-rs compiles with clang, which the runner has.
       - name: Build the browser repo for wasm32
         run: cargo build -p tt-client --target wasm32-unknown-unknown --locked
 
@@ -86,6 +87,10 @@ jobs:
       - name: Formatting
         run: cargo fmt --all --check
 
+      # The browser's scripts, read by TypeScript and served as written.
+      - name: Scripts type-check
+        run: deploy/check-js.sh
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked
 
@@ -96,3 +101,49 @@ jobs:
       # names the problem when it happens.
       - name: Lockfile is current
         run: cargo metadata --format-version 1 --locked > /dev/null
+
+  # ---------------------------------------------------------------------------
+  # The app in a real browser.
+  #
+  # The offline path -- the service worker, the wasm client, the device's
+  # copy, the outbox -- is the part of this system the Rust tests cannot
+  # reach: it only exists once a browser has loaded it. These tests start the
+  # server, drive headless Chromium over the DevTools protocol, stop the
+  # server under it, and check what the scout would see.
+  #
+  # If this fails: the log has every FAIL line. Run the one test at your desk
+  # with `crates/tt-web/tests/browser/run-all.sh <name>`.
+  # ---------------------------------------------------------------------------
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: browser
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/wasm-bindgen-0.2.127
+          key: wasm-bindgen-cli-0.2.127-${{ runner.os }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # The runner image has Chrome; the sqlite3 shell seeds the tests' data.
+      - name: Install the sqlite3 shell
+        run: command -v sqlite3 || (sudo apt-get update && sudo apt-get install -y sqlite3)
+
+      # A runner has no user namespaces for Chromium's sandbox.
+      - name: Browser tests
+        run: crates/tt-web/tests/browser/run-all.sh
+        env:
+          TT_CHROMIUM_FLAGS: --no-sandbox

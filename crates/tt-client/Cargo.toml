@@ -15,6 +15,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 tt-core = { workspace = true }
 tt-repo = { workspace = true }
+# Every query (the same ones the server runs), and rusqlite with them.
+tt-sql = { workspace = true }
 tt-pages = { workspace = true }
 tt-templates = { workspace = true }
 # The FIRST and TBA clients (S4), for fetching with the device's own signal
@@ -24,13 +26,11 @@ tt-upstream = { workspace = true }
 form_urlencoded = { workspace = true }
 # Formatting the server's timestamps; not "clock": the caller passes `now`.
 chrono = { workspace = true, features = ["alloc"] }
+# The same rusqlite as tt-sql, which picks how SQLite is built per target.
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rusqlite = { workspace = true, features = ["bundled"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = { workspace = true }

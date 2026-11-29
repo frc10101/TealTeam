@@ -804,7 +804,7 @@ pub async fn change_pick_list(
     }
 }
 
-/// `GET /api/pick-list/doc?event=`: the team's list as a yrs document (L14).
+/// `GET /api/pick-list/doc?event=`: the team's list as a document (L14).
 pub async fn pick_list_doc(
     State(state): State<AppState>,
     Strategist(user): Strategist,
@@ -814,7 +814,7 @@ pub async fn pick_list_doc(
     pick_list_copy(picklist::exchange(&state, &user, requested.as_deref(), &context, None).await)
 }
 
-/// `POST /api/pick-list/doc?event=` with a yrs update as the body: merged
+/// `POST /api/pick-list/doc?event=` with an update to it as the body: merged
 /// into the team's list, and the whole list sent back.
 pub async fn merge_pick_list(
     State(state): State<AppState>,
@@ -837,9 +837,11 @@ fn pick_list_copy(exchanged: Result<Vec<u8>, picklist::Refused>) -> Response {
         )
             .into_response(),
         Err(Refused::NoEvent) => (StatusCode::NOT_FOUND, "No such event.").into_response(),
-        Err(Refused::NotAnUpdate) => {
-            (StatusCode::BAD_REQUEST, "The body is not a yrs v1 update.").into_response()
-        }
+        Err(Refused::NotAnUpdate) => (
+            StatusCode::BAD_REQUEST,
+            "The body is not a pick list update.",
+        )
+            .into_response(),
         Err(Refused::Storage) => (
             StatusCode::SERVICE_UNAVAILABLE,
             "The server's storage did not answer.",

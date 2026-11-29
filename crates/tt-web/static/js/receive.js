@@ -11,9 +11,9 @@
 
   // A scout's saved file (C15), from the downloadable scouting page: read
   // here and posted as text, for the server to check as it checks codes.
-  var filePost = document.getElementById("forms-file-post");
+  var filePost = /** @type {HTMLFormElement} */ (document.getElementById("forms-file-post"));
   if (filePost && window.FileReader) {
-    var picker = filePost.querySelector("[data-forms-file]");
+    var picker = /** @type {HTMLInputElement} */ (filePost.querySelector("[data-forms-file]"));
     filePost.hidden = false;
     picker.addEventListener("change", function () {
       var file = picker.files && picker.files[0];
@@ -27,8 +27,8 @@
     });
   }
 
-  var root = document.querySelector("[data-scanner]");
-  var form = document.getElementById("handoff-post");
+  var root = /** @type {HTMLElement} */ (document.querySelector("[data-scanner]"));
+  var form = /** @type {HTMLFormElement} */ (document.getElementById("handoff-post"));
   if (!root || !form || !window.ttQr || !window.ttScan) return;
   root.hidden = false;
 
@@ -36,10 +36,10 @@
   var ring = root.querySelector("[data-ring]");
   var count = root.querySelector("[data-count]");
   var status = root.querySelector("[data-status]");
-  var cameraButton = root.querySelector("[data-camera]");
-  var photoInput = root.querySelector("[data-photo]");
-  var photoHint = root.querySelector("[data-photo-hint]");
-  var restart = root.querySelector("[data-restart]");
+  var cameraButton = /** @type {HTMLElement} */ (root.querySelector("[data-camera]"));
+  var photoInput = /** @type {HTMLInputElement} */ (root.querySelector("[data-photo]"));
+  var photoHint = /** @type {HTMLElement} */ (root.querySelector("[data-photo-hint]"));
+  var restart = /** @type {HTMLElement} */ (root.querySelector("[data-restart]"));
 
   var assembler = new window.ttQr.Assembler();
   var kept = {};
@@ -103,7 +103,7 @@
     say("Every part is read. Recording…");
     var texts = Object.keys(kept)
       .sort(function (a, b) {
-        return a - b;
+        return Number(a) - Number(b);
       })
       .map(function (i) {
         return kept[i];

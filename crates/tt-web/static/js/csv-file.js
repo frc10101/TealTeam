@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  document.querySelectorAll("input[type=file][data-fills]").forEach(function (input) {
-    var target = document.getElementById(input.dataset.fills);
+  document.querySelectorAll("input[type=file][data-fills]").forEach(function (/** @type {HTMLInputElement} */ input) {
+    var target = /** @type {HTMLTextAreaElement} */ (document.getElementById(input.dataset.fills));
     if (!target || !window.FileReader) return;
     input.hidden = false;
     input.addEventListener("change", function () {

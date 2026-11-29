@@ -110,7 +110,7 @@ async fn recorded_upstream() -> String {
 
 async fn repo() -> SqliteRepo {
     let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-    tt_repo_sqlite::migrate::apply(repo.pool())
+    tt_repo_sqlite::migrate::apply(&repo)
         .await
         .expect("migrate");
     repo

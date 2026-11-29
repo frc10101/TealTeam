@@ -44,3 +44,6 @@ signin-sheet-*.txt
 *.db-shm
 *.db-wal
 /tls/
+
+# Docker settings (docker.env.example is the template): API keys
+docker.env

@@ -11,7 +11,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, NaiveDateTime, Utc};
-use sqlx::Row;
 use tt_core::records::Event;
 use tt_repo::{DEVICE_ONLINE_WINDOW, Device, Repo, Scout};
 use tt_repo_sqlite::SqliteRepo;
@@ -124,7 +123,7 @@ pub async fn load(repo: &SqliteRepo, site: &Site) -> Snapshot {
         Ok(v) => out.schema_version = v,
         Err(e) => problem(&mut out.problems, "schema version", &e),
     }
-    match tt_repo_sqlite::admin::tables(repo.pool()).await {
+    match tt_repo_sqlite::admin::tables(repo).await {
         Ok(tables) => out.tables = tables.into_iter().map(|t| (t.name, t.row_count)).collect(),
         Err(e) => problem(&mut out.problems, "table counts", &e),
     }
@@ -183,18 +182,19 @@ async fn summarise(repo: &SqliteRepo, event: &Event, problems: &mut Vec<String>)
         Ok(t) => summary.teams = t.len(),
         Err(e) => problems.push(format!("teams for {}: {e}", event.key)),
     }
-    let counts = sqlx::query(
-        "SELECT COUNT(*) AS total, \
-                SUM(CASE WHEN review_state = 'pending' THEN 1 ELSE 0 END) AS pending \
-         FROM observations WHERE event_key = ?",
-    )
-    .bind(&event.key)
-    .fetch_one(repo.pool())
-    .await;
+    let counts: Result<(i64, Option<i64>), _> = repo.with(|c| {
+        c.query_row(
+            "SELECT COUNT(*) AS total, \
+                    SUM(CASE WHEN review_state = 'pending' THEN 1 ELSE 0 END) AS pending \
+             FROM observations WHERE event_key = ?",
+            [&event.key],
+            |row| row.try_into(),
+        )
+    });
     match counts {
-        Ok(row) => {
-            summary.observations = row.get::<i64, _>("total");
-            summary.pending = row.get::<Option<i64>, _>("pending").unwrap_or(0);
+        Ok((total, pending)) => {
+            summary.observations = total;
+            summary.pending = pending.unwrap_or(0);
         }
         Err(e) => problems.push(format!("observations for {}: {e}", event.key)),
     }
@@ -205,19 +205,21 @@ async fn summarise(repo: &SqliteRepo, event: &Event, problems: &mut Vec<String>)
     summary
 }
 
-async fn sessions(repo: &SqliteRepo) -> Result<HashMap<i64, Sessions>, sqlx::Error> {
-    let rows = sqlx::query("SELECT user_id, expires_at, created_at FROM sessions")
-        .fetch_all(repo.pool())
-        .await?;
+async fn sessions(repo: &SqliteRepo) -> tt_repo::Result<HashMap<i64, Sessions>> {
+    let rows: Vec<(i64, String, String)> = repo.with(|c| {
+        c.prepare("SELECT user_id, expires_at, created_at FROM sessions")?
+            .query_map([], |row| row.try_into())?
+            .collect()
+    })?;
     let now = Utc::now();
     let mut out: HashMap<i64, Sessions> = HashMap::new();
-    for row in rows {
-        let expires = parse_when(&row.get::<String, _>("expires_at"));
+    for (user_id, expires_at, created_at) in rows {
+        let expires = parse_when(&expires_at);
         if expires.is_some_and(|t| t < now) {
             continue;
         }
-        let created = parse_when(&row.get::<String, _>("created_at"));
-        let entry = out.entry(row.get::<i64, _>("user_id")).or_insert(Sessions {
+        let created = parse_when(&created_at);
+        let entry = out.entry(user_id).or_insert(Sessions {
             count: 0,
             newest: None,
         });
@@ -230,23 +232,22 @@ async fn sessions(repo: &SqliteRepo) -> Result<HashMap<i64, Sessions>, sqlx::Err
 }
 
 /// The newest submissions and sign-ins, together, newest first.
-async fn recent(repo: &SqliteRepo, accounts: &[Account]) -> Result<Vec<Recent>, sqlx::Error> {
-    let rows = sqlx::query(
-        "SELECT o.match_key, o.team_number, o.review_state, o.created_at, u.name \
-         FROM observations o LEFT JOIN users u ON u.id = o.scouter_id \
-         ORDER BY o.id DESC LIMIT 40",
-    )
-    .fetch_all(repo.pool())
-    .await?;
+async fn recent(repo: &SqliteRepo, accounts: &[Account]) -> tt_repo::Result<Vec<Recent>> {
+    let rows: Vec<(String, i64, String, String, Option<String>)> = repo.with(|c| {
+        c.prepare(
+            "SELECT o.match_key, o.team_number, o.review_state, o.created_at, u.name \
+             FROM observations o LEFT JOIN users u ON u.id = o.scouter_id \
+             ORDER BY o.id DESC LIMIT 40",
+        )?
+        .query_map([], |row| row.try_into())?
+        .collect()
+    })?;
     let mut out = Vec::new();
-    for row in rows {
-        let Some(at) = parse_when(&row.get::<String, _>("created_at")) else {
+    for (match_key, team_number, state, created_at, name) in rows {
+        let Some(at) = parse_when(&created_at) else {
             continue;
         };
-        let who = row
-            .get::<Option<String>, _>("name")
-            .unwrap_or_else(|| "someone".into());
-        let state = row.get::<String, _>("review_state");
+        let who = name.unwrap_or_else(|| "someone".into());
         let suffix = if state == "pending" {
             String::new()
         } else {
@@ -255,11 +256,7 @@ async fn recent(repo: &SqliteRepo, accounts: &[Account]) -> Result<Vec<Recent>, 
         out.push(Recent {
             at,
             kind: "form",
-            what: format!(
-                "{who} scouted {} in {}{suffix}",
-                row.get::<i64, _>("team_number"),
-                row.get::<String, _>("match_key"),
-            ),
+            what: format!("{who} scouted {team_number} in {match_key}{suffix}"),
         });
     }
     for account in accounts {

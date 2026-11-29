@@ -33,7 +33,7 @@ pub fn robots(n: u32) -> [i32; ROBOTS_PER_MATCH] {
 /// run again: everything is an upsert.
 pub async fn seed(database_url: &str, matches: u32) -> anyhow::Result<()> {
     let repo = SqliteRepo::connect(database_url)?;
-    tt_repo_sqlite::migrate::apply(repo.pool())
+    tt_repo_sqlite::migrate::apply(&repo)
         .await
         .context("applying migrations")?;
 

@@ -215,7 +215,7 @@ mod tests {
         let scratch = Scratch::new("copy");
         let url = format!("sqlite://{}", scratch.0.join("tealteam.db").display());
         let repo = SqliteRepo::connect(&url).unwrap();
-        tt_repo_sqlite::migrate::apply(repo.pool()).await.unwrap();
+        tt_repo_sqlite::migrate::apply(&repo).await.unwrap();
         let usb = scratch.0.join("usb");
         std::fs::create_dir(&usb).unwrap();
 

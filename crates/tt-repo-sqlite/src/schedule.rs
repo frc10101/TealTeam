@@ -10,12 +10,12 @@
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-use sqlx::Row;
+use rusqlite::params;
 use tt_core::matches::slot_names;
 use tt_repo::Result;
+use tt_sql::sql::Context;
 
 use crate::SqliteRepo;
-use crate::users::query_err;
 
 /// What [`SqliteRepo::tidy_schedule`] did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -62,78 +62,71 @@ impl SqliteRepo {
         matches: &[String],
         roster: &[i32],
     ) -> Result<Tidied> {
-        let mut tidied = Tidied::default();
         let keep: BTreeSet<&str> = matches.iter().map(String::as_str).collect();
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|e| query_err("starting a schedule tidy", e))?;
+        self.run(|store| {
+            let mut tidied = Tidied::default();
+            let tx = store
+                .conn
+                .unchecked_transaction()
+                .ctx("starting a schedule tidy")?;
 
-        let stored = sqlx::query(
-            "SELECT m.tba_key, (SELECT COUNT(*) FROM observations o WHERE o.match_key = m.tba_key) \
-                 AS observed \
-             FROM matches m WHERE m.event_key = ? ORDER BY m.tba_key",
-        )
-        .bind(event_key)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(|e| query_err("reading an event's matches", e))?;
-        for row in &stored {
-            let key: String = row.get("tba_key");
-            if keep.contains(key.as_str()) {
-                continue;
+            let stored: Vec<(String, i64)> = tx
+                .prepare(
+                    "SELECT m.tba_key, \
+                         (SELECT COUNT(*) FROM observations o WHERE o.match_key = m.tba_key) \
+                     FROM matches m WHERE m.event_key = ? ORDER BY m.tba_key",
+                )
+                .and_then(|mut statement| {
+                    statement
+                        .query_map([event_key], |row| row.try_into())?
+                        .collect()
+                })
+                .ctx("reading an event's matches")?;
+            for (key, observed) in stored {
+                if keep.contains(key.as_str()) {
+                    continue;
+                }
+                if observed > 0 {
+                    tidied.kept_matches.push((key, observed));
+                    continue;
+                }
+                tidied.removed_matches +=
+                    tx.execute("DELETE FROM matches WHERE tba_key = ?", [&key])
+                        .ctx("removing a dropped match")? as u64;
             }
-            let observed: i64 = row.get("observed");
-            if observed > 0 {
-                tidied.kept_matches.push((key, observed));
-                continue;
+
+            tidied.dropped_assignments = tx
+                .execute(STALE_ASSIGNMENTS.as_str(), [event_key])
+                .ctx("dropping stale assignments")? as u64;
+
+            // A team off the roster stays linked while anything at the event
+            // still names it: an observation, or a match kept above.
+            let linked: Vec<i32> = tx
+                .prepare("SELECT team_number FROM event_teams WHERE event_key = ?")
+                .and_then(|mut statement| {
+                    statement
+                        .query_map([event_key], |row| row.get(0))?
+                        .collect()
+                })
+                .ctx("reading an event's roster")?;
+            for team in linked.into_iter().filter(|t| !roster.contains(t)) {
+                let named: i64 = tx
+                    .query_row(STILL_NAMED.as_str(), params![event_key, team], |row| {
+                        row.get(0)
+                    })
+                    .ctx("checking a team off the roster")?;
+                if named == 0 {
+                    tidied.unlinked_teams +=
+                        tx.execute(
+                            "DELETE FROM event_teams WHERE event_key = ? AND team_number = ?",
+                            params![event_key, team],
+                        )
+                        .ctx("unlinking a team")? as u64;
+                }
             }
-            tidied.removed_matches += sqlx::query("DELETE FROM matches WHERE tba_key = ?")
-                .bind(&key)
-                .execute(&mut *tx)
-                .await
-                .map_err(|e| query_err("removing a dropped match", e))?
-                .rows_affected();
-        }
 
-        tidied.dropped_assignments = sqlx::query(STALE_ASSIGNMENTS.as_str())
-            .bind(event_key)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| query_err("dropping stale assignments", e))?
-            .rows_affected();
-
-        // A team off the roster stays linked while anything at the event
-        // still names it: an observation, or a match kept above.
-        let linked: Vec<i32> =
-            sqlx::query_scalar("SELECT team_number FROM event_teams WHERE event_key = ?")
-                .bind(event_key)
-                .fetch_all(&mut *tx)
-                .await
-                .map_err(|e| query_err("reading an event's roster", e))?;
-        for team in linked.into_iter().filter(|t| !roster.contains(t)) {
-            let named: i64 = sqlx::query_scalar(STILL_NAMED.as_str())
-                .bind(event_key)
-                .bind(team)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(|e| query_err("checking a team off the roster", e))?;
-            if named == 0 {
-                tidied.unlinked_teams +=
-                    sqlx::query("DELETE FROM event_teams WHERE event_key = ? AND team_number = ?")
-                        .bind(event_key)
-                        .bind(team)
-                        .execute(&mut *tx)
-                        .await
-                        .map_err(|e| query_err("unlinking a team", e))?
-                        .rows_affected();
-            }
-        }
-
-        tx.commit()
-            .await
-            .map_err(|e| query_err("finishing a schedule tidy", e))?;
-        Ok(tidied)
+            tx.commit().ctx("finishing a schedule tidy")?;
+            Ok(tidied)
+        })
     }
 }

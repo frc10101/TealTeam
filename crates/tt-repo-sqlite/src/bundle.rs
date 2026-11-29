@@ -45,13 +45,13 @@
 use std::path::Path;
 
 use chrono::{DateTime, Utc};
-use sqlx::{Connection, Row, SqliteConnection};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use tracing::warn;
 use tt_repo::{NewUpstream, RepoError, Result};
+use tt_sql::sql::{Context, from_sql, to_sql};
+use tt_sql::{Appended, append_in};
 
 use crate::SqliteRepo;
-use crate::upstream::{Appended, append_in};
-use crate::users::{from_sql, query_err, to_sql};
 
 /// The bundle format this build reads.
 pub const FORMAT: &str = "1";
@@ -109,7 +109,7 @@ fn refused(what: impl Into<String>) -> RepoError {
 }
 
 /// An error reading the attached file is the file's fault.
-fn unreadable(e: sqlx::Error) -> RepoError {
+fn unreadable(e: rusqlite::Error) -> RepoError {
     refused(format!("the bundle could not be read: {e}"))
 }
 
@@ -134,204 +134,79 @@ impl SqliteRepo {
             .to_str()
             .ok_or_else(|| refused("the bundle's file name is not UTF-8"))?;
 
-        let mut conn = self
-            .pool()
-            .acquire()
-            .await
-            .map_err(|e| query_err("importing a bundle", e))?;
-        // ATTACH cannot run inside a transaction, so it brackets one. On an
-        // in-memory database it would attach an empty in-memory one instead
-        // of the file, so the tests use a real file too.
-        sqlx::query("ATTACH DATABASE ? AS bundle")
-            .bind(path)
-            .execute(&mut *conn)
-            .await
-            .map_err(unreadable)?;
-        let result = import_attached(&mut conn, pusher, now).await;
-        if let Err(e) = sqlx::query("DETACH DATABASE bundle")
-            .execute(&mut *conn)
-            .await
-        {
-            // The pool's one connection must not keep a stranger's file
-            // attached, or the next import could not attach its own.
+        let detached = self.run(|store| {
+            // ATTACH cannot run inside a transaction, so it brackets one. On an
+            // in-memory database it would attach an empty in-memory one instead
+            // of the file, so the tests use a real file too.
+            store
+                .conn
+                .execute("ATTACH DATABASE ? AS bundle", [path])
+                .map_err(unreadable)?;
+            let result = import_attached(&store.conn, pusher, now);
+            let detached = store.conn.execute("DETACH DATABASE bundle", []);
+            Ok((result, detached))
+        });
+        let (result, detached) = detached?;
+        if let Err(e) = detached {
+            // The one connection must not keep a stranger's file attached, or
+            // the next import could not attach its own.
             warn!("detaching a bundle: {e}; closing that connection");
-            conn.close_on_drop();
+            self.close();
         }
         result
     }
 
     /// The newest `limit` imports, newest first.
     pub async fn bundle_imports(&self, limit: i64) -> Result<Vec<BundleImport>> {
-        let rows = sqlx::query(
-            "SELECT b.imported_at, u.name AS user_name, b.device, d.name AS device_name, \
-                    b.appended, b.unchanged, b.stale, b.refused \
-             FROM bundle_imports b \
-             LEFT JOIN users u ON u.id = b.user_id \
-             LEFT JOIN devices d ON d.device_uuid = b.device \
-             ORDER BY b.id DESC LIMIT ?",
-        )
-        .bind(limit)
-        .fetch_all(self.pool())
-        .await
-        .map_err(|e| query_err("reading bundle imports", e))?;
-        Ok(rows
-            .iter()
-            .map(|row| {
-                let uuid: Option<String> = row.get("device");
-                BundleImport {
-                    imported_at: from_sql(&row.get::<String, _>("imported_at")).unwrap_or_default(),
-                    user: row.get("user_name"),
-                    device: row
-                        .get::<Option<String>, _>("device_name")
-                        .or_else(|| uuid.map(|u| u.chars().take(8).collect())),
-                    appended: row.get("appended"),
-                    unchanged: row.get("unchanged"),
-                    stale: row.get("stale"),
-                    refused: row.get("refused"),
-                }
-            })
-            .collect())
+        self.run(|store| {
+            store.all(
+                "SELECT b.imported_at, u.name AS user_name, b.device, d.name AS device_name, \
+                        b.appended, b.unchanged, b.stale, b.refused \
+                 FROM bundle_imports b \
+                 LEFT JOIN users u ON u.id = b.user_id \
+                 LEFT JOIN devices d ON d.device_uuid = b.device \
+                 ORDER BY b.id DESC LIMIT ?",
+                [limit],
+                |row| {
+                    let uuid: Option<String> = row.get("device")?;
+                    Ok(BundleImport {
+                        imported_at: from_sql(&row.get::<_, String>("imported_at")?)
+                            .unwrap_or_default(),
+                        user: row.get("user_name")?,
+                        device: row
+                            .get::<_, Option<String>>("device_name")?
+                            .or_else(|| uuid.map(|u| u.chars().take(8).collect())),
+                        appended: row.get("appended")?,
+                        unchanged: row.get("unchanged")?,
+                        stale: row.get("stale")?,
+                        refused: row.get("refused")?,
+                    })
+                },
+                "reading bundle imports",
+            )
+        })
     }
 }
 
-async fn meta(conn: &mut SqliteConnection, key: &str) -> Result<Option<String>> {
-    sqlx::query_scalar("SELECT value FROM bundle.meta WHERE key = ?")
-        .bind(key)
-        .fetch_optional(&mut *conn)
-        .await
-        .map_err(unreadable)
+fn meta(conn: &Connection, key: &str) -> Result<Option<String>> {
+    conn.query_row(
+        "SELECT value FROM bundle.meta WHERE key = ?",
+        [key],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(unreadable)
 }
 
-async fn import_attached(
-    conn: &mut SqliteConnection,
-    pusher: Pusher<'_>,
-    now: DateTime<Utc>,
-) -> Result<Imported> {
-    let tables: Vec<String> = sqlx::query_scalar(
-        "SELECT name FROM bundle.sqlite_master \
-         WHERE type = 'table' AND name IN ('meta', 'upstream')",
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(unreadable)?;
-    if tables.len() != 2 {
-        return Err(refused(
-            "that is a SQLite file, but not a bundle: it needs `meta` and `upstream` tables",
-        ));
-    }
-    match meta(conn, "format").await?.as_deref() {
-        Some(FORMAT) => {}
-        Some(other) => {
-            return Err(refused(format!(
-                "the bundle is format {other:?}; this server reads format {FORMAT:?}"
-            )));
-        }
-        None => return Err(refused("the bundle does not say its format")),
-    }
-    let log = meta(conn, "log")
-        .await?
-        .filter(|l| (1..=64).contains(&l.len()) && l.chars().all(|c| c.is_ascii_graphic()))
-        .ok_or_else(|| refused("the bundle does not name its log"))?;
-    let source = format!("bundle:{log}");
-
-    let mut tx = conn
-        .begin()
-        .await
-        .map_err(|e| query_err("importing a bundle", e))?;
-
-    let from_seq: i64 = sqlx::query_scalar("SELECT cursor FROM sync_state WHERE source = ?")
-        .bind(&source)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(|e| query_err("reading the bundle cursor", e))?
-        .unwrap_or(0);
-
-    let rows = sqlx::query(
-        "SELECT seq, api, path, etag, body, fetched_at, json_valid(body) AS is_json \
-         FROM bundle.upstream WHERE seq > ? ORDER BY seq",
-    )
-    .bind(from_seq)
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(unreadable)?;
-
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO bundle_imports (imported_at, user_id, device, log, from_seq, to_seq, \
-                                     appended, unchanged, stale, refused) \
-         VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0) RETURNING id",
-    )
-    .bind(to_sql(now))
-    .bind(pusher.user_id)
-    .bind(pusher.device)
-    .bind(&log)
-    .bind(from_seq)
-    .bind(from_seq)
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(|e| query_err("recording a bundle import", e))?;
-
-    let mut imported = Imported {
-        id,
-        log,
-        from_seq,
-        to_seq: from_seq,
-        ..Default::default()
-    };
-    let via = format!("bundle:{id}");
-    for row in &rows {
-        let seq: i64 = row.try_get("seq").map_err(unreadable)?;
-        imported.to_seq = imported.to_seq.max(seq);
-        let Some(entry) = readable(row, &via, now) else {
-            imported.refused += 1;
-            continue;
-        };
-        match append_in(&mut tx, &entry, true).await? {
-            Appended::New(_) => imported.appended.push((entry.api, entry.path)),
-            Appended::Unchanged => imported.unchanged += 1,
-            Appended::Stale => imported.stale += 1,
-        }
-    }
-
-    sqlx::query(
-        "INSERT INTO sync_state (source, cursor, applied_at) VALUES (?, ?, ?) \
-         ON CONFLICT (source) DO UPDATE SET cursor = excluded.cursor, \
-                                            applied_at = excluded.applied_at",
-    )
-    .bind(&source)
-    .bind(imported.to_seq)
-    .bind(to_sql(now))
-    .execute(&mut *tx)
-    .await
-    .map_err(|e| query_err("advancing the bundle cursor", e))?;
-
-    sqlx::query(
-        "UPDATE bundle_imports SET to_seq = ?, appended = ?, unchanged = ?, stale = ?, \
-                                   refused = ? WHERE id = ?",
-    )
-    .bind(imported.to_seq)
-    .bind(imported.appended.len() as i64)
-    .bind(imported.unchanged as i64)
-    .bind(imported.stale as i64)
-    .bind(imported.refused as i64)
-    .bind(id)
-    .execute(&mut *tx)
-    .await
-    .map_err(|e| query_err("recording a bundle import", e))?;
-
-    tx.commit()
-        .await
-        .map_err(|e| query_err("importing a bundle", e))?;
-    Ok(imported)
-}
-
-/// A bundle row as a log entry, or `None` when it is not a FIRST or TBA JSON
-/// response with a time this server can read.
-fn readable(row: &sqlx::sqlite::SqliteRow, via: &str, now: DateTime<Utc>) -> Option<NewUpstream> {
-    let api: String = row.try_get("api").ok()?;
-    let path: String = row.try_get("path").ok()?;
-    let body: String = row.try_get("body").ok()?;
-    let is_json: bool = row.try_get("is_json").ok()?;
-    let fetched_at = from_sql(&row.try_get::<String, _>("fetched_at").ok()?)?;
+/// One row of a bundle's `upstream`, or `None` when it is not a FIRST or TBA
+/// JSON response with a time this server can read. Columns of the wrong type
+/// are the row's fault, not an error.
+fn readable(row: &Row, via: &str, now: DateTime<Utc>) -> Option<NewUpstream> {
+    let api: String = row.get("api").ok()?;
+    let path: String = row.get("path").ok()?;
+    let body: String = row.get("body").ok()?;
+    let is_json: bool = row.get("is_json").ok()?;
+    let fetched_at = from_sql(&row.get::<_, String>("fetched_at").ok()?)?;
     let sound = matches!(api.as_str(), "first" | "tba")
         && path.starts_with('/')
         && path.len() <= 512
@@ -339,7 +214,7 @@ fn readable(row: &sqlx::sqlite::SqliteRow, via: &str, now: DateTime<Utc>) -> Opt
     sound.then(|| NewUpstream {
         api,
         path,
-        etag: row.try_get("etag").ok().flatten(),
+        etag: row.get("etag").ok().flatten(),
         body,
         // A tablet's clock can be ahead (S12); a future time would make the
         // row outrank every fetch until then.
@@ -348,12 +223,130 @@ fn readable(row: &sqlx::sqlite::SqliteRow, via: &str, now: DateTime<Utc>) -> Opt
     })
 }
 
+fn import_attached(conn: &Connection, pusher: Pusher<'_>, now: DateTime<Utc>) -> Result<Imported> {
+    let tables: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM bundle.sqlite_master \
+             WHERE type = 'table' AND name IN ('meta', 'upstream')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(unreadable)?;
+    if tables != 2 {
+        return Err(refused(
+            "that is a SQLite file, but not a bundle: it needs `meta` and `upstream` tables",
+        ));
+    }
+    match meta(conn, "format")?.as_deref() {
+        Some(FORMAT) => {}
+        Some(other) => {
+            return Err(refused(format!(
+                "the bundle is format {other:?}; this server reads format {FORMAT:?}"
+            )));
+        }
+        None => return Err(refused("the bundle does not say its format")),
+    }
+    let log = meta(conn, "log")?
+        .filter(|l| (1..=64).contains(&l.len()) && l.chars().all(|c| c.is_ascii_graphic()))
+        .ok_or_else(|| refused("the bundle does not name its log"))?;
+    let source = format!("bundle:{log}");
+
+    let tx = conn.unchecked_transaction().ctx("importing a bundle")?;
+
+    let from_seq: i64 = tx
+        .query_row(
+            "SELECT cursor FROM sync_state WHERE source = ?",
+            [&source],
+            |row| row.get(0),
+        )
+        .optional()
+        .ctx("reading the bundle cursor")?
+        .unwrap_or(0);
+
+    let id: i64 = tx
+        .query_row(
+            "INSERT INTO bundle_imports (imported_at, user_id, device, log, from_seq, to_seq, \
+                                         appended, unchanged, stale, refused) \
+             VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0) RETURNING id",
+            params![
+                to_sql(now),
+                pusher.user_id,
+                pusher.device,
+                log,
+                from_seq,
+                from_seq
+            ],
+            |row| row.get(0),
+        )
+        .ctx("recording a bundle import")?;
+    let via = format!("bundle:{id}");
+
+    // Read whole before anything is appended: `(seq, the entry if readable)`.
+    let rows: Vec<(i64, Option<NewUpstream>)> = tx
+        .prepare(
+            "SELECT seq, api, path, etag, body, fetched_at, json_valid(body) AS is_json \
+             FROM bundle.upstream WHERE seq > ? ORDER BY seq",
+        )
+        .and_then(|mut statement| {
+            statement
+                .query_map([from_seq], |row| {
+                    Ok((row.get("seq")?, readable(row, &via, now)))
+                })?
+                .collect()
+        })
+        .map_err(unreadable)?;
+
+    let mut imported = Imported {
+        id,
+        log,
+        from_seq,
+        to_seq: from_seq,
+        ..Default::default()
+    };
+    for (seq, entry) in rows {
+        imported.to_seq = imported.to_seq.max(seq);
+        let Some(entry) = entry else {
+            imported.refused += 1;
+            continue;
+        };
+        match append_in(&tx, &entry, true)? {
+            Appended::New(_) => imported.appended.push((entry.api, entry.path)),
+            Appended::Unchanged => imported.unchanged += 1,
+            Appended::Stale => imported.stale += 1,
+        }
+    }
+
+    tx.execute(
+        "INSERT INTO sync_state (source, cursor, applied_at) VALUES (?, ?, ?) \
+         ON CONFLICT (source) DO UPDATE SET cursor = excluded.cursor, \
+                                            applied_at = excluded.applied_at",
+        params![source, imported.to_seq, to_sql(now)],
+    )
+    .ctx("advancing the bundle cursor")?;
+
+    tx.execute(
+        "UPDATE bundle_imports SET to_seq = ?, appended = ?, unchanged = ?, stale = ?, \
+                                   refused = ? WHERE id = ?",
+        params![
+            imported.to_seq,
+            imported.appended.len() as i64,
+            imported.unchanged as i64,
+            imported.stale as i64,
+            imported.refused as i64,
+            id,
+        ],
+    )
+    .ctx("recording a bundle import")?;
+
+    tx.commit().ctx("importing a bundle")?;
+    Ok(imported)
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
     use chrono::{TimeDelta, TimeZone};
-    use sqlx::ConnectOptions;
     use tt_repo::Repo;
 
     use super::*;
@@ -382,13 +375,15 @@ mod tests {
         let scratch = Scratch(dir);
         let url = format!("sqlite://{}", scratch.file("pi.db").display());
         let repo = SqliteRepo::connect(&url).expect("connect");
-        crate::migrate::apply(repo.pool()).await.expect("migrate");
-        sqlx::query(
-            "INSERT INTO users (id, email, name, password_hash, created_at, updated_at) \
-             VALUES (1, 'lead@example.com', 'Ana', 'x', '2026-03-14T00:00:00Z', '2026-03-14T00:00:00Z')",
-        )
-        .execute(repo.pool())
-        .await
+        crate::migrate::apply(&repo).await.expect("migrate");
+        repo.with(|c| {
+            c.execute(
+                "INSERT INTO users (id, email, name, password_hash, created_at, updated_at) \
+                 VALUES (1, 'lead@example.com', 'Ana', 'x', '2026-03-14T00:00:00Z', \
+                         '2026-03-14T00:00:00Z')",
+                [],
+            )
+        })
         .expect("user");
         (scratch, repo)
     }
@@ -403,14 +398,8 @@ mod tests {
     };
 
     /// A plain single-file database, as `VACUUM INTO` writes one.
-    async fn open(file: &Path) -> SqliteConnection {
-        sqlx::sqlite::SqliteConnectOptions::new()
-            .filename(file)
-            .create_if_missing(true)
-            .journal_mode(sqlx::sqlite::SqliteJournalMode::Delete)
-            .connect()
-            .await
-            .unwrap()
+    fn open(file: &Path) -> Connection {
+        Connection::open(file).unwrap()
     }
 
     /// A bundle file holding `rows` of `(seq, api, path, body, minute)`.
@@ -422,32 +411,22 @@ mod tests {
     ) -> PathBuf {
         let file = scratch.file(&format!("{name}.sqlite"));
         {
-            let mut conn = open(&file).await;
-            sqlx::raw_sql(
+            let conn = open(&file);
+            conn.execute_batch(
                 "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); \
                  CREATE TABLE upstream (seq INTEGER PRIMARY KEY, api TEXT NOT NULL, \
                    path TEXT NOT NULL, etag TEXT, body TEXT NOT NULL, fetched_at TEXT NOT NULL);",
             )
-            .execute(&mut conn)
-            .await
             .unwrap();
-            sqlx::query("INSERT INTO meta VALUES ('format', '1'), ('log', ?)")
-                .bind(log)
-                .execute(&mut conn)
-                .await
+            conn.execute("INSERT INTO meta VALUES ('format', '1'), ('log', ?)", [log])
                 .unwrap();
             for (seq, api, path, body, minute) in rows {
-                sqlx::query("INSERT INTO upstream VALUES (?, ?, ?, NULL, ?, ?)")
-                    .bind(seq)
-                    .bind(api)
-                    .bind(path)
-                    .bind(body)
-                    .bind(to_sql(at(*minute)))
-                    .execute(&mut conn)
-                    .await
-                    .unwrap();
+                conn.execute(
+                    "INSERT INTO upstream VALUES (?, ?, ?, NULL, ?, ?)",
+                    params![seq, api, path, body, to_sql(at(*minute))],
+                )
+                .unwrap();
             }
-            conn.close().await.unwrap();
         }
         file
     }
@@ -589,19 +568,13 @@ mod tests {
         assert!(matches!(err, RepoError::Refused(_)), "{err}");
 
         let plain = scratch.file("plain.sqlite");
-        let mut conn = open(&plain).await;
-        sqlx::query("CREATE TABLE notes (x)")
-            .execute(&mut conn)
-            .await
-            .unwrap();
-        conn.close().await.unwrap();
+        open(&plain).execute("CREATE TABLE notes (x)", []).unwrap();
         let err = repo.import_bundle(&plain, LEAD, at(0)).await.unwrap_err();
         assert!(err.to_string().contains("not a bundle"), "{err}");
 
         let future = bundle(&scratch, "future", "phone-d", &[]).await;
-        sqlx::query("UPDATE meta SET value = '2' WHERE key = 'format'")
-            .execute(&mut open(&future).await)
-            .await
+        open(&future)
+            .execute("UPDATE meta SET value = '2' WHERE key = 'format'", [])
             .unwrap();
         let err = repo.import_bundle(&future, LEAD, at(0)).await.unwrap_err();
         assert!(err.to_string().contains("format \"2\""), "{err}");

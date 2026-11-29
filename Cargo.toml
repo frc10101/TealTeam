@@ -12,7 +12,7 @@ default-members = ["crates/tt-web"]
 # The crate boundary this workspace exists to protect:
 #
 #   tt-core, tt-templates  -- pure. MUST compile to wasm32-unknown-unknown.
-#                             No sqlx, no axum, no tokio net/fs/time-driver.
+#                             No database, no axum, no tokio net/fs/time-driver.
 #   tt-repo                -- the Repo trait. Abstract; also wasm-clean.
 #   tt-pages               -- pages built from a Repo, run by tt-web and, with
 #                             no server, by tt-client in the service worker
@@ -20,10 +20,14 @@ default-members = ["crates/tt-web"]
 #   tt-upstream            -- the FIRST/TBA clients also compile to wasm32, so a
 #                             browser with signal fetches upstream itself (S4).
 #                             The sync loop and the journal are native-only.
-#   tt-repo-sqlite         -- server-side adapter. sqlx lives here and nowhere else.
-#   tt-client              -- the browser's adapter (C4): the same schema over
-#                             SQLite compiled to wasm, kept in OPFS. rusqlite,
-#                             not sqlx, which has no wasm32 build.
+#   tt-sql                 -- every query, once, over a rusqlite connection.
+#                             Sync and wasm-clean: both adapters below run it,
+#                             so a statement is never written twice.
+#   tt-repo-sqlite         -- server-side adapter: opens the Pi's file, runs
+#                             tt-sql off the async threads, and owns what only
+#                             the server does (migrations, backups, snapshots).
+#   tt-client              -- the browser's adapter (C4): tt-sql over SQLite
+#                             compiled to wasm, on a copy kept in OPFS.
 #   tt-web                 -- axum binary. The only crate that knows about HTTP.
 #
 # CI enforces this (.github/workflows/ci.yml). If you find yourself adding a
@@ -34,6 +38,7 @@ tt-core = { path = "crates/tt-core" }
 tt-templates = { path = "crates/tt-templates" }
 tt-repo = { path = "crates/tt-repo" }
 tt-repo-sqlite = { path = "crates/tt-repo-sqlite" }
+tt-sql = { path = "crates/tt-sql" }
 tt-upstream = { path = "crates/tt-upstream" }
 tt-client = { path = "crates/tt-client" }
 tt-pages = { path = "crates/tt-pages" }
@@ -58,12 +63,15 @@ chrono = { version = "0.4", default-features = false, features = ["serde"] }
 # no /usr/share/zoneinfo, and in a browser (Q5).
 chrono-tz = { version = "0.9", default-features = false }
 serde = { version = "1", features = ["derive"] }
+# Signing input in tt-core; a migration's checksum in tt-repo-sqlite.
+sha2 = "0.10"
 serde_json = "1"
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "chrono", "macros", "migrate"] }
-# The browser's SQLite (C4). On wasm32 it runs on sqlite-wasm-rs, which builds
-# SQLite's C with clang. 0.39 because it shares sqlx's libsqlite3-sys (0.37):
-# two versions of it cannot link into one workspace.
-rusqlite = { version = "0.39", default-features = false, features = ["serialize"] }
+# SQLite, for the Pi and the browser alike: tt-sql holds the queries, and
+# tt-repo-sqlite and tt-client each hold a connection. On wasm32 it runs on
+# sqlite-wasm-rs, which builds SQLite's C with clang. "serialize" is how a
+# device's whole database goes to and from OPFS (C4); "cache" keeps prepared
+# statements between calls.
+rusqlite = { version = "0.39", default-features = false, features = ["serialize", "cache"] }
 thiserror = "2"
 time = "0.3"
 tokio = { version = "1", features = ["full"] }
@@ -87,9 +95,6 @@ ed25519-dalek = { version = "2", default-features = false, features = ["std", "z
 # Both pure Rust and wasm-clean, so a device frames data as the Pi does.
 qrcodegen = "1.8"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
-# The pick list's CRDT (L14). Pure Rust and wasm-clean, so a browser replica
-# merges the same way the server does.
-yrs = "0.28"
 # The operator's terminal (tt-ops), and nothing else: the server binary that
 # has to work on event day carries no terminal UI.
 ratatui = "0.30"

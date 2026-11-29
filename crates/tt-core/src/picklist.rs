@@ -10,27 +10,52 @@
 //! retired app's client-sent positions let the second save silently undo the
 //! first (REBUILD_SPEC.md 5.8).
 //!
-//! The list itself is a [`PickDoc`], a yrs (Yjs) document (L14), so two copies
-//! edited apart -- the server and a tablet that lost the network, or two
-//! requests at the same moment -- merge into one list that keeps both sets of
-//! changes, whatever order they arrive in. The rows in storage are only what
-//! the document reads as.
+//! The list itself is a [`PickDoc`] (L14), so two copies edited apart -- the
+//! server and a tablet that lost the network, or two requests at the same
+//! moment -- merge into one list that keeps both sets of changes, whatever
+//! order they arrive in. The rows in storage are only what the document reads
+//! as.
 //!
-//! In the document each team is a map of its own, under its number, holding
-//! its record id, its tag, whether it is crossed off, and an order key. The
-//! list is the teams sorted by key, then by number. A move gives one team a
-//! key between its new neighbours' and touches nobody else, so moves of two
-//! different teams both land, as do a cross and a move of the same team. What
-//! cannot both land is settled the same way on every copy:
+//! # How two copies merge
+//!
+//! In the document each team is a [`Pick`]: its record id, its tag, whether
+//! it is crossed off, and an order key. The list is the teams sorted by key,
+//! then by number. A move gives one team a key between its new neighbours'
+//! and touches nobody else.
+//!
+//! Each of those three values carries the count it was written at. A copy
+//! counts one past the highest count it has seen for every change it makes,
+//! so a change made after seeing another has the higher count. Merging two
+//! copies of a team keeps, for each value on its own, the one with the higher
+//! count; at the same count, the greater value, which is arbitrary and the
+//! same on every copy. So moves of two different teams both land, as do a
+//! cross and a move of the same team. What cannot both land is settled the
+//! same way everywhere:
 //!
 //! - Two moves of one team: one of them.
-//! - Two adds of one team: one row, with one of the record ids.
-//! - A removal, and a change to that team made without seeing it: the removal.
+//! - Two adds of one team: one row, with one of the record ids. Each add
+//!   starts a team's time on the list afresh, with the count it was made at;
+//!   of two, the later, or the greater id, is kept whole.
+//! - A removal, and a change to that team made without seeing it: the
+//!   removal. A removed team stays in the document, marked gone, which is
+//!   what stops a copy that has not heard of the removal bringing it back.
+//!   Adding the team again starts it afresh.
+//!
+//! Merging is by value alone, so it gives the same list in any order, any
+//! number of times. This was a yrs (Yjs) document until 2026-11; the rules
+//! above are the ones it settled these cases by, without the library.
+//!
+//! # What is stored and sent
+//!
+//! JSON: `{"tealteam_picks":1,"picks":{"254":{...}}}`. A whole list
+//! ([`PickDoc::state`]) and one change ([`PickDoc::apply`]) are the same
+//! shape; a change holds only the team it touched. A stored list from before,
+//! in yrs's format, does not load; storage then makes the document again
+//! from the rows, which hold the same list.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
-use yrs::updates::decoder::Decode;
-use yrs::{Any, Doc, In, Map, MapPrelim, MapRef, Out, ReadTxn, StateVector, Transact, Update};
+use serde::{Deserialize, Serialize};
 
 /// A colour tag. What each colour means is the team's own convention.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,17 +151,76 @@ impl Edit {
     }
 }
 
-/// The root map: each team's number to that team's map.
-const PICKS: &str = "picks";
-const ID: &str = "id";
-const KEY: &str = "at";
-const TAG: &str = "tag";
-const CROSSED: &str = "crossed";
+/// The format a document says it is in.
+const FORMAT: u32 = 1;
 
-/// A team's pick list as a yrs document: what every copy of the list merges.
+/// Counts above this are refused: nothing honest gets near it, and one at
+/// the top of the range would leave no room to count past.
+const MAX_COUNT: u64 = 1 << 52;
+
+/// A value and the count it was written at. Of two, the higher count is
+/// kept, then the greater value: field order here is what `max` compares by.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+struct Written<T>(u64, T);
+
+/// One team's place in a document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Pick {
+    /// The count at the add that put the team on the list this time.
+    born: u64,
+    /// Minted by that add (D7).
+    id: String,
+    /// Taken off since. Never unset: adding the team again is a new `Pick`.
+    #[serde(default)]
+    gone: bool,
+    /// The order key.
+    at: Written<String>,
+    /// A [`Tag::key`], kept as text so a colour a newer build wrote survives
+    /// a merge on this one.
+    tag: Written<Option<String>>,
+    crossed: Written<bool>,
+}
+
+impl Pick {
+    /// This team's two copies as one.
+    fn merge(&mut self, other: Pick) {
+        match (self.born, &self.id).cmp(&(other.born, &other.id)) {
+            // A different add: the later one, whole.
+            std::cmp::Ordering::Less => *self = other,
+            std::cmp::Ordering::Greater => {}
+            std::cmp::Ordering::Equal => {
+                self.gone |= other.gone;
+                if other.at > self.at {
+                    self.at = other.at;
+                }
+                if other.tag > self.tag {
+                    self.tag = other.tag;
+                }
+                if other.crossed > self.crossed {
+                    self.crossed = other.crossed;
+                }
+            }
+        }
+    }
+
+    /// The highest count anything in it was written at.
+    fn count(&self) -> u64 {
+        self.born.max(self.at.0).max(self.tag.0).max(self.crossed.0)
+    }
+}
+
+/// What is stored and sent: a whole list, or one change to it.
+#[derive(Serialize, Deserialize)]
+struct Wire {
+    tealteam_picks: u32,
+    picks: BTreeMap<String, Pick>,
+}
+
+/// A team's pick list as a document: what every copy of the list merges.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PickDoc {
-    doc: Doc,
-    picks: MapRef,
+    /// By team number, removed teams included.
+    picks: BTreeMap<i32, Pick>,
 }
 
 /// An entry with its order key.
@@ -145,14 +229,20 @@ struct Placed {
     entry: Entry,
 }
 
+fn encode<'a>(picks: impl Iterator<Item = (&'a i32, &'a Pick)>) -> Vec<u8> {
+    let wire = Wire {
+        tealteam_picks: FORMAT,
+        picks: picks
+            .map(|(team, pick)| (team.to_string(), pick.clone()))
+            .collect(),
+    };
+    serde_json::to_vec(&wire).expect("a pick list is plain data")
+}
+
 impl PickDoc {
-    /// An empty list. Each `PickDoc` writes under a random client id of its
-    /// own, which yrs needs of two copies written at once, so make one per
-    /// change rather than keeping one around.
+    /// An empty list.
     pub fn new() -> PickDoc {
-        let doc = Doc::new();
-        let picks = doc.get_or_insert_map(PICKS);
-        PickDoc { doc, picks }
+        PickDoc::default()
     }
 
     /// A list from its stored state ([`PickDoc::state`]).
@@ -163,46 +253,65 @@ impl PickDoc {
     }
 
     /// A document for a list stored only as rows: one written before the
-    /// document existed. Make it once and keep it. Made twice, the two would
-    /// merge as two adds of every team.
+    /// document existed, or a device's copy, which has the rows alone. The
+    /// same rows always make the same document, so two made apart merge as
+    /// one.
     pub fn from_entries(entries: &[Entry]) -> PickDoc {
-        let list = PickDoc::new();
-        {
-            let mut txn = list.doc.transact_mut();
-            let mut key = String::new();
-            for entry in entries {
-                key = between(&key, None, None);
-                let mut pick = MapPrelim::from([
-                    (ID, In::from(entry.record_id.as_str())),
-                    (KEY, In::from(key.as_str())),
-                    (CROSSED, In::from(entry.crossed)),
-                ]);
-                if let Some(tag) = entry.tag {
-                    pick.insert(TAG.into(), In::from(tag.key()));
-                }
-                list.picks
-                    .insert(&mut txn, entry.team_number.to_string(), pick);
-            }
+        let mut list = PickDoc::new();
+        let mut key = String::new();
+        for entry in entries {
+            key = between(&key, None, None);
+            list.picks.insert(
+                entry.team_number,
+                Pick {
+                    born: 0,
+                    id: entry.record_id.clone(),
+                    gone: false,
+                    at: Written(0, key.clone()),
+                    tag: Written(0, entry.tag.map(|tag| tag.key().to_string())),
+                    crossed: Written(0, entry.crossed),
+                },
+            );
         }
         list
     }
 
     /// The whole document as one update: to store, or to send a copy.
     pub fn state(&self) -> Vec<u8> {
-        self.doc
-            .transact()
-            .encode_state_as_update_v1(&StateVector::default())
+        encode(self.picks.iter())
     }
 
     /// Merge an update from another copy: a change it made, or its whole
     /// state. Merging the same one twice changes nothing.
     pub fn merge(&mut self, update: &[u8]) -> Result<(), String> {
-        let update =
-            Update::decode_v1(update).map_err(|e| format!("not a pick list update: {e}"))?;
-        self.doc
-            .transact_mut()
-            .apply_update(update)
-            .map_err(|e| format!("not a pick list update: {e}"))
+        let wire: Wire =
+            serde_json::from_slice(update).map_err(|e| format!("not a pick list update: {e}"))?;
+        if wire.tealteam_picks != FORMAT {
+            return Err(format!(
+                "not a pick list update this build reads: format {}",
+                wire.tealteam_picks
+            ));
+        }
+        // All of it or none: checked whole before any of it is merged.
+        let mut theirs = Vec::with_capacity(wire.picks.len());
+        for (team, pick) in wire.picks {
+            let team: i32 = team
+                .parse()
+                .map_err(|_| format!("not a pick list update: {team:?} is not a team"))?;
+            if pick.count() > MAX_COUNT {
+                return Err("not a pick list update: a count out of range".into());
+            }
+            theirs.push((team, pick));
+        }
+        for (team, pick) in theirs {
+            match self.picks.get_mut(&team) {
+                Some(ours) => ours.merge(pick),
+                None => {
+                    self.picks.insert(team, pick);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The list, best first.
@@ -211,34 +320,22 @@ impl PickDoc {
     }
 
     fn placed(&self) -> Vec<Placed> {
-        let txn = self.doc.transact();
-        let text = |pick: &MapRef, field: &str| match pick.get(&txn, field) {
-            Some(Out::Any(Any::String(s))) => Some(s.to_string()),
-            _ => None,
-        };
         let mut list: Vec<Placed> = self
             .picks
-            .iter(&txn)
-            .filter_map(|(team, pick)| {
-                let team_number = team.parse().ok()?;
-                let Out::YMap(pick) = pick else { return None };
-                // What this build did not write is read as best it can be: a
-                // pick with no record id cannot be stored, and is left out,
-                // and a key it cannot order by sorts first.
-                let record_id = text(&pick, ID)?;
-                let key = text(&pick, KEY)
+            .iter()
+            .filter(|(_, pick)| !pick.gone)
+            .map(|(&team_number, pick)| Placed {
+                // A key this build cannot order by sorts first.
+                key: Some(&pick.at.1)
                     .filter(|k| valid_key(k))
-                    .unwrap_or_default();
-                let crossed = matches!(pick.get(&txn, CROSSED), Some(Out::Any(Any::Bool(true))));
-                Some(Placed {
-                    key,
-                    entry: Entry {
-                        record_id,
-                        team_number,
-                        tag: text(&pick, TAG).as_deref().and_then(Tag::parse),
-                        crossed,
-                    },
-                })
+                    .cloned()
+                    .unwrap_or_default(),
+                entry: Entry {
+                    record_id: pick.id.clone(),
+                    team_number,
+                    tag: pick.tag.1.as_deref().and_then(Tag::parse),
+                    crossed: pick.crossed.1,
+                },
             })
             .collect();
         list.sort_by(|a, b| (&a.key, a.entry.team_number).cmp(&(&b.key, b.entry.team_number)));
@@ -258,8 +355,11 @@ impl PickDoc {
         let list = self.placed();
         let team = edit.team();
         let found = list.iter().position(|p| p.entry.team_number == team);
-        let jitter = Some(self.doc.client_id().get());
-        let mut txn = self.doc.transact_mut();
+        // One past everything this copy has seen, so this change outranks it.
+        let count = 1 + self.picks.values().map(Pick::count).max().unwrap_or(0);
+        // Differs by team, so two copies putting two teams into one gap at
+        // once do not give them the same key.
+        let jitter = Some((team as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ count);
 
         if let Edit::Add { record_id, .. } = edit {
             if let Some(at) = found {
@@ -272,28 +372,32 @@ impl PickDoc {
                 return Err(format!("Team {team} is not at this event."));
             }
             let last = list.last().map(|p| p.key.as_str()).unwrap_or_default();
-            let pick = MapPrelim::from([
-                (ID, In::from(record_id.as_str())),
-                (KEY, In::from(between(last, None, jitter))),
-                (CROSSED, In::from(false)),
-            ]);
-            self.picks.insert(&mut txn, team.to_string(), pick);
-            return Ok(Some(txn.encode_update_v1()));
+            let pick = Pick {
+                born: count,
+                id: record_id.clone(),
+                gone: false,
+                at: Written(count, between(last, None, jitter)),
+                tag: Written(count, None),
+                crossed: Written(count, false),
+            };
+            // Over whatever was left of the team from before it was removed.
+            self.picks.insert(team, pick);
+            return Ok(Some(self.change(team)));
         }
 
         // Another lead may have taken it off a moment ago.
         let Some(at) = found else {
             return Err(format!("Team {team} is not on the list."));
         };
-        let name = team.to_string();
-        let Some(Out::YMap(pick)) = self.picks.get(&txn, &name) else {
-            unreachable!("placed() read it from this map");
-        };
+        let pick = self
+            .picks
+            .get_mut(&team)
+            .expect("placed() read it from this map");
         let to = match *edit {
             Edit::Add { .. } => unreachable!("handled above"),
             Edit::Remove { .. } => {
-                self.picks.remove(&mut txn, &name);
-                return Ok(Some(txn.encode_update_v1()));
+                pick.gone = true;
+                return Ok(Some(self.change(team)));
             }
             Edit::Up { .. } => at.saturating_sub(1),
             Edit::Down { .. } => at + 1,
@@ -302,22 +406,15 @@ impl PickDoc {
                 if list[at].entry.crossed == crossed {
                     return Ok(None);
                 }
-                pick.insert(&mut txn, CROSSED, crossed);
-                return Ok(Some(txn.encode_update_v1()));
+                pick.crossed = Written(count, crossed);
+                return Ok(Some(self.change(team)));
             }
             Edit::Tag { tag, .. } => {
                 if list[at].entry.tag == tag {
                     return Ok(None);
                 }
-                match tag {
-                    Some(tag) => {
-                        pick.insert(&mut txn, TAG, tag.key());
-                    }
-                    None => {
-                        pick.remove(&mut txn, TAG);
-                    }
-                }
-                return Ok(Some(txn.encode_update_v1()));
+                pick.tag = Written(count, tag.map(|tag| tag.key().to_string()));
+                return Ok(Some(self.change(team)));
             }
         };
 
@@ -334,15 +431,13 @@ impl PickDoc {
             .map(|(_, p)| p.key.as_str())
             .collect();
         let before = if to == 0 { "" } else { others[to - 1] };
-        let key = between(before, others.get(to).copied(), jitter);
-        pick.insert(&mut txn, KEY, key);
-        Ok(Some(txn.encode_update_v1()))
+        pick.at = Written(count, between(before, others.get(to).copied(), jitter));
+        Ok(Some(self.change(team)))
     }
-}
 
-impl Default for PickDoc {
-    fn default() -> PickDoc {
-        PickDoc::new()
+    /// One team as it now is: the update a change to it sends.
+    fn change(&self, team: i32) -> Vec<u8> {
+        encode(self.picks.get_key_value(&team).into_iter())
     }
 }
 
@@ -367,8 +462,8 @@ fn valid_key(key: &str) -> bool {
 /// A key after `a` and before `b`, or anywhere after `a` when `b` is `None`.
 /// `""` is before every key.
 ///
-/// `jitter`, a copy's client id, adds two digits where they fit, so two
-/// copies putting a team into the same gap at once do not pick the same key.
+/// `jitter`, a number that differs by team, adds two digits where they fit, so
+/// two copies putting teams into the same gap at once do not pick the same key.
 /// If they did, the tie would be broken by team number, and nothing could
 /// later be put between those two. When `a` is not before `b` -- such a tie
 /// -- the key goes after `a`, and so after both.
@@ -538,7 +633,7 @@ mod tests {
         let picks = PickDoc::from_entries(&rows);
         assert_eq!(picks.entries(), rows);
         assert_eq!(copy(&picks).entries(), rows);
-        assert!(PickDoc::load(b"not yrs").is_err());
+        assert!(PickDoc::load(b"not a list").is_err());
     }
 
     #[test]
@@ -775,6 +870,108 @@ mod tests {
         assert!(between("z", None, None).as_str() > "z");
         // A tie leaves no room between, so the key goes after both.
         assert!(between("h", Some("h"), None).as_str() > "h");
+    }
+
+    #[test]
+    fn the_changes_merge_to_one_list_in_any_order_any_number_of_times() {
+        // Three copies of one list, each changed apart, including the cases
+        // that cannot all land: the same team moved, added, and removed.
+        let start = doc(&[254, 1678, 118, 971]);
+        let mut changes = Vec::new();
+        for edits in [
+            vec![
+                Edit::Down { team: 254 },
+                Edit::Remove { team: 118 },
+                Edit::Add {
+                    team: 10101,
+                    record_id: "a-10101".into(),
+                },
+            ],
+            vec![
+                Edit::MoveTo {
+                    team: 254,
+                    place: 4,
+                },
+                Edit::Cross {
+                    team: 118,
+                    crossed: true,
+                },
+                Edit::Add {
+                    team: 10101,
+                    record_id: "b-10101".into(),
+                },
+            ],
+            vec![
+                Edit::Remove { team: 971 },
+                Edit::Add {
+                    team: 971,
+                    record_id: "again-971".into(),
+                },
+                Edit::Tag {
+                    team: 1678,
+                    tag: Some(Tag::Green),
+                },
+            ],
+        ] {
+            let mut theirs = copy(&start);
+            for e in edits {
+                changes.push(edit(&mut theirs, e));
+            }
+        }
+
+        let merged = |order: &[usize]| {
+            let mut list = copy(&start);
+            for &i in order {
+                list.merge(&changes[i]).expect("merges");
+            }
+            list
+        };
+        let forwards: Vec<usize> = (0..changes.len()).collect();
+        let backwards: Vec<usize> = forwards.iter().rev().copied().collect();
+        let shuffled = [4, 0, 8, 2, 6, 1, 7, 3, 5];
+        let twice: Vec<usize> = forwards.iter().chain(&shuffled).copied().collect();
+
+        let one = merged(&forwards);
+        assert_eq!(merged(&backwards), one);
+        assert_eq!(merged(&shuffled), one);
+        assert_eq!(merged(&twice), one, "a change merged again changes nothing");
+        assert_eq!(one.state(), merged(&backwards).state(), "byte for byte");
+
+        let teams = order(&one);
+        assert!(!teams.contains(&118), "the removal beat the cross");
+        assert!(teams.contains(&971), "added again after its removal");
+        assert_eq!(teams.iter().filter(|&&t| t == 10101).count(), 1);
+        let again = one.entries().into_iter().find(|e| e.team_number == 971);
+        assert_eq!(again.unwrap().record_id, "again-971");
+    }
+
+    #[test]
+    fn the_same_rows_always_make_the_same_document() {
+        // A device builds its document from its snapshot's rows, and the
+        // server from its own: the same rows, so the same document, and
+        // merged they are still one list, not two adds of every team.
+        let rows = list(&[254, 1678, 118]);
+        let mut server = PickDoc::from_entries(&rows);
+        let device = PickDoc::from_entries(&rows);
+        assert_eq!(server.state(), device.state());
+        server.merge(&device.state()).unwrap();
+        assert_eq!(server.entries(), rows);
+    }
+
+    #[test]
+    fn what_is_not_a_list_is_refused_whole() {
+        let mut picks = doc(&[254]);
+        let before = picks.state();
+        for bad in [
+            &b"\x01\x02\x03 a yrs update, from a list stored before"[..],
+            br#"{"tealteam_picks":2,"picks":{}}"#,
+            br#"{"tealteam_picks":1,"picks":{"robot":{"born":1,"id":"x","at":[1,"i"],"tag":[1,null],"crossed":[1,false]}}}"#,
+            // A count nothing could be counted past.
+            br#"{"tealteam_picks":1,"picks":{"1678":{"born":1,"id":"x","at":[18446744073709551615,"i"],"tag":[1,null],"crossed":[1,false]}}}"#,
+        ] {
+            assert!(picks.merge(bad).is_err());
+            assert_eq!(picks.state(), before, "and nothing of it was taken");
+        }
     }
 
     #[test]

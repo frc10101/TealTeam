@@ -1,15 +1,15 @@
-//! Users, sessions, and devices: `tt_repo_sqlite::users`, on the device.
+//! Users, sessions, and devices.
 //!
-//! A snapshot carries no rows of these tables (S10): they never leave the
-//! server. They are here so that the browser's repo is the whole trait, and
-//! the same SQL answers the same way on either side (C11).
+//! A device's snapshot carries no sessions or devices, and only the names of
+//! the users its rows mention (S10): the rest never leaves the server. The
+//! browser runs these all the same, so its repo is the whole trait.
 
 use chrono::{DateTime, Utc};
 use rusqlite::{OptionalExtension, Row, params};
 use tt_core::user::{Roles, Session, User};
 use tt_repo::{Credentials, Device, NewUser, RepoError, Result, Scout};
 
-use crate::ClientRepo;
+use crate::Store;
 use crate::sql::{Context, is_unique_violation, query_err, to_sql, ts_column};
 
 fn user_from_row(row: &Row) -> rusqlite::Result<User> {
@@ -38,8 +38,8 @@ fn device_from_row(row: &Row) -> rusqlite::Result<Device> {
     })
 }
 
-impl ClientRepo {
-    pub(crate) fn create_user_impl(&self, new_user: NewUser, now: DateTime<Utc>) -> Result<User> {
+impl Store {
+    pub fn create_user(&self, new_user: NewUser, now: DateTime<Utc>) -> Result<User> {
         let ts = to_sql(now);
         let id = self.conn.query_row(
             "INSERT INTO users (email, name, password_hash, team_number, \
@@ -77,7 +77,9 @@ impl ClientRepo {
         })
     }
 
-    pub(crate) fn credentials_by_email_impl(&self, email: &str) -> Result<Option<Credentials>> {
+    pub fn credentials_by_email(&self, email: &str) -> Result<Option<Credentials>> {
+        // lower() on both sides so this uses the unique index and matches the
+        // constraint exactly.
         self.conn
             .query_row(
                 "SELECT id, email, name, team_number, is_admin, is_lead_scout, is_coach, \
@@ -95,7 +97,7 @@ impl ClientRepo {
             .ctx("looking up credentials")
     }
 
-    pub(crate) fn user_by_id_impl(&self, id: i64) -> Result<Option<User>> {
+    pub fn user_by_id(&self, id: i64) -> Result<Option<User>> {
         self.conn
             .query_row(
                 "SELECT id, email, name, team_number, is_admin, is_lead_scout, is_coach \
@@ -107,7 +109,7 @@ impl ClientRepo {
             .ctx("loading user")
     }
 
-    pub(crate) fn password_hash_impl(&self, user_id: i64) -> Result<Option<String>> {
+    pub fn password_hash(&self, user_id: i64) -> Result<Option<String>> {
         self.conn
             .query_row(
                 "SELECT password_hash FROM users WHERE id = ?",
@@ -118,12 +120,7 @@ impl ClientRepo {
             .ctx("loading password hash")
     }
 
-    pub(crate) fn set_password_hash_impl(
-        &self,
-        user_id: i64,
-        hash: &str,
-        now: DateTime<Utc>,
-    ) -> Result<()> {
+    pub fn set_password_hash(&self, user_id: i64, hash: &str, now: DateTime<Utc>) -> Result<()> {
         self.conn
             .execute(
                 "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
@@ -133,7 +130,7 @@ impl ClientRepo {
         Ok(())
     }
 
-    pub(crate) fn record_login_impl(&self, user_id: i64, now: DateTime<Utc>) -> Result<()> {
+    pub fn record_login(&self, user_id: i64, now: DateTime<Utc>) -> Result<()> {
         self.conn
             .execute(
                 "UPDATE users SET last_login_at = ? WHERE id = ?",
@@ -143,7 +140,7 @@ impl ClientRepo {
         Ok(())
     }
 
-    pub(crate) fn has_any_user_impl(&self) -> Result<bool> {
+    pub fn has_any_user(&self) -> Result<bool> {
         let count: i64 = self
             .conn
             .query_row("SELECT COUNT(*) FROM users", [], |row| row.get(0))
@@ -153,7 +150,7 @@ impl ClientRepo {
 
     // ── Sessions ────────────────────────────────────────────────────────────
 
-    pub(crate) fn create_session_impl(&self, session: &Session, now: DateTime<Utc>) -> Result<()> {
+    pub fn create_session(&self, session: &Session, now: DateTime<Utc>) -> Result<()> {
         self.conn
             .execute(
                 "INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
@@ -168,7 +165,7 @@ impl ClientRepo {
         Ok(())
     }
 
-    pub(crate) fn session_user_impl(
+    pub fn session_user(
         &self,
         session_id: &str,
         now: DateTime<Utc>,
@@ -203,21 +200,23 @@ impl ClientRepo {
             user_id,
             expires_at,
         };
+        // Expiry cleans up as a side effect of normal traffic, so there is no
+        // sweeper task to forget to start.
         if session.is_expired(now) {
-            self.delete_session_impl(session_id)?;
+            self.delete_session(session_id)?;
             return Ok(None);
         }
         Ok(Some((session, user)))
     }
 
-    pub(crate) fn delete_session_impl(&self, session_id: &str) -> Result<()> {
+    pub fn delete_session(&self, session_id: &str) -> Result<()> {
         self.conn
             .execute("DELETE FROM sessions WHERE id = ?", [session_id])
             .ctx("deleting session")?;
         Ok(())
     }
 
-    pub(crate) fn purge_expired_sessions_impl(&self, now: DateTime<Utc>) -> Result<u64> {
+    pub fn purge_expired_sessions(&self, now: DateTime<Utc>) -> Result<u64> {
         let gone = self
             .conn
             .execute("DELETE FROM sessions WHERE expires_at <= ?", [to_sql(now)])
@@ -227,7 +226,7 @@ impl ClientRepo {
 
     // ── Devices ─────────────────────────────────────────────────────────────
 
-    pub(crate) fn record_clock_offset_impl(
+    pub fn record_clock_offset(
         &self,
         device_uuid: &str,
         offset_ms: i64,
@@ -243,7 +242,7 @@ impl ClientRepo {
         Ok(())
     }
 
-    pub(crate) fn touch_device_impl(
+    pub fn touch_device(
         &self,
         device_uuid: &str,
         user: Option<&User>,
@@ -261,7 +260,18 @@ impl ClientRepo {
             )
             .ctx("recording user heartbeat")?;
         }
-        // The server's statement, COALESCE and all; see its comments.
+        // A6: a person is online because their page just checked in, not
+        // because they hold a session that outlives their leaving by a day
+        // (the UPDATE above).
+        //
+        // The COALESCE on team_number is what makes a borrowed tablet keep
+        // the team it was first seen with, rather than being relabelled by
+        // whoever picks it up next. last_user_id is simply the latest:
+        // nobody signed in leaves it null.
+        //
+        // No `--` comments inside the string: the backslash continuation
+        // removes the newline, so a SQL line comment would swallow the rest
+        // of the statement, silently, because it stays valid SQL.
         let device = tx
             .query_row(
                 "INSERT INTO devices \
@@ -289,7 +299,7 @@ impl ClientRepo {
         Ok(device)
     }
 
-    pub(crate) fn device_by_uuid_impl(&self, device_uuid: &str) -> Result<Option<Device>> {
+    pub fn device_by_uuid(&self, device_uuid: &str) -> Result<Option<Device>> {
         self.conn
             .query_row(
                 "SELECT id, device_uuid, name, team_number, last_seen_at, last_user_id, \
@@ -302,7 +312,7 @@ impl ClientRepo {
             .ctx("loading device")
     }
 
-    pub(crate) fn list_devices_impl(&self) -> Result<Vec<Device>> {
+    pub fn list_devices(&self) -> Result<Vec<Device>> {
         self.all(
             "SELECT id, device_uuid, name, team_number, last_seen_at, last_user_id, \
                     clock_offset_ms \
@@ -313,7 +323,7 @@ impl ClientRepo {
         )
     }
 
-    pub(crate) fn rename_device_impl(&self, id: i64, name: &str, now: DateTime<Utc>) -> Result<()> {
+    pub fn rename_device(&self, id: i64, name: &str, now: DateTime<Utc>) -> Result<()> {
         self.conn
             .execute(
                 "UPDATE devices SET name = ?, updated_at = ? WHERE id = ?",
@@ -323,7 +333,7 @@ impl ClientRepo {
         Ok(())
     }
 
-    pub(crate) fn list_scouts_impl(&self) -> Result<Vec<Scout>> {
+    pub fn list_scouts(&self) -> Result<Vec<Scout>> {
         self.all(
             "SELECT id, name, team_number, last_seen_at FROM users \
              ORDER BY name COLLATE NOCASE, id",

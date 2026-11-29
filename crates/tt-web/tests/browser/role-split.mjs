@@ -226,6 +226,9 @@ await fillPlayed(2);
 await evaluate(`document.querySelector('form button[type=submit].btn-primary').focus()`);
 await key("Enter", "Enter", 13);
 check("Enter on Save saves it", (await waitRows("select count(*) from observations where team_number=10007", 1)) === "1");
+// The row is stored before the browser has followed the save's redirect: let
+// it land, or it overtakes the next page asked for.
+for (let i = 0; i < 50 && !(await evaluate("location.search.includes('saved=')")); i++) await sleep(100);
 
 // ---- Laptop: /help (G5) and the downloadable scouting page (C15).
 await audit("laptop /help", `/help?event=${EV}`);

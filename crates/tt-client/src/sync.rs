@@ -31,7 +31,7 @@ use tt_core::outbox::{MAX_PER_PUSH, Outcome, Push, PushReply};
 use tt_repo::{NewUpstream, RepoError, Result};
 
 use crate::ClientRepo;
-use crate::sql::{Context, to_sql};
+use tt_sql::sql::{Context, to_sql};
 
 /// The cursors a snapshot leaves (`tt_repo_sqlite::snapshot`).
 pub const CHANGES_SOURCE: &str = "server:changes";
@@ -352,7 +352,8 @@ impl Fields<'_> {
 impl ClientRepo {
     /// How far this device has read one of the Pi's logs.
     pub fn cursor(&self, source: &str) -> Result<i64> {
-        self.conn
+        self.store
+            .conn
             .query_row(
                 "SELECT COALESCE(MAX(cursor), 0) FROM sync_state WHERE source = ?",
                 [source],
@@ -375,7 +376,11 @@ impl ClientRepo {
     /// upstream responses, through the same append as the device's own.
     fn apply(&self, pulled: Pulled, now: DateTime<Utc>, report: &mut Report) -> Result<()> {
         self.ensure_outbox()?;
-        let tx = self.conn.unchecked_transaction().ctx("applying a pull")?;
+        let tx = self
+            .store
+            .conn
+            .unchecked_transaction()
+            .ctx("applying a pull")?;
         for change in &pulled.changes {
             match apply_change(&tx, change) {
                 Ok(true) => report.applied += 1,
@@ -385,7 +390,7 @@ impl ClientRepo {
                     change.entity,
                     change.entity_pk
                 ),
-                Err(e) => return Err(crate::sql::query_err("applying a change", e)),
+                Err(e) => return Err(tt_sql::sql::query_err("applying a change", e)),
             }
             if change.entity == "observation" && change.op == "upsert" {
                 report.echoed += tx
@@ -400,7 +405,7 @@ impl ClientRepo {
         tx.commit().ctx("applying a pull")?;
 
         for entry in pulled.upstream {
-            let appended = self.append_upstream_impl(&NewUpstream {
+            let appended = self.store.append_upstream(&NewUpstream {
                 api: entry.api,
                 path: entry.path,
                 etag: entry.etag,
@@ -410,7 +415,11 @@ impl ClientRepo {
             })?;
             report.upstream += usize::from(appended.is_some());
         }
-        let tx = self.conn.unchecked_transaction().ctx("applying a pull")?;
+        let tx = self
+            .store
+            .conn
+            .unchecked_transaction()
+            .ctx("applying a pull")?;
         Self::set_cursor(&tx, UPSTREAM_SOURCE, pulled.upstream_cursor, now)?;
         tx.commit().ctx("applying a pull")
     }

@@ -51,8 +51,8 @@ use tt_upstream::tba::TbaClient;
 use tt_upstream::{Uplink, UpstreamError};
 
 use crate::ClientRepo;
-use crate::sql::{Context, from_sql, to_sql};
 use crate::sync::{Reply, Stop, Transport, stopped};
+use tt_sql::sql::{Context, from_sql, to_sql};
 
 /// What the device's own fetches are logged as.
 pub const VIA: &str = "device";
@@ -283,7 +283,7 @@ impl<T: Transport> Courier<T> {
 
         let fetched = std::mem::take(&mut *fetched.lock().unwrap_or_else(|e| e.into_inner()));
         for f in fetched {
-            let appended = repo.append_upstream_impl(&NewUpstream {
+            let appended = repo.store.append_upstream(&NewUpstream {
                 api: f.api.to_string(),
                 path: f.path,
                 etag: f.etag,
@@ -361,14 +361,16 @@ fn describe(stop: &Stop) -> String {
 
 impl ClientRepo {
     pub(crate) fn ensure_courier(&self) -> Result<()> {
-        self.conn
+        self.store
+            .conn
             .execute_batch(COURIER)
             .ctx("making the device's courier table")
     }
 
     fn courier_value(&self, key: &str) -> Result<Option<String>> {
         self.ensure_courier()?;
-        self.conn
+        self.store
+            .conn
             .query_row("SELECT value FROM courier WHERE key = ?", [key], |row| {
                 row.get(0)
             })
@@ -379,12 +381,13 @@ impl ClientRepo {
     fn set_courier_value(&self, key: &str, value: Option<&str>) -> Result<()> {
         self.ensure_courier()?;
         match value {
-            Some(value) => self.conn.execute(
+            Some(value) => self.store.conn.execute(
                 "INSERT INTO courier (key, value) VALUES (?1, ?2) \
                  ON CONFLICT (key) DO UPDATE SET value = ?2 WHERE value <> ?2",
                 params![key, value],
             ),
             None => self
+                .store
                 .conn
                 .execute("DELETE FROM courier WHERE key = ?", [key]),
         }
@@ -404,7 +407,7 @@ impl ClientRepo {
     fn held_tba(&self, events: &[String]) -> Result<Vec<(String, String, String)>> {
         let mut held = Vec::new();
         for event in events {
-            held.extend(self.all(
+            held.extend(self.store.all(
                 "SELECT path, etag, body FROM upstream AS u \
                  WHERE api = 'tba' AND etag IS NOT NULL AND path LIKE ?1 \
                  AND seq = (SELECT MAX(seq) FROM upstream WHERE api = 'tba' AND path = u.path)",
@@ -426,7 +429,8 @@ impl ClientRepo {
     /// Responses this device fetched that the Pi has not read.
     pub fn waiting_upstream(&self) -> Result<usize> {
         let after = self.pushed_cursor()?;
-        self.conn
+        self.store
+            .conn
             .query_row(
                 "SELECT COUNT(*) FROM upstream WHERE via = ? AND seq > ?",
                 params![VIA, after],
@@ -440,7 +444,7 @@ impl ClientRepo {
     /// or `None` when there is nothing.
     pub fn bundle(&self, fresh_log: impl FnOnce() -> String) -> Result<Option<Bundle>> {
         let after = self.pushed_cursor()?;
-        let rows = self.all(
+        let rows = self.store.all(
             "SELECT seq, api, path, etag, body, fetched_at FROM upstream \
              WHERE via = ? AND seq > ? ORDER BY seq",
             params![VIA, after],

@@ -180,7 +180,7 @@ async fn an_unchanged_schedule_is_still_a_sync_and_counts_as_contact() {
     // data last change": a 304 is TBA saying the stored copy is current.
     let (base, up) = stub().await;
     let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-    tt_repo_sqlite::migrate::apply(repo.pool())
+    tt_repo_sqlite::migrate::apply(&repo)
         .await
         .expect("migrate");
     let event = tt_core::records::Event {

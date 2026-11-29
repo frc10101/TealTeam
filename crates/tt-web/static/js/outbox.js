@@ -56,7 +56,7 @@
   var WIRE = ["client_record_id", "match_key", "team_number", "payload", "schema_version", "observed_at"];
 
   function meta(name) {
-    var el = document.querySelector('meta[name="' + name + '"]');
+    var el = /** @type {HTMLMetaElement} */ (document.querySelector('meta[name="' + name + '"]'));
     return el ? el.content : "";
   }
 
@@ -278,7 +278,7 @@
 
   // ── Holding the form ────────────────────────────────────────────────────
 
-  var form = document.getElementById("scout-form");
+  var form = /** @type {HTMLFormElement} */ (document.getElementById("scout-form"));
 
   function entryOf() {
     var payload = {};
@@ -347,7 +347,7 @@
       var away = false;
       fetch(form.action, {
         method: "POST",
-        body: new URLSearchParams(new FormData(form)),
+        body: new URLSearchParams(/** @type {any} */ (new FormData(form))),
         credentials: "same-origin",
         redirect: "follow",
         signal: abort && abort.signal,
@@ -410,7 +410,7 @@
     if (!document.hidden) flush();
   });
   // S11: send what is held before the page reloads into a new build.
-  document.addEventListener("tt:before-update", function (event) {
+  document.addEventListener("tt:before-update", function (/** @type {CustomEvent} */ event) {
     if (event.detail && event.detail.waitFor) event.detail.waitFor.push(flush());
   });
   setInterval(function () {

@@ -1,0 +1,20 @@
+[package]
+name = "tt-sql"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tt-core = { workspace = true }
+tt-repo = { workspace = true }
+# Formatting timestamps; not "clock": the caller passes `now`.
+chrono = { workspace = true, features = ["alloc"] }
+rusqlite = { workspace = true }
+tracing = { workspace = true }
+
+# Natively SQLite's C is compiled in, so the Pi needs no libsqlite3. On wasm32
+# rusqlite runs on sqlite-wasm-rs instead.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rusqlite = { workspace = true, features = ["bundled"] }
+
+# NOTE: this crate must stay wasm-clean: no tokio, no file system, no clock.
+# The server's side of storage is tt-repo-sqlite; the browser's is tt-client.

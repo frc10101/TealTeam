@@ -530,14 +530,10 @@ async fn run_all(state: &AppState, dir: &Path) -> anyhow::Result<Report> {
     for suffix in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{suffix}", scratch.display()));
     }
-    sqlx::query("VACUUM INTO ?")
-        .bind(
-            scratch
-                .to_str()
-                .ok_or_else(|| anyhow::anyhow!("a utf-8 path"))?,
-        )
-        .execute(state.repo.pool())
-        .await?;
+    let copy_to = scratch
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("a utf-8 path"))?;
+    state.repo.with(|c| c.execute("VACUUM INTO ?", [copy_to]))?;
     let repo = SqliteRepo::connect(&format!("sqlite://{}?mode=rwc", scratch.display()))?;
     let copy = AppState {
         repo: Arc::new(repo),
@@ -1468,9 +1464,14 @@ async fn snapshot_counts(
     path: &Path,
     team: Option<i32>,
 ) -> anyhow::Result<Vec<(String, i64, bool)>> {
-    use sqlx::Connection;
-    let mut conn =
-        sqlx::SqliteConnection::connect(&format!("sqlite://{}?mode=ro", path.display())).await?;
+    use tt_repo_sqlite::rusqlite::{Connection, OpenFlags};
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let count = |sql: &str, like: Option<String>| -> anyhow::Result<i64> {
+        Ok(match like {
+            Some(like) => conn.query_row(sql, [like], |row| row.get(0))?,
+            None => conn.query_row(sql, [], |row| row.get(0))?,
+        })
+    };
     let mut out = Vec::new();
     for table in [
         "sessions",
@@ -1481,41 +1482,37 @@ async fn snapshot_counts(
         "pick_list_docs",
         "handoff_scans",
     ] {
-        let n: i64 =
-            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
-                .fetch_one(&mut conn)
-                .await?;
+        let n = count(&format!("SELECT COUNT(*) FROM {table}"), None)?;
         out.push((
             format!("has an empty {table} table (never replicated)"),
             n,
             true,
         ));
     }
-    let n: i64 = sqlx::query_scalar(
+    let n = count(
         "SELECT COUNT(*) FROM users WHERE email LIKE '%@%' OR password_hash LIKE '$argon2%'",
-    )
-    .fetch_one(&mut conn)
-    .await?;
+        None,
+    )?;
     out.push(("has no email or password hash in users".into(), n, true));
     for marker in forbidden(team) {
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM observations WHERE payload LIKE ?")
-            .bind(format!("%{marker}%"))
-            .fetch_one(&mut conn)
-            .await?;
+        let n = count(
+            "SELECT COUNT(*) FROM observations WHERE payload LIKE ?",
+            Some(format!("%{marker}%")),
+        )?;
         out.push((format!("has no {marker} note"), n, true));
     }
     if let Some(own) = own_note(team) {
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM observations WHERE payload LIKE ?")
-            .bind(format!("%{own}%"))
-            .fetch_one(&mut conn)
-            .await?;
+        let n = count(
+            "SELECT COUNT(*) FROM observations WHERE payload LIKE ?",
+            Some(format!("%{own}%")),
+        )?;
         out.push((format!("keeps its own {own} notes"), n, false));
     }
-    let foreign: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM pick_list_entries WHERE owning_team IS NOT ?")
-            .bind(team)
-            .fetch_one(&mut conn)
-            .await?;
+    let foreign: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM pick_list_entries WHERE owning_team IS NOT ?",
+        [team],
+        |row| row.get(0),
+    )?;
     out.push(("has only its own team's pick list".into(), foreign, true));
     Ok(out)
 }

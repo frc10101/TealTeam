@@ -92,15 +92,15 @@
     var key = !reachable
       ? held ? "held" : "offline"
       : sending || held ? "syncing" : review ? "review" : "synced";
-    var counted = chip.querySelector('[data-link="held"]');
+    var counted = /** @type {HTMLElement} */ (chip.querySelector('[data-link="held"]'));
     if (counted) {
-      var label = counted.dataset.label.replace("{n}", held);
-      var meaning = counted.dataset.meaning.replace("{n}", held);
+      var label = counted.dataset.label.replace("{n}", String(held));
+      var meaning = counted.dataset.meaning.replace("{n}", String(held));
       counted.querySelector("[data-link-label]").textContent = label;
       counted.querySelector("[data-link-meaning]").textContent = meaning;
       counted.title = meaning;
     }
-    chip.querySelectorAll("[data-link]").forEach(function (state) {
+    chip.querySelectorAll("[data-link]").forEach(function (/** @type {HTMLElement} */ state) {
       state.hidden = state.dataset.link !== key;
     });
   }
@@ -138,7 +138,7 @@
 
   // S11: the page's own versions, from the layout's <meta> tags.
   function stamp(name) {
-    var meta = document.querySelector('meta[name="' + name + '"]');
+    var meta = /** @type {HTMLMetaElement} */ (document.querySelector('meta[name="' + name + '"]'));
     return meta ? meta.content : "";
   }
   var built = { build: stamp("tt-build"), schema: stamp("tt-schema"), form: stamp("tt-form") };
@@ -162,13 +162,13 @@
     var banner = document.getElementById("update-banner");
     if (!banner) return location.reload();
     var formChanged = String(health.form) !== built.form;
-    banner.querySelector("[data-update-form]").hidden = !formChanged;
+    /** @type {HTMLElement} */ (banner.querySelector("[data-update-form]")).hidden = !formChanged;
     // Nothing under the banner can be reached, by pointer or by keyboard.
     Array.prototype.forEach.call(document.body.children, function (el) {
       if (el !== banner) el.inert = true;
     });
     banner.hidden = false;
-    var button = banner.querySelector("[data-update-reload]");
+    var button = /** @type {HTMLButtonElement} */ (banner.querySelector("[data-update-reload]"));
     button.focus();
     button.addEventListener("click", function () {
       button.disabled = true;
@@ -196,7 +196,7 @@
 
   // A save is on its way until the next page replaces this one.
   document.addEventListener("submit", function (event) {
-    if (event.defaultPrevented || (event.target.method || "").toLowerCase() !== "post") return;
+    if (event.defaultPrevented || (/** @type {HTMLFormElement} */ (event.target).method || "").toLowerCase() !== "post") return;
     sending = true;
     show();
   });

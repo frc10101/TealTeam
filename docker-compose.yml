@@ -1,0 +1,60 @@
+# TealTeam on any machine with Docker (docs/event/DOCKER.md).
+#
+#   cp docker.env.example docker.env      # LAN_INTERFACE, and any API keys
+#   docker compose up -d --build
+#
+# With LAN_INTERFACE set (Linux hosts), this machine's Ethernet port becomes
+# the Pi's event LAN: Chromebooks on a switch cabled to it open
+# https://tealteam.local/. The first account made is the admin.
+services:
+  tealteam:
+    build: .
+    image: tealteam:local
+    container_name: tealteam
+    # Restart forever, as the Pi's service does: at an event there is no one
+    # to reset it.
+    restart: unless-stopped
+    env_file:
+      - path: docker.env
+        required: false
+    # On every host address, so also on the event LAN's 10.101.0.1. 80 and
+    # 443 are what the Pi redirects (port80.nft): URLs with no port.
+    ports:
+      - "80:8080"
+      - "443:8443"
+      - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - tealteam-data:/data
+    # tt-web has no SIGTERM handler, and PID 1 ignores signals it does not
+    # handle: tini as PID 1 lets `docker compose stop` end it at once. SQLite's
+    # WAL keeps the database whole either way.
+    init: true
+
+  # The wired event LAN: address, DHCP, DNS, mDNS (deploy/docker/lan/lan.sh).
+  # On the host's network, since DHCP has to reach the real Ethernet port,
+  # with NET_ADMIN to set its address and firewall, and the host's D-Bus to
+  # ask its NetworkManager and Avahi. Waits idle when LAN_INTERFACE is unset,
+  # as on Docker Desktop (Mac, Windows), which cannot reach a host port.
+  lan:
+    build:
+      context: .
+      dockerfile: deploy/docker/lan/Dockerfile
+    image: tealteam-lan:local
+    container_name: tealteam-lan
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    env_file:
+      - path: docker.env
+        required: false
+    volumes:
+      - /run/dbus:/run/dbus
+    init: true
+
+volumes:
+  # The database, its 10-minute backups and the CA. `docker compose down`
+  # keeps it; only `down -v` deletes it.
+  tealteam-data:

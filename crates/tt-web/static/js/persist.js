@@ -15,7 +15,7 @@
   "use strict";
 
   function show(state) {
-    document.querySelectorAll("[data-storage]").forEach(function (el) {
+    document.querySelectorAll("[data-storage]").forEach(function (/** @type {HTMLElement} */ el) {
       el.hidden = el.dataset.storage !== state;
     });
   }
@@ -50,7 +50,7 @@
       show("unsupported");
     });
 
-  var usage = document.querySelector("[data-storage-usage]");
+  var usage = /** @type {HTMLElement} */ (document.querySelector("[data-storage-usage]"));
   if (usage && storage.estimate) {
     storage.estimate().then(function (e) {
       if (!e.quota) return;

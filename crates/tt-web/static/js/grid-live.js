@@ -107,13 +107,13 @@
 
   var bypass = false;
   document.addEventListener("submit", function (event) {
-    var form = event.target;
+    var form = /** @type {HTMLFormElement} */ (event.target);
     // Element's own matches: Auto-distribute's field named "matches" hides
     // form.matches behind itself.
     if (bypass || !(form instanceof Element) || !Element.prototype.matches.call(form, "form[data-inplace]")) return;
     event.preventDefault();
-    var button = event.submitter;
-    var data = new URLSearchParams(new FormData(form));
+    var button = /** @type {HTMLButtonElement | null} */ (event.submitter);
+    var data = new URLSearchParams(/** @type {any} */ (new FormData(form)));
     if (button && button.name) data.append(button.name, button.value);
     var saved = form.elements.match ? form.elements.match.value : "";
 

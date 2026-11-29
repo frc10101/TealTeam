@@ -104,7 +104,7 @@ mod tests {
     /// Three events; team 10101 attends only the last.
     async fn repo() -> SqliteRepo {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_repo_sqlite::migrate::apply(&repo)
             .await
             .expect("migrate");
         let now = Utc::now();
@@ -209,7 +209,7 @@ mod tests {
     #[tokio::test]
     async fn an_empty_database_is_reported_as_such() {
         let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");
-        tt_repo_sqlite::migrate::apply(repo.pool())
+        tt_repo_sqlite::migrate::apply(&repo)
             .await
             .expect("migrate");
 
