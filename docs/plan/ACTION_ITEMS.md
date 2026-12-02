@@ -48,8 +48,6 @@ From the end of [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md)'s Results:
 
 - Some code comments cite removed features by their old IDs (S8, S11, D7
   and so on), or point at documents that have moved.
-- `GET /api/sync/pull` (the change feed a removed browser database read) is
-  still served; the load test and the access checks use it.
 - `graph.mjs` and `update-banner.mjs` are run by hand and are written against
   the 2026 form.
 
