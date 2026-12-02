@@ -1,4 +1,4 @@
-//! The team profile page (U11): `/teams?event=…&team=…`.
+//! The team profile page: `/teams?event=…&team=…`.
 //!
 //! Everything comes from storage. The retired page ran a blocking FIRST sync
 //! when a team had no local events, so a page render could wait many seconds on
@@ -71,7 +71,7 @@ pub async fn page(
 
 /// The page for the team `requested` names, at the event `context` selected.
 ///
-/// `viewer_team` decides whose notes are shown (U13): only that team's.
+/// `viewer_team` decides whose notes are shown: only that team's.
 async fn build<R: Repo + Sync>(
     repo: &R,
     season: &SeasonSchema,
@@ -218,7 +218,7 @@ async fn build<R: Repo + Sync>(
     page
 }
 
-/// When the newest of `observed` was recorded (U14): `"12 minutes ago"`,
+/// When the newest of `observed` was recorded: `"12 minutes ago"`,
 /// empty when there are none.
 pub fn latest_scouted(observed: &[&StoredObservation], now: DateTime<Utc>) -> String {
     observed
@@ -230,7 +230,7 @@ pub fn latest_scouted(observed: &[&StoredObservation], now: DateTime<Utc>) -> St
 }
 
 /// The notes `viewer_team` may read on `observed`, in match order: their own
-/// team's and no one else's (U13).
+/// team's and no one else's.
 fn note_lines(
     season: &SeasonSchema,
     viewer_team: Option<i32>,

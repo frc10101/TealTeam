@@ -1,4 +1,4 @@
-//! The home page (U3): `/?event=…`. Who is signed in, and the selected
+//! The home page: `/?event=…`. Who is signed in, and the selected
 //! event's card.
 
 use tt_model::season::SeasonSchema;

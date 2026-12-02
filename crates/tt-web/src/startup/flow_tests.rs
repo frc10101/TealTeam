@@ -95,7 +95,7 @@ async fn the_sections_are_a_tab_bar_for_the_signed_in_only() {
     let state = migrated_state().await;
     let cookie = signed_up(&state).await;
 
-    // U16: signed in, the sections are there, and the body keeps room for
+    // Signed in, the sections are there, and the body keeps room for
     // them as a bar along the bottom of a phone's screen.
     let page = text(get(&state, "/", Some(&cookie)).await).await;
     assert!(page.contains(r#"<body class="has-tabs">"#));
@@ -160,7 +160,7 @@ async fn assets_come_from_inside_the_binary_and_are_revalidated() {
 
 #[tokio::test]
 async fn every_page_is_installable_and_signed_in_pages_ask_to_keep_data() {
-    // C2.
+    // The install manifest.
     let state = migrated_state().await;
     let cookie = signed_up(&state).await;
     for (uri, cookie) in [("/sign-in", None), ("/account", Some(cookie.as_str()))] {
@@ -203,7 +203,7 @@ async fn every_page_is_installable_and_signed_in_pages_ask_to_keep_data() {
 
 #[tokio::test]
 async fn the_service_worker_and_its_shell_are_served_to_anyone() {
-    // C1.
+    // The build stamp.
     let state = migrated_state().await;
     let cookie = signed_up(&state).await;
 
@@ -222,7 +222,7 @@ async fn the_service_worker_and_its_shell_are_served_to_anyone() {
     let signed_in = text(get(&state, "/offline", Some(&cookie)).await).await;
     assert_eq!(anonymous, signed_in);
     assert!(!signed_in.contains("Sam"));
-    // C8: where agenda.js draws the scout's kept list, from this device.
+    // Where agenda.js draws the scout's kept list, from this device.
     assert!(signed_in.contains(r#"id="offline-agenda""#));
     assert!(signed_in.contains(r#"src="/static/js/agenda.js""#));
     assert!(js.contains(r#""/static/js/agenda.js""#), "precached");
@@ -230,7 +230,7 @@ async fn the_service_worker_and_its_shell_are_served_to_anyone() {
     // Every page offers the worker; the script decides whether it may.
     let page = text(get(&state, "/", Some(&cookie)).await).await;
     assert!(page.contains(r#"src="/static/js/shell.js""#));
-    // Q6: and the warnings for a device too full to keep it, hidden.
+    // And the warnings for a device too full to keep it, hidden.
     for state in ["none", "partial"] {
         assert!(
             page.contains(&format!(
@@ -244,7 +244,7 @@ async fn the_service_worker_and_its_shell_are_served_to_anyone() {
 
 #[tokio::test]
 async fn pages_carry_the_versions_health_reports_and_a_hidden_banner() {
-    // S11.
+    // The update banner.
     let state = migrated_state().await;
     let cookie = signed_up(&state).await;
     let health: serde_json::Value =
@@ -272,7 +272,7 @@ async fn pages_carry_the_versions_health_reports_and_a_hidden_banner() {
 
 #[tokio::test]
 async fn a_live_stream_on_another_schema_is_refused_and_told_which_way() {
-    // S11.
+    // The update banner.
     let state = migrated_state().await;
     let cookie = signed_up(&state).await;
     let ours = tt_storage::migrate::latest();
@@ -304,7 +304,7 @@ async fn a_live_stream_on_another_schema_is_refused_and_told_which_way() {
 
 #[test]
 fn offline_is_never_called_a_mode() {
-    // It is a state the app observes (I11), not a toggle. The retired
+    // It is a state the app observes, not a toggle. The retired
     // app's "offline mode" is what left scouts unsure what still worked.
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut stack = vec![
@@ -619,7 +619,7 @@ async fn the_account_page_does_not_say_nothing_is_kept_over_http() {
     assert!(body.contains("held"), "{body}");
 }
 
-// ── Admin database viewer (U17) ─────────────────────────────────────────
+// ── Admin database viewer ─────────────────────────────────────────
 
 #[tokio::test]
 async fn the_database_viewer_never_shows_sessions_or_the_token_key() {
@@ -673,7 +673,7 @@ async fn the_database_viewer_masks_emails_and_has_no_form_to_write_with() {
     );
 }
 
-// ── Account administration (G1) ─────────────────────────────────────────
+// ── Account administration ─────────────────────────────────────────
 
 const KIM: &str =
     "name=Kim&email=kim%40example.com&password=longenough1&confirm_password=longenough1";
@@ -995,7 +995,7 @@ async fn a_borrowed_tablet_keeps_the_team_it_was_first_seen_with() {
     assert_eq!(devices[0].team_number, Some(10101), "first team wins");
 }
 
-// ── Manual sync (I13) ───────────────────────────────────────────────────
+// ── Manual sync ───────────────────────────────────────────────────
 
 use crate::upstream::test_support::{EVENTS, first_stub, upstream_at};
 
@@ -1103,7 +1103,7 @@ async fn the_lead_scout_page_says_what_upstream_is_configured() {
     );
 }
 
-// ── No render waits on upstream (U15) ───────────────────────────────────
+// ── No render waits on upstream ───────────────────────────────────
 
 #[tokio::test]
 async fn no_page_asks_upstream_even_when_storage_has_nothing() {
@@ -1155,7 +1155,7 @@ async fn no_page_asks_upstream_even_when_storage_has_nothing() {
     );
 }
 
-// ── Event selection and summary (U2, U3) ────────────────────────────────
+// ── Event selection and summary ────────────────────────────────
 
 /// Store an event running from `start` to `end` days from today, with the
 /// given teams on its roster.
@@ -1284,7 +1284,7 @@ async fn sign_in_has_no_event_switcher() {
     assert!(!body.contains("event-switcher\""));
 }
 
-// ── Scouting (U4) ───────────────────────────────────────────────────────
+// ── Scouting ───────────────────────────────────────────────────────
 
 const RECORD_ID: &str = "0191f7ac-1234-7000-8000-000000000001";
 const DEVICE: &str = "tt_device=0191f7ac-1234-7000-8000-abcdefabcdef";
@@ -1353,7 +1353,7 @@ async fn sse_for(response: Response, wait: std::time::Duration, until: &str) -> 
 
 #[tokio::test]
 async fn the_live_stream_pushes_changes_without_other_teams_notes_and_resumes() {
-    // S8. Sam (10101) scouts 254 with a note; Kim (254) is listening.
+    // Sam (10101) scouts 254 with a note; Kim (254) is listening.
     let (state, sam) = scouting().await;
     let response = post(
             &state,
@@ -1423,7 +1423,7 @@ async fn the_live_stream_pushes_changes_without_other_teams_notes_and_resumes() 
 
 #[tokio::test]
 async fn the_grid_and_the_scouts_page_listen_for_assignment_changes_from_now_on() {
-    // S9. Sam (user 1) is assigned 254 in Q2.
+    // Sam (user 1) is assigned 254 in Q2.
     let (state, sam) = scouting().await;
     sqlx::query(
         "INSERT INTO scout_assignments (match_key, team_number, event_key, scouter_id, \
@@ -1482,7 +1482,7 @@ async fn the_grid_and_the_scouts_page_listen_for_assignment_changes_from_now_on(
 
 #[tokio::test]
 async fn the_scouts_whole_list_is_on_the_page_and_ready_to_keep_on_the_device() {
-    // C8. Sam (user 1) has 254 in Q2 and 10101 in Q3 to come, and 254 in
+    // Sam (user 1) has 254 in Q2 and 10101 in Q3 to come, and 254 in
     // Q1, which was played without them recording it.
     let (state, sam) = scouting().await;
     seed_match(&state, 3, false).await;
@@ -1556,7 +1556,7 @@ async fn the_scouts_whole_list_is_on_the_page_and_ready_to_keep_on_the_device() 
 
 #[tokio::test]
 async fn a_tablets_clock_is_measured_by_heartbeat_and_flagged_when_a_minute_out() {
-    // S12. The scouting helper's tablet has checked in once already.
+    // The scouting helper's tablet has checked in once already.
     let (state, cookies) = scouting().await;
     let reply = text(post(&state, "/api/device/heartbeat", "", Some(&cookies)).await).await;
     let reply: serde_json::Value = serde_json::from_str(&reply).unwrap();
@@ -1682,7 +1682,7 @@ async fn choosing_a_robot_opens_the_season_form() {
 
 #[tokio::test]
 async fn a_form_names_its_draft_and_a_confirmed_save_names_the_one_to_drop() {
-    // C3: draft.js keeps unsaved answers under the form's key, and drops
+    // draft.js keeps unsaved answers under the form's key, and drops
     // the saved one's. One scout, event, match, robot, and form version.
     let (state, cookies) = scouting().await;
     let key = format!(
@@ -1702,7 +1702,7 @@ async fn a_form_names_its_draft_and_a_confirmed_save_names_the_one_to_drop() {
     assert!(form.contains(&format!(r#"data-draft="{key}""#)), "{form}");
     assert!(!form.contains("data-draft-posted"), "nothing posted yet");
     assert!(form.contains("/static/js/draft.js"));
-    // C13: the outbox holds what the form cannot send, says so here,
+    // The outbox holds what the form cannot send, says so here,
     // and the chip has a held state for the script to count into.
     assert!(form.contains(r#"<script src="/static/js/outbox.js" data-user="1""#));
     assert!(form.contains(r#"<div id="outbox""#));
@@ -1997,7 +1997,7 @@ async fn only_a_signed_in_scout_can_save() {
     assert_eq!(observations(&state).await, 0);
 }
 
-// ── Assignment grid (L1) ────────────────────────────────────────────────
+// ── Assignment grid ────────────────────────────────────────────────
 
 /// Assign `team` in `2026now_qm{number}` to a scout or a tablet.
 async fn assign(
@@ -2082,7 +2082,7 @@ async fn the_grid_is_one_tap_from_the_lead_scout_page_and_keeps_the_event() {
     );
 }
 
-// ── Changing assignments (L2) ───────────────────────────────────────────
+// ── Changing assignments ───────────────────────────────────────────
 
 async fn stored_assignments(state: &AppState) -> Vec<(String, i32, Option<i64>, Option<i64>)> {
     sqlx::query_as(
@@ -2333,7 +2333,7 @@ async fn auto_distribute_fills_unplayed_matches_one_robot_per_person() {
 
 #[tokio::test]
 async fn rotation_suggests_a_lighter_scout_and_one_tap_moves_the_robot() {
-    // L13. Sam has 254 in all five matches; Kim has one robot, in Q5.
+    // Sam has 254 in all five matches; Kim has one robot, in Q5.
     let (state, admin) = scouting().await;
     with_kim(&state).await;
     for n in 3..=5 {
@@ -2482,7 +2482,7 @@ async fn a_tablet_can_be_named_and_unnamed() {
     assert!(body.contains("Tablet renamed."));
     assert!(body.contains("<strong>Stands Left</strong>"));
     assert!(body.contains("last used by Sam"));
-    // T1: and a way to void Sam's sign-ins if the tablet goes missing.
+    // And a way to void Sam's sign-ins if the tablet goes missing.
     assert!(body.contains("Sign Sam out everywhere"), "{body}");
     assert!(body.contains(r#"action="/api/users/"#), "{body}");
 
@@ -2517,7 +2517,7 @@ async fn a_scout_cannot_change_assignments() {
     assert_eq!(devices[0].name, None);
 }
 
-// ── Typing the rankings in (I14) ────────────────────────────────────────
+// ── Typing the rankings in ────────────────────────────────────────
 
 async fn stored_rank(state: &AppState, team: i32) -> Option<i32> {
     state
@@ -2657,7 +2657,7 @@ async fn a_scout_cannot_type_rankings_in() {
     assert_eq!(stored_rank(&state, 254).await, None);
 }
 
-// ── Pick list (U20) ─────────────────────────────────────────────────────
+// ── Pick list ─────────────────────────────────────────────────────
 
 /// Post one pick list change as the admin (team 10101) and follow it.
 async fn pick(state: &AppState, cookie: &str, change: &str) -> Response {
@@ -2766,7 +2766,7 @@ async fn the_list_is_for_leads_and_coaches_and_only_their_team_sees_it() {
     );
 }
 
-// ── Pick list copies (L14) ──────────────────────────────────────────────
+// ── Pick list copies ──────────────────────────────────────────────
 
 /// Post a yrs update to the list's document, as a device would.
 async fn send_copy(state: &AppState, cookie: &str, update: Vec<u8>) -> Response {
@@ -2877,7 +2877,7 @@ async fn the_pick_list_page_watches_the_live_stream() {
     }
 }
 
-// ── Coverage (L6) ───────────────────────────────────────────────────────
+// ── Coverage ───────────────────────────────────────────────────────
 
 /// Q1 is played: Sam (user 1) was on 254 and recorded it, Kim (user 2) was
 /// on 10101 and did not, and nobody was on team 1.
@@ -2954,7 +2954,7 @@ async fn coverage_and_both_grids_refresh_themselves() {
     assert_live_regions_resolve(&state, &body, &admin).await;
 }
 
-// ── Review (L8-L10) ─────────────────────────────────────────────────────
+// ── Review ─────────────────────────────────────────────────────
 
 /// The scout (user 1, the admin) records 254 and 10101 in Q2, the second
 /// with no notes. Returns the state, the admin's cookies, and Kim's.
@@ -3034,7 +3034,7 @@ async fn the_review_page_reads_the_answers_off_the_form() {
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }
 
-// ── Notes privacy (U13) ─────────────────────────────────────────────────
+// ── Notes privacy ─────────────────────────────────────────────────
 
 #[tokio::test]
 async fn notes_are_read_only_by_the_team_that_wrote_them() {
@@ -3278,7 +3278,7 @@ async fn only_a_lead_reviews() {
     assert_eq!(review_state(&state, 1).await.0, "pending");
 }
 
-// ── Rankings (L11) and point values (L12) ───────────────────────────────
+// ── Rankings and point values ───────────────────────────────
 
 /// What the season schema scores these answers at, so the tests do not
 /// hard-code 2026's point values.
@@ -3361,7 +3361,7 @@ async fn rankings_say_how_old_their_numbers_are() {
     );
     assert!(body.contains("Rank comes from The Blue Alliance, and none has been synced yet."));
 
-    // Half an hour old, while the event is running: flagged (I12).
+    // Half an hour old, while the event is running: flagged.
     let then = chrono::Utc::now() - chrono::TimeDelta::minutes(30);
     let stats = tt_model::records::TeamEventStats {
         team_number: 254,
@@ -3499,7 +3499,7 @@ async fn only_a_lead_sees_rankings_or_changes_point_values() {
     assert!(state.repo.weight_overrides().await.unwrap().is_empty());
 }
 
-// ── Team profile (U11, U12) ─────────────────────────────────────────────
+// ── Team profile ─────────────────────────────────────────────
 
 #[tokio::test]
 async fn a_team_page_brings_stats_scouting_and_matches_together() {
@@ -3530,7 +3530,7 @@ async fn a_team_page_brings_stats_scouting_and_matches_together() {
     );
     assert!(body.contains("synced just now"));
 
-    // U12: both approved observations, one rule: a tally, most common
+    // Both approved observations, one rule: a tally, most common
     // first, a tie in form order.
     assert!(body.contains("From 2 approved observations, the latest recorded just now."));
     assert!(body.contains("<dt>Starting position</dt><dd>Left 1 · Center 1</dd>"));
@@ -3589,7 +3589,7 @@ async fn a_team_page_shows_only_the_viewers_own_teams_notes() {
     assert!(!teamless.contains("tippy"));
 }
 
-// ── Notes view (U22) ────────────────────────────────────────────────────
+// ── Notes view ────────────────────────────────────────────────────
 
 /// `ranked`, with a second note from Sam: on 10101, in observation 2, at
 /// first still pending. Sam's note on 254 is set an hour earlier.
@@ -3758,7 +3758,7 @@ async fn the_notes_view_shows_no_one_another_teams_notes() {
     assert_eq!(signed_out.status(), StatusCode::SEE_OTHER);
 }
 
-// ── Graph view (U21) ────────────────────────────────────────────────────
+// ── Graph view ────────────────────────────────────────────────────
 
 /// `ranked`, with Kim's observation of 254 moved to Q1: 254 has a point in
 /// each match, 9 pieces in teleop in Q2 and 1 in Q1.
@@ -3853,7 +3853,7 @@ async fn the_graph_starts_with_the_best_scouted_teams_points_and_says_its_source
     assert_eq!(signed_out.status(), StatusCode::SEE_OTHER);
 }
 
-// ── Compare (DR1) ───────────────────────────────────────────────────────
+// ── Compare ───────────────────────────────────────────────────────
 
 #[tokio::test]
 async fn compare_starts_with_the_best_scouted_and_shows_each_spread() {
@@ -4138,7 +4138,7 @@ async fn only_signed_in_people_see_team_pages_and_the_nav_links_them() {
     assert!(home.contains(r#"<a href="/teams?event=2026now">Teams</a>"#));
 }
 
-// ── Drive coach (U18) ───────────────────────────────────────────────────
+// ── Drive coach ───────────────────────────────────────────────────
 
 #[tokio::test]
 async fn the_coach_sees_their_matches_from_the_local_schedule() {
@@ -4177,7 +4177,7 @@ async fn the_coach_sees_their_matches_from_the_local_schedule() {
     assert!(body.contains("OPR and DPR as synced from The Blue Alliance just now."));
     assert_live_regions_resolve(&state, &body, &admin).await;
 
-    // Half an hour old, mid-event: flagged (U14, I12).
+    // Half an hour old, mid-event: flagged.
     let then = chrono::Utc::now() - chrono::TimeDelta::minutes(30);
     state
         .repo
@@ -4218,7 +4218,7 @@ async fn the_coach_page_says_why_it_has_nothing_to_show() {
     assert!(body.contains("Team 9999 is not on the schedule at This Weekend."));
 }
 
-// ── Assignment-driven scouting (L3-L5) ─────────────────────────────────
+// ── Assignment-driven scouting ─────────────────────────────────
 
 #[tokio::test]
 async fn an_assigned_scout_lands_on_their_robot_with_no_list_to_pick_from() {
@@ -4367,7 +4367,7 @@ async fn a_typed_team_number_opens_its_next_match() {
     assert!(body.contains("Team 9999 is not on the schedule at This Weekend."));
 }
 
-// ── No Unpoly: plain pages and live regions (U8) ────────────────────────
+// ── No Unpoly: plain pages and live regions ────────────────────────
 
 #[tokio::test]
 async fn every_script_and_stylesheet_a_page_loads_is_served() {
@@ -4488,7 +4488,7 @@ async fn the_sync_card_counts_what_is_stored_for_the_event() {
     assert!(body.contains("This Weekend: 2 teams · 3 matches, 1 played"));
 }
 
-// ── Error pages (U10) ───────────────────────────────────────────────────
+// ── Error pages ───────────────────────────────────────────────────
 
 /// Send `request` to `app` with the given `Accept`, and read back the status,
 /// the content type, and the body.

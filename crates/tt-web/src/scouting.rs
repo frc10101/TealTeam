@@ -1,4 +1,4 @@
-//! The scouting page and the save behind it (U4).
+//! The scouting page and the save behind it.
 //!
 //! A scout picks a match, then one of its robots, then fills in a form drawn
 //! from the season schema. Every step is in the URL -- `?event=&match=&team=` --
@@ -44,7 +44,7 @@ pub struct ScoutParams {
     pub match_key: Option<String>,
     pub team: Option<i32>,
     /// Show the robot picker even where the scout has an assignment: the
-    /// deliberate override (L5).
+    /// deliberate override.
     pub choose: bool,
     /// The robot the scout just saved, for the confirmation.
     pub saved: Option<i32>,
@@ -74,22 +74,22 @@ fn team_number(raw: Option<&str>) -> Option<i32> {
 /// What [`build`] is handed besides the schedule.
 #[derive(Default)]
 pub struct Extras {
-    /// The scout's declined records (L10), from [`declined_notices`].
+    /// The scout's declined records, from [`declined_notices`].
     pub declined: Vec<DeclinedNotice>,
-    /// S9's live stream, to say when the lead moves this scout's robot.
+    /// The live stream, to say when the lead moves this scout's robot.
     pub stream: Option<String>,
 }
 
 /// Assemble the scouting page for `context`'s event.
 ///
-/// With no match or robot named, a scout with an assignment (L4) lands on it:
-/// "You are scouting 1678", form open, no picker (L5). An assignment is
+/// With no match or robot named, a scout with an assignment lands on it:
+/// "You are scouting 1678", form open, no picker. An assignment is
 /// theirs if it names their account or the tablet they are on (`device_id`).
 ///
 /// `draft` is a form coming back after a failed save; `errors` are messages
 /// from that save. Storage failures degrade to a page that says so; a failed
 /// read of assignments only costs the shortcut. `fresh_id` makes the record
-/// id a new form is shown with (D7).
+/// id a new form is shown with.
 #[allow(clippy::too_many_arguments)]
 async fn build<R: Repo + Sync>(
     repo: &R,
@@ -202,7 +202,7 @@ async fn build<R: Repo + Sync>(
                 None => (next_to_scout(&matches), None),
             }
         }
-        // The keypad (L3): a team, no match. Its next unplayed match, or its
+        // The keypad: a team, no match. Its next unplayed match, or its
         // last one once they are all played.
         (None, Some(team)) => {
             let theirs = |m: &&MatchRecord| m.alliance_of(team).is_some();
@@ -288,7 +288,7 @@ async fn build<R: Repo + Sync>(
             .find(|t| t.number == number)
             .map(|t| t.name.clone())
     };
-    // C8: the whole list, on the page and kept on the device, so a scout
+    // The whole list, on the page and kept on the device, so a scout
     // whose network drops still knows which robot is next.
     let zone = event.zone();
     let duty_row = |(key, duty_team): &(String, i32)| {
@@ -394,7 +394,7 @@ async fn build<R: Repo + Sync>(
         }
     }
 
-    // S9: so the page can say when the lead moves one of this scout's robots.
+    // So the page can say when the lead moves one of this scout's robots.
     if let Some(stream) = extras.stream {
         let labels: std::collections::BTreeMap<&str, String> = matches
             .iter()
@@ -435,7 +435,7 @@ fn next_to_scout(matches: &[MatchRecord]) -> usize {
         .unwrap_or(matches.len().saturating_sub(1))
 }
 
-/// What the scouting page tells a scout about their declined records (L10).
+/// What the scouting page tells a scout about their declined records.
 pub async fn declined_notices<R: Repo + Sync>(
     repo: &R,
     user: &User,
@@ -636,7 +636,7 @@ impl<S: Send + Sync> FromRequestParts<S> for ScoutQuery {
     }
 }
 
-/// A fresh UUIDv7 for a form about to be shown (D7).
+/// A fresh UUIDv7 for a form about to be shown.
 pub fn new_record_id() -> String {
     let mut random = [0u8; 10];
     rand::rng().fill_bytes(&mut random);

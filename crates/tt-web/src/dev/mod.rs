@@ -1,4 +1,4 @@
-//! The dev environment: `cargo run -- dev` (DEV1).
+//! The dev environment: `cargo run -- dev`.
 //!
 //! A server on a throwaway database in `./dev-data/`, full of fake but
 //! realistic data, so a person can click around as any role. Before it
@@ -285,7 +285,7 @@ pub async fn open(dir: &Path) -> anyhow::Result<AppState> {
     if !dir.join(SEEDED).exists() {
         seed::seed(&state).await.context("seeding the dev data")?;
         std::fs::write(dir.join(SEEDED), "")?;
-        // The live stream serves changes only once they are a moment old (S2); wait, so
+        // The live stream serves changes only once they are a moment old; wait, so
         // the checks of what it carries are not empty.
         tokio::time::sleep(
             crate::sync::LAG.to_std().unwrap_or_default() + std::time::Duration::from_millis(200),

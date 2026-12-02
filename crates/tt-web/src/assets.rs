@@ -1,4 +1,4 @@
-//! `/static/`, served from inside the binary (P5).
+//! `/static/`, served from inside the binary.
 //!
 //! The retired binary found `static/` by walking up from its own location and
 //! the working directory. That worked under `cargo run` and from
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn the_manifest_has_what_install_needs_and_every_icon_it_names() {
-        // C2. What Chrome checks before it offers to install: a name, a
+        // What Chrome checks before it offers to install: a name, a
         // start_url inside the scope, a standalone display, and PNG icons at
         // 192 and 512. Every icon must be embedded, at the size it claims.
         let manifest: serde_json::Value =

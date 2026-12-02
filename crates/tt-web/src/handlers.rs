@@ -68,13 +68,13 @@ pub(crate) async fn nav_for(state: &AppState, user: Option<&tt_model::user::User
     nav
 }
 
-/// Nav with the event switcher, plus the event the page is about (U2).
+/// Nav with the event switcher, plus the event the page is about.
 async fn event_page(
     state: &AppState,
     user: Option<&tt_model::user::User>,
     requested: Option<&str>,
 ) -> (Nav, EventContext) {
-    // Each event judged by its own calendar (Q5).
+    // Each event judged by its own calendar.
     let team = user.and_then(|u| u.team_number);
     let context = events::resolve(&*state.repo, team, requested, Utc::now()).await;
     let mut nav = nav_for(state, user).await;
@@ -345,7 +345,7 @@ fn account_page(nav: Nav, user: &tt_model::user::User, error: String, success: S
     })
 }
 
-/// `GET /help` (U5): public, so it reads the same signed in or out.
+/// `GET /help`: public, so it reads the same signed in or out.
 pub async fn help(
     State(state): State<AppState>,
     MaybeAuth(user): MaybeAuth,
@@ -415,10 +415,10 @@ pub async fn change_password(
     account_page(nav, &user, String::new(), "Password changed.".into())
 }
 
-// ── Device heartbeat (A5) ───────────────────────────────────────────────────
+// ── Device heartbeat ───────────────────────────────────────────────────
 
 /// A clock measurement over a slower round trip than this is not kept: half
-/// of it is the error bar (S12).
+/// of it is the error bar.
 const MAX_CLOCK_RTT_MS: i64 = 10_000;
 
 /// Record that a tablet is present.
@@ -442,7 +442,7 @@ pub async fn device_heartbeat(
     let now = Utc::now();
     match state.repo.touch_device(&uuid, user.as_ref(), now).await {
         Ok(device) => {
-            // S12: the tablet's measurement from its previous heartbeat, kept
+            // The tablet's measurement from its previous heartbeat, kept
             // only when the round trip was short enough to trust.
             let param = |name: &str| {
                 parts.uri.query().and_then(|q| {
@@ -461,7 +461,7 @@ pub async fn device_heartbeat(
             axum::Json(serde_json::json!({
                 "status": "ok",
                 "device": device.display_name(),
-                // For the tablet to measure its clock against (S12).
+                // For the tablet to measure its clock against.
                 "server_ms": now.timestamp_millis(),
             }))
             .into_response()
@@ -491,7 +491,7 @@ pub async fn lead_scout(
     .await
 }
 
-// ── Assignments (L1, L2) ────────────────────────────────────────────────────
+// ── Assignments ────────────────────────────────────────────────────
 
 /// `GET /lead-scout/assignments`: who scouts which robot in each match.
 pub async fn assignments(
@@ -589,7 +589,7 @@ pub async fn rename_device(
     assignment_outcome(&state, &user, requested.as_deref(), outcome).await
 }
 
-/// `POST /api/users/{id}/sign-out` (T1): sign a scout out everywhere.
+/// `POST /api/users/{id}/sign-out`: sign a scout out everywhere.
 pub async fn sign_out_everywhere(
     State(state): State<AppState>,
     LeadScout(user): LeadScout,
@@ -600,11 +600,11 @@ pub async fn sign_out_everywhere(
     assignment_outcome(&state, &user, requested.as_deref(), outcome).await
 }
 
-/// `POST /api/frc/sync` (I13): refresh upstream data now.
+/// `POST /api/frc/sync`: refresh upstream data now.
 ///
 /// One route, two callers. A script gets JSON counts. A browser posting the
 /// lead-scout page's form gets that page back with the outcome on it: every
-/// browser request is a plain navigation (U8), so a JSON body would be the
+/// browser request is a plain navigation, so a JSON body would be the
 /// whole screen.
 pub async fn manual_sync(
     State(state): State<AppState>,
@@ -649,7 +649,7 @@ async fn lead_scout_page(
     })
 }
 
-// ── Team profile (U11) ──────────────────────────────────────────────────────
+// ── Team profile ──────────────────────────────────────────────────────
 
 /// `GET /teams?team=`: everything known about a team at the selected event.
 pub async fn team(
@@ -662,7 +662,7 @@ pub async fn team(
     html(teams::page(&state, nav, &user, &context, &team).await)
 }
 
-// ── Notes (U22) ─────────────────────────────────────────────────────────────
+// ── Notes ─────────────────────────────────────────────────────────────
 
 /// `GET /notes`: the viewer's team's notes at the selected event, filtered.
 pub async fn notes(
@@ -686,7 +686,7 @@ pub async fn notes(
     )
 }
 
-// ── Graph (U21) ─────────────────────────────────────────────────────────────
+// ── Graph ─────────────────────────────────────────────────────────────
 
 /// `GET /graph`: chosen teams' matches, one line per metric. The query is a
 /// list, not a map: `team` and `metric` repeat.
@@ -710,7 +710,7 @@ pub async fn graph(
     )
 }
 
-// ── Compare (DR1) ───────────────────────────────────────────────────────────
+// ── Compare ───────────────────────────────────────────────────────────
 
 /// `GET /compare`: chosen teams side by side. The query is a list, not a
 /// map: `team` repeats.
@@ -735,7 +735,7 @@ pub async fn compare(
     )
 }
 
-// ── Pick list (U20) ─────────────────────────────────────────────────────────
+// ── Pick list ─────────────────────────────────────────────────────────
 
 /// `GET /pick-list`: the viewer's team's list for the selected event.
 pub async fn pick_list(
@@ -784,7 +784,7 @@ pub async fn change_pick_list(
     }
 }
 
-/// `GET /api/pick-list/doc?event=`: the team's list as a yrs document (L14).
+/// `GET /api/pick-list/doc?event=`: the team's list as a yrs document.
 pub async fn pick_list_doc(
     State(state): State<AppState>,
     Strategist(user): Strategist,
@@ -828,7 +828,7 @@ fn pick_list_copy(exchanged: Result<Vec<u8>, picklist::Refused>) -> Response {
     }
 }
 
-// ── Rankings (L11) and point values (L12) ───────────────────────────────────
+// ── Rankings and point values ───────────────────────────────────
 
 /// `GET /lead-scout/rankings?sort=`.
 pub async fn rankings(
@@ -841,7 +841,7 @@ pub async fn rankings(
     html(ranking::page(&state, nav, &context, params.sort).await)
 }
 
-/// `GET /lead-scout/rankings/enter`: type the rankings in (I14).
+/// `GET /lead-scout/rankings/enter`: type the rankings in.
 pub async fn rankings_entry(
     State(state): State<AppState>,
     LeadScout(user): LeadScout,
@@ -940,7 +940,7 @@ pub async fn reset_weights(
     }
 }
 
-// ── Review (L8-L10) ─────────────────────────────────────────────────────────
+// ── Review ─────────────────────────────────────────────────────────
 
 /// `GET /lead-scout/submissions/{id}`: one observation in full.
 pub async fn review_page(
@@ -984,7 +984,7 @@ async fn verdict(
     }
 }
 
-/// `POST /api/observations/{id}/reopen`: undo a verdict (G3).
+/// `POST /api/observations/{id}/reopen`: undo a verdict.
 pub async fn reopen_observation(
     State(state): State<AppState>,
     LeadScout(user): LeadScout,
@@ -1034,7 +1034,7 @@ pub(crate) fn wants_html(headers: &HeaderMap) -> bool {
         .is_some_and(|v| v.contains("text/html"))
 }
 
-// ── Scouting (U4) ───────────────────────────────────────────────────────────
+// ── Scouting ───────────────────────────────────────────────────────────
 
 /// `GET /paper`: the season's form as a sheet to print, for when a
 /// Chromebook or the server is out of action.
@@ -1122,7 +1122,7 @@ pub async fn submit_observation(
     }
 }
 
-// ── Drive coach (U18) ───────────────────────────────────────────────────────
+// ── Drive coach ───────────────────────────────────────────────────────
 
 /// `GET /drive-coach`: the coach's team's matches, from the local schedule.
 pub async fn drive_coach(
@@ -1134,7 +1134,7 @@ pub async fn drive_coach(
     html(crate::coach::page(&*state.repo, nav, user.team_number, &context, Utc::now()).await)
 }
 
-// ── Admin database viewer (U17) ─────────────────────────────────────────────
+// ── Admin database viewer ─────────────────────────────────────────────
 
 /// `GET /admin/db?table=&page=`: a read-only browse of the tables an admin may
 /// see. The retired viewer had no guard at all (REBUILD_SPEC.md 12.4); this
@@ -1151,7 +1151,7 @@ pub async fn admin_db(
     html(admin::page(&state, nav, table, page).await)
 }
 
-// ── Account administration (G1) ─────────────────────────────────────────────
+// ── Account administration ─────────────────────────────────────────────
 
 /// `?event=` to carry back to the page, only if it could be an event key:
 /// it lands in a redirect, so nothing else of the request's goes with it.

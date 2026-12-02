@@ -1,10 +1,10 @@
-//! The notes view (U22): `/notes?event=…&team=…&scout=…&q=…&order=…`.
+//! The notes view: `/notes?event=…&team=…&scout=…&q=…&order=…`.
 //!
 //! Every note the viewer's team wrote on approved observations at the selected
 //! event, newest first or in match order, each with when it was recorded on
-//! the event's clock. Which notes are readable is U13's rule and nothing else;
-//! the filters only narrow that. Everything is in the URL, so a narrowed view
-//! can be bookmarked or linked to, as the team profile does.
+//! the event's clock. Which notes are readable is the notes-privacy rule and
+//! nothing else; the filters only narrow that. Everything is in the URL, so a
+//! narrowed view can be bookmarked or linked to, as the team profile does.
 
 use std::collections::HashMap;
 
@@ -203,7 +203,7 @@ pub async fn page<R: Repo + Sync>(
     page
 }
 
-/// `/notes` for `event_key`, filtered to `team` (U22).
+/// `/notes` for `event_key`, filtered to `team`.
 pub fn notes_href(event_key: &str, team: i32) -> String {
     format!("/notes?event={event_key}&team={team}")
 }

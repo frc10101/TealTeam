@@ -1,4 +1,4 @@
-//! Compare teams (DR1): `/compare?event=…&team=…&team=…&last=5&ref=…`.
+//! Compare teams: `/compare?event=…&team=…&team=…&last=5&ref=…`.
 //!
 //! The numbers are shared, as on the team page and the graph: every approved
 //! observation at the event on the current form, whoever's scouts recorded

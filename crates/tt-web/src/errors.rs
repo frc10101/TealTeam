@@ -1,4 +1,4 @@
-//! Error pages (U10).
+//! Error pages.
 //!
 //! Handlers answer their own mistakes: a form that cannot be saved comes back
 //! with the message beside the field, from that page's template. This is for

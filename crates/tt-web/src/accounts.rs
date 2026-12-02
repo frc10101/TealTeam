@@ -1,4 +1,4 @@
-//! Account administration (G1): `/admin/users`.
+//! Account administration: `/admin/users`.
 //!
 //! Before this, the first sign-up was the only admin and every later lead
 //! scout or coach took hand-written SQL on the Pi. Every route here takes the

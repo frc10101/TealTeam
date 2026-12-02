@@ -1,4 +1,4 @@
-//! The dev environment's checks (DEV1): the real router, driven as every
+//! The dev environment's checks: the real router, driven as every
 //! seeded user, held to the rules the code and the docs state.
 //!
 //! Every check is a [`Check`] with PASS or FAIL, who it ran as, and what it
@@ -360,7 +360,7 @@ fn unlisted_routes() -> Vec<String> {
             .chars()
             .take_while(|c| *c != '"')
             .collect();
-        // `/ca.crt` 404s in dev, which has no CA (H1); tls.rs checks it serves.
+        // `/ca.crt` 404s in dev, which has no CA; tls.rs checks it serves.
         let handled_elsewhere = [
             "/api/auth/login",
             "/api/auth/signup",
@@ -604,11 +604,12 @@ impl<'a> Harness<'a> {
         }
     }
 
-    /// U13 and the rest of what the docs say a viewer may read.
+    /// The notes-privacy rule (a team reads only its own notes) and the rest
+    /// of what the docs say a viewer may read.
     async fn sharing(&self) {
         let ours = format!("N{OUR_TEAM}-");
         let theirs = format!("N{OTHER_TEAM}-");
-        // Notes: the viewer's own team's only (U13).
+        // Notes: the viewer's own team's only.
         for who in ["scout1", "lead", "coach", "admin"] {
             self.shows(who, "/notes", &[&ours], &[&theirs]).await;
         }
@@ -821,7 +822,7 @@ impl<'a> Harness<'a> {
                 format!("{others_picks} entries of another team's"),
             );
 
-            // S3: an event not asked for is not sent.
+            // An event not asked for is not sent.
             let sent = log
                 .iter()
                 .cloned()
@@ -1024,7 +1025,7 @@ impl<'a> Harness<'a> {
             format!("{state:?}"),
         );
 
-        // And a lead can, and can take it back (G3): a canary that ends as it began.
+        // And a lead can, and can take it back: a canary that ends as it began.
         let lead = self.who("lead");
         let lead_label = lead.label();
         let canary = self.canary().await;
@@ -1181,7 +1182,7 @@ impl<'a> Harness<'a> {
         }
     }
 
-    // ── Account administration (G1) ─────────────────────────────────────
+    // ── Account administration ─────────────────────────────────────
 
     async fn accounts(&self) {
         let admin = self.who("admin");
@@ -1333,7 +1334,7 @@ impl<'a> Harness<'a> {
 async fn fingerprint(state: &AppState) -> BTreeMap<String, String> {
     let mut seen = BTreeMap::new();
     // Who is who, and what opens their account. Not the raw table, whose
-    // "last seen" a heartbeat updates by design (A6).
+    // "last seen" a heartbeat updates by design.
     let mut accounts = String::new();
     for account in state.repo.accounts().await.unwrap_or_default() {
         let hash = state.repo.password_hash(account.id).await.ok().flatten();

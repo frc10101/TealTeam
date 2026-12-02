@@ -5,7 +5,7 @@
 //! (storage) -- so that when handlers move into a service worker later, the
 //! pieces they depend on come along and this crate stays behind.
 //!
-//! Startup (F5) is deliberately fault-tolerant. See [`startup::run`].
+//! Startup is deliberately fault-tolerant. See [`startup::run`].
 
 mod accounts;
 mod admin;

@@ -1,4 +1,4 @@
-//! HTTPS on the event LAN, with our own certificate authority (H1).
+//! HTTPS on the event LAN, with our own certificate authority.
 //!
 //! Chrome turns on service workers and OPFS only in a secure context, and
 //! over plain `http://tealteam.local` that is never true, so the offline
@@ -64,7 +64,7 @@ pub enum Source {
 }
 
 /// Marks a request that came in over HTTPS, for the handlers that write the
-/// server's own address into what they hand out (the scout file, C15).
+/// server's own address into what they hand out (the scout file).
 #[derive(Debug, Clone, Copy)]
 pub struct OverTls;
 

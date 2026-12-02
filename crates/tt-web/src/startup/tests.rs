@@ -81,7 +81,7 @@ async fn health_endpoint_reports_storage_down_but_still_answers_200() {
     assert_eq!(response.status(), StatusCode::OK);
     let body: serde_json::Value = serde_json::from_str(&body_string(response).await).expect("JSON");
     assert_eq!(body["storage"], "down");
-    // S11: the versions a page compares its own with.
+    // The versions a page compares its own with.
     assert_eq!(body["build"], crate::assets::BUILD_VERSION);
     assert_eq!(body["schema"], tt_storage::migrate::latest());
     assert!(body["form"].as_i64().is_some());

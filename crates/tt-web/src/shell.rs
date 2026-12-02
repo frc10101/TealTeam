@@ -19,7 +19,7 @@ use crate::assets::{ASSETS, BUILD_VERSION};
 
 const SOURCE: &str = include_str!("sw.js");
 
-/// What a page is stamped with, and `/health` reports (S11).
+/// What a page is stamped with, and `/health` reports.
 pub fn page_version(state: &crate::startup::AppState) -> PageVersion {
     PageVersion {
         build: BUILD_VERSION.to_string(),
@@ -36,7 +36,7 @@ pub fn precache() -> Vec<String> {
         .collect()
 }
 
-/// What the worker caches when the whole shell does not fit (Q6): the shell
+/// What the worker caches when the whole shell does not fit: the shell
 /// page and the files it loads itself, read from the page so the two cannot
 /// drift. On a full phone that is the difference between the shell and the
 /// browser's error page; what is left out (the wasm modules, the graph) only
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn a_full_device_falls_back_to_the_shell_and_what_it_loads() {
-        // Q6.
+        // The shell, then what it loads, when the device is full.
         let list = essential();
         let all = precache();
         assert_eq!(list[0], "/offline");

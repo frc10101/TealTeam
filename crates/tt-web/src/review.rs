@@ -1,4 +1,4 @@
-//! The review pipeline (L8-L10): the queue on the lead-scout page, one
+//! The review pipeline: the queue on the lead-scout page, one
 //! observation in full, and the verdict.
 //!
 //! Approving and declining are updates to the observation's own row -- never a
@@ -150,7 +150,7 @@ fn queue_href(event_key: &str, reviewed: ReviewState) -> String {
 }
 
 /// One observation in full, as `viewer` may see it: another team's notes are
-/// held back (U13). `None` when there is no such observation, or storage
+/// held back. `None` when there is no such observation, or storage
 /// could not say.
 pub async fn page(
     state: &AppState,
@@ -191,7 +191,7 @@ pub async fn page(
         .unwrap_or_else(|| "a lead scout".into());
     let when = ago(o.reviewed_at, now);
     let verdict = match o.review_state {
-        // A pending row with a reviewer was put back to waiting (G3).
+        // A pending row with a reviewer was put back to waiting.
         ReviewState::Pending if o.reviewed_at.is_some() => {
             format!("Put back to waiting by {reviewer}, {when}.")
         }
@@ -345,7 +345,7 @@ pub async fn decide(
     Ok(queue_href(&o.event_key, reviewed))
 }
 
-/// Undo a verdict (G3): put the observation back to waiting. `Ok` is its
+/// Undo a verdict: put the observation back to waiting. `Ok` is its
 /// own page again, ready for the verdict the lead meant.
 pub async fn reopen(state: &AppState, user: &User, id: i64) -> Result<String, Refused> {
     let again = |error: &str| Refused::Again {

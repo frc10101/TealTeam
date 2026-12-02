@@ -1,4 +1,4 @@
-//! The fake event and the people at it (DEV1).
+//! The fake event and the people at it.
 //!
 //! Everything goes through the `Repo` and the `SqliteRepo` methods the app
 //! itself calls, never raw SQL, so the rows are the ones the app would have
@@ -226,7 +226,7 @@ pub async fn seed(state: &AppState) -> anyhow::Result<()> {
                 repo.review_observation(id, &Decision::Approve, lead, now)
                     .await?;
                 if n == 6 && k == 3 {
-                    // A review undone (G3): back to waiting, with who and when.
+                    // A review undone: back to waiting, with who and when.
                     repo.reopen_observation(id, lead, now).await?;
                 }
             } else if n == 8 && k == 2 {
