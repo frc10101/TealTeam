@@ -144,3 +144,30 @@ GitHub release.
 - If a request would break one of the rules above, say so and offer another
   way. Do not quietly do it.
 - Keep answers short. Give numbered steps when they need to do something.
+
+## AssemblyLine (multi-agent workflow)
+
+Larger work runs through AssemblyLine: plan → code ⇄ review → merge. The main
+session is the **manager**. It breaks work into chunks in the queue file and
+spawns the agents in `.claude/agents/`. It doesn't write the code itself.
+Project settings (gates, lanes, bookkeeping, push policy) are in
+`.claude/assembly-line.md`. Guard rules are in `.claude/assembly-line.guard`.
+
+| Agent | Model | Does | Writes |
+|---|---|---|---|
+| `al-planner` | opus | turns one chunk into a plan a coder can follow cold | `.assemblyline/plans/<chunk>.md` |
+| `al-coder` | sonnet | implements the plan in its own worktree and commits there | code on its worktree branch |
+| `al-reviewer` | opus | reviews the diff against the plan and rules, runs the full gate | `.assemblyline/reviews/<chunk>-r<N>.md` |
+| `al-git` | haiku | merges approved work, does bookkeeping, re-runs the gate, cleans up | the default branch and the queue |
+
+Manager loop, per chunk:
+1. Wait until the chunk's deps are merged and its lane is free.
+2. Planner: write the plan.
+3. Coder: spawn with `isolation: "worktree"`.
+4. Reviewer, round N. On CHANGES, send the coder the review path with
+   SendMessage (same agent, so it keeps its context), then review round N+1.
+   On ESCALATE, bring the chunk to the user.
+5. On APPROVE, run the git agent, one at a time.
+
+Agents hand off by **file path** and return reports of at most 8 lines. The
+manager doesn't read plans, diffs or reviews unless a chunk escalates.

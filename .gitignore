@@ -37,3 +37,6 @@ signin-sheet-*.txt
 
 # The dev environment's throwaway database (`cargo run -- dev`)
 /dev-data/
+
+# AssemblyLine handoff files (plans, reviews). Never committed.
+.assemblyline/

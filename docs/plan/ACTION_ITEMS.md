@@ -37,9 +37,10 @@ say what was done in the commit message.*
 
 ## 2. The maintainer's decisions
 
-1. **Merge `simplify` into `main`**, then delete the old branches (`rebuild`,
-   the FTC branches) once nothing on them is wanted. This is the last
-   unticked code step of the simplify plan (step 10).
+1. **Delete the old branches.** `simplify` is already merged into `main`.
+   Delete the old branches on GitHub (`simplify`, `rebuild`, the FTC
+   branches and the other merged ones) once nothing on them is wanted. Only
+   the maintainer should do this.
 2. **Try the release workflow.** Push a `v*` tag and check that
    `.github/workflows/release.yml` attaches a Linux `tt-web` to the GitHub
    release. It has never run.
@@ -49,15 +50,10 @@ say what was done in the commit message.*
 From the end of [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md)'s Results:
 
 - `tt_model::link` has an unused "needs review" state.
-- `site.css` has styles for the removed scanner and QR codes.
-- Some code comments cite removed features by their old IDs, or point at
-  documents that have moved (for example `crates/tt-web/src/tls.rs` names
-  `docs/event/HTTPS_SETUP.md`, now in `docs/legacy/pi/`).
+- Some code comments cite removed features by their old IDs (S8, S11, D7
+  and so on), or point at documents that have moved.
 - `GET /api/sync/pull` (the change feed a removed browser database read) is
   still served; the load test and the access checks use it.
-- The fake-data server's user list (`crates/tt-web/src/dev/mod.rs`) still
-  describes two scouts as having "a refused entry waiting", from the removed
-  refused queue.
 - `graph.mjs` and `update-banner.mjs` are run by hand and are written against
   the 2026 form.
 
