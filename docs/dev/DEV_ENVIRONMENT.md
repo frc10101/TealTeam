@@ -78,9 +78,10 @@ router (`startup::router`, through tower `oneshot`) as each user.
   `/notes` and a team page; a lead reviewing an observation of the other team
   does not see its notes; a scout sees only their own declines; each
   lead is handed only their team's pick list.
-- **Sync**: the change feed as each team carries only the replicated tables,
-  only the viewer's team's notes and pick list, and nothing of sessions,
-  hashes, emails or devices; a feed scoped to another event carries nothing.
+- **Live stream**: what the live stream would send each team carries only the
+  replicated tables, only the viewer's team's notes and pick list, and
+  nothing of sessions, hashes, emails or devices; scoped to another event it
+  carries nothing.
 - **Admin viewer**: no password hash or session id in it; `sessions` is
   neither listed nor reachable by name.
 - **Writes**: a scout cannot save a robot not in the match, a match not on the
@@ -94,7 +95,7 @@ router (`startup::router`, through tower `oneshot`) as each user.
   and signing out ends the session.
 
 Known and not asserted: the lead's queue lists every team's waiting
-observations, and a decline reason is not redacted in the change feed
+observations, and a decline reason is not redacted in the live stream
 ([ACTION_ITEMS_HISTORY.md](../legacy/ACTION_ITEMS_HISTORY.md), R1 findings). Both are moot
 while TealTeam is for team 10101 only.
 
