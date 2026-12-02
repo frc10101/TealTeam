@@ -294,7 +294,6 @@ pub fn router(state: AppState) -> Router {
             "/api/pick-list/doc",
             get(handlers::pick_list_doc).post(handlers::merge_pick_list),
         )
-        .route("/api/sync/pull", get(crate::sync::pull))
         .route("/api/offline/pages", get(crate::saved::list))
         .route("/api/sync/stream", get(crate::sync::stream))
         .route("/api/weights/reset", post(handlers::reset_weights))

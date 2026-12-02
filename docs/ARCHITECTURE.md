@@ -82,7 +82,7 @@ coach page), `scouting.rs`, `events.rs` (which event a page is about),
 `accounts.rs`, `admin.rs`, `assignments.rs`, `picklist.rs`, `ranking.rs`,
 `review.rs`, `standings.rs`, `upstream.rs`, `backups.rs`, `saved.rs` (pages
 to keep offline), `shell.rs` (serves `sw.js` and `/offline`), `tls.rs`,
-`sync.rs` (the change feed and live stream), `dev/` (the fake-data server and
+`sync.rs` (the live stream), `dev/` (the fake-data server and
 its access checks).
 
 ## The pages

@@ -271,62 +271,35 @@ async fn pages_carry_the_versions_health_reports_and_a_hidden_banner() {
 }
 
 #[tokio::test]
-async fn a_sync_client_on_another_schema_is_refused_and_told_which_way() {
+async fn a_live_stream_on_another_schema_is_refused_and_told_which_way() {
     // S11.
     let state = migrated_state().await;
     let cookie = signed_up(&state).await;
     let ours = tt_storage::migrate::latest();
-    let pull = |schema: Option<i64>| {
-        let state = state.clone();
-        let cookie = cookie.clone();
-        async move {
-            let uri = match schema {
-                Some(n) => format!("/api/sync/pull?schema={n}"),
-                None => "/api/sync/pull".to_string(),
-            };
-            let response = get(&state, &uri, Some(&cookie)).await;
-            let status = response.status();
-            let body: serde_json::Value = serde_json::from_str(&text(response).await).unwrap();
-            (status, body)
-        }
-    };
 
-    let (status, body) = pull(Some(ours - 1)).await;
-    assert_eq!(status, StatusCode::CONFLICT);
-    assert_eq!(body["action"], "reload", "an older client updates");
-    assert_eq!(body["server_schema"], ours);
-
-    let (status, body) = pull(Some(ours + 1)).await;
-    assert_eq!(status, StatusCode::CONFLICT);
-    assert_eq!(body["action"], "server-behind", "a newer client warns");
-
-    // The same schema, or none said: served, and told the server's.
-    for schema in [Some(ours), None] {
-        let (status, body) = pull(schema).await;
-        assert_eq!(status, StatusCode::OK, "{schema:?}");
-        assert_eq!(body["schema"], ours);
-        assert!(body["changes"].is_array());
+    for (schema, action) in [(ours - 1, "reload"), (ours + 1, "server-behind")] {
+        let refused = get(
+            &state,
+            &format!("/api/sync/stream?schema={schema}"),
+            Some(&cookie),
+        )
+        .await;
+        assert_eq!(refused.status(), StatusCode::CONFLICT, "{schema}");
+        let body: serde_json::Value = serde_json::from_str(&text(refused).await).unwrap();
+        assert_eq!(body["action"], action, "{schema}");
+        assert_eq!(body["server_schema"], ours);
     }
 
-    // The live stream (S8) asks the same question before it starts.
-    let refused = get(
-        &state,
-        &format!("/api/sync/stream?schema={}", ours - 1),
-        Some(&cookie),
-    )
-    .await;
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    let body: serde_json::Value = serde_json::from_str(&text(refused).await).unwrap();
-    assert_eq!(body["action"], "reload");
-    // A matching one opens; the body is endless, so only its head is read.
-    let open = get(
-        &state,
-        &format!("/api/sync/stream?schema={ours}"),
-        Some(&cookie),
-    )
-    .await;
-    assert_eq!(open.status(), StatusCode::OK);
-    assert_eq!(open.headers()[header::CONTENT_TYPE], "text/event-stream");
+    // The same schema, or none said, opens; the body is endless, so only
+    // its head is read.
+    for uri in [
+        format!("/api/sync/stream?schema={ours}"),
+        "/api/sync/stream".to_string(),
+    ] {
+        let open = get(&state, &uri, Some(&cookie)).await;
+        assert_eq!(open.status(), StatusCode::OK, "{uri}");
+        assert_eq!(open.headers()[header::CONTENT_TYPE], "text/event-stream");
+    }
 }
 
 #[test]
@@ -1363,127 +1336,6 @@ fn observation_form(team: i32, record_id: &str, answers: &str) -> String {
 const GOOD_ANSWERS: &str = "f.starting_position=center&f.auto_scored=0&f.teleop_scored=9\
                                 &f.broke_down=on&f.penalties=0&f.notes=tippy+on+the+ramp";
 
-#[tokio::test]
-async fn a_pull_streams_changes_and_deletions_and_holds_back_other_teams_notes_and_lists() {
-    // S2. Sam is on 10101 and scouts 254 with a note; Kim is on 254.
-    let (state, sam) = scouting().await;
-    let response = post(
-            &state,
-            "/api/auth/signup",
-            "name=Kim&email=kim%40example.com&team_number=254&password=longenough1&confirm_password=longenough1",
-            None,
-        )
-        .await;
-    let kim = session_cookie_from(&response).expect("kim");
-    post(
-        &state,
-        "/api/submission?event=2026now",
-        &observation_form(254, RECORD_ID, GOOD_ANSWERS),
-        Some(&sam),
-    )
-    .await;
-    sqlx::query(
-        "INSERT INTO pick_list_entries (client_record_id, owning_team, event_key, picked_team, \
-             created_at, updated_at) VALUES ('pick-1', 10101, '2026now', 254, 'x', 'x')",
-    )
-    .execute(state.repo.pool())
-    .await
-    .unwrap();
-    let pull = |cookie: String, query: String| {
-        let state = state.clone();
-        async move {
-            let body =
-                text(get(&state, &format!("/api/sync/pull?{query}"), Some(&cookie)).await).await;
-            serde_json::from_str::<serde_json::Value>(&body).expect("json")
-        }
-    };
-    let of = |view: &serde_json::Value, entity: &str| -> Vec<serde_json::Value> {
-        view["changes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|c| c["entity"] == entity)
-            .cloned()
-            .collect()
-    };
-
-    let early = pull(sam.clone(), String::new()).await;
-    assert!(
-        of(&early, "observation").is_empty(),
-        "not yet two seconds old: {early}"
-    );
-
-    tokio::time::sleep(
-        (crate::sync::LAG + chrono::TimeDelta::milliseconds(200))
-            .to_std()
-            .unwrap(),
-    )
-    .await;
-    let sams = pull(sam.clone(), String::new()).await;
-    let kims = pull(kim.clone(), String::new()).await;
-
-    let seen = &of(&sams, "observation")[0];
-    assert_eq!(seen["op"], "upsert");
-    assert_eq!(seen["entity_pk"], RECORD_ID);
-    assert_eq!(
-        seen["row"]["payload"]["notes"], "tippy on the ramp",
-        "Sam's own team's note"
-    );
-    let theirs = &of(&kims, "observation")[0]["row"]["payload"];
-    assert!(
-        theirs.get("notes").is_none(),
-        "not Kim's team's note: {theirs}"
-    );
-    assert_eq!(theirs["teleop_scored"], 9, "the numbers are shared");
-    assert_eq!(theirs["starting_position"], "center");
-
-    assert_eq!(of(&sams, "pick_list_entry").len(), 1);
-    assert!(
-        of(&kims, "pick_list_entry").is_empty(),
-        "10101's list is 10101's"
-    );
-    assert_eq!(
-        sams["changes_cursor"], kims["changes_cursor"],
-        "the cursor moves past what Kim may not see"
-    );
-
-    // A deletion is a change like any other.
-    sqlx::query("DELETE FROM observations")
-        .execute(state.repo.pool())
-        .await
-        .unwrap();
-    tokio::time::sleep(
-        (crate::sync::LAG + chrono::TimeDelta::milliseconds(200))
-            .to_std()
-            .unwrap(),
-    )
-    .await;
-    let cursor = sams["changes_cursor"].as_i64().unwrap();
-    let after = pull(sam.clone(), format!("changes={cursor}")).await;
-    let changes = after["changes"].as_array().unwrap();
-    assert_eq!(changes.len(), 1, "{after}");
-    assert_eq!(changes[0]["op"], "delete");
-    assert_eq!(changes[0]["entity_pk"], RECORD_ID);
-    assert!(changes[0]["row"].is_null());
-
-    // The upstream stream, by its own cursor.
-    state
-        .repo
-        .append_upstream(&tt_storage::NewUpstream {
-            api: "tba".into(),
-            path: "/event/2026now/rankings".into(),
-            etag: None,
-            body: "{}".into(),
-            fetched_at: chrono::Utc::now(),
-            via: "pi".into(),
-        })
-        .await
-        .unwrap();
-    let both = pull(kim, format!("changes={cursor}&upstream=0")).await;
-    assert_eq!(both["upstream"][0]["path"], "/event/2026now/rankings");
-    assert!(both["upstream_cursor"].as_i64().unwrap() > 0);
-}
-
 /// Read an SSE body for up to `wait`, or until `until` appears.
 async fn sse_for(response: Response, wait: std::time::Duration, until: &str) -> String {
     use futures_util::StreamExt;
@@ -1768,48 +1620,6 @@ async fn a_tablets_clock_is_measured_by_heartbeat_and_flagged_when_a_minute_out(
     )
     .await;
     assert!(grid.contains(r#"<span class="muted">· clock 1 s behind</span>"#));
-}
-
-#[tokio::test]
-async fn a_pull_sends_only_the_events_subscribed_to() {
-    // S3.
-    let (state, sam) = scouting().await;
-    post(
-        &state,
-        "/api/submission?event=2026now",
-        &observation_form(254, RECORD_ID, GOOD_ANSWERS),
-        Some(&sam),
-    )
-    .await;
-    tokio::time::sleep(
-        (crate::sync::LAG + chrono::TimeDelta::milliseconds(200))
-            .to_std()
-            .unwrap(),
-    )
-    .await;
-    let pull = |query: &'static str| {
-        let (state, sam) = (state.clone(), sam.clone());
-        async move {
-            let body =
-                text(get(&state, &format!("/api/sync/pull?{query}"), Some(&sam)).await).await;
-            serde_json::from_str::<serde_json::Value>(&body).expect("json")
-        }
-    };
-    let elsewhere = pull("event=2026else").await;
-    let here = pull("event=2026now").await;
-    let has = |v: &serde_json::Value| {
-        v["changes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|c| c["entity_pk"] == RECORD_ID)
-    };
-    assert!(!has(&elsewhere), "{elsewhere}");
-    assert!(has(&here));
-    assert_eq!(
-        elsewhere["changes_cursor"], here["changes_cursor"],
-        "past it all the same"
-    );
 }
 
 async fn observations(state: &AppState) -> i64 {

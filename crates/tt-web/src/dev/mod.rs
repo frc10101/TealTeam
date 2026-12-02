@@ -285,8 +285,8 @@ pub async fn open(dir: &Path) -> anyhow::Result<AppState> {
     if !dir.join(SEEDED).exists() {
         seed::seed(&state).await.context("seeding the dev data")?;
         std::fs::write(dir.join(SEEDED), "")?;
-        // A sync serves changes only once they are a moment old (S2); wait, so
-        // the first pull and the checks of it are not empty.
+        // The live stream serves changes only once they are a moment old (S2); wait, so
+        // the checks of what it carries are not empty.
         tokio::time::sleep(
             crate::sync::LAG.to_std().unwrap_or_default() + std::time::Duration::from_millis(200),
         )

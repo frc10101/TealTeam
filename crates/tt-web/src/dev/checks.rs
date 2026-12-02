@@ -11,7 +11,7 @@
 //! route has no row, so a new route cannot go unchecked.
 //!
 //! **To add a check:** a route goes in [`routes`]; a rule about what a page or
-//! the sync carries goes in one of the `async fn`s `Harness::run` calls
+//! the live stream carries goes in one of the `async fn`s `Harness::run` calls
 //! (`sharing`, `sync_scope`, `writes`, `admin_viewer`, `logins`),
 //! using `Harness::expect` and the markers from `seed`. Checks must leave the
 //! data as they found it: a request that would change something is sent only
@@ -97,10 +97,6 @@ struct Resp {
 impl Resp {
     fn text(&self) -> String {
         String::from_utf8_lossy(&self.bytes).into_owned()
-    }
-
-    fn json(&self) -> serde_json::Value {
-        serde_json::from_slice(&self.bytes).unwrap_or(serde_json::Value::Null)
     }
 
     /// Whether this is the app turning someone away: 401, 403, or a redirect
@@ -204,8 +200,6 @@ enum Access {
     Strategist,
     /// An admin (`Admin`).
     Admin,
-    /// A session; 401 without, since a script is asking, not a person.
-    Sync,
 }
 
 /// What a request should get.
@@ -214,7 +208,6 @@ enum Want {
     /// The route did its job: not turned away, and 200 for a page.
     Through,
     Redirect(&'static str),
-    Status(u16),
 }
 
 impl Access {
@@ -235,10 +228,6 @@ impl Access {
             Access::Coach => guarded(Roles::can_coach),
             Access::Strategist => guarded(Roles::can_pick),
             Access::Admin => guarded(Roles::can_admin),
-            Access::Sync => match roles {
-                None => Want::Status(401),
-                Some(_) => Want::Through,
-            },
         }
     }
 }
@@ -320,7 +309,6 @@ fn routes(waiting: i64) -> Vec<Route> {
         r("POST", "/api/pick-list", Strategist, false, ""),
         r("GET", "/api/pick-list/doc", Strategist, true, ""),
         r("POST", "/api/pick-list/doc", Strategist, true, ""),
-        r("GET", "/api/sync/pull", Sync, true, ""),
         r("GET", "/api/offline/pages", Member, true, ""),
         r("GET", "/submission/mine", Member, true, ""),
         r("GET", "/paper", Member, true, ""),
@@ -565,7 +553,6 @@ impl<'a> Harness<'a> {
                     Want::Through if route.method == "GET" => got.status == 200,
                     Want::Through => !got.is_refusal() && got.status < 500,
                     Want::Redirect(to) => got.status == 303 && got.location.as_deref() == Some(to),
-                    Want::Status(n) => got.status == *n,
                 };
                 self.expect(
                     &who.label(),
@@ -709,30 +696,61 @@ impl<'a> Harness<'a> {
         }
     }
 
-    // ── What the sync carries ───────────────────────────────────────────
+    // ── What the live stream carries ────────────────────────────────────
 
+    /// What the live stream would send each user: `sync::visible` over the
+    /// whole change log. Called directly, because the stream never ends.
     async fn sync_scope(&self) {
         let sessions: Vec<String> = self.actors.iter().map(|a| a.session.clone()).collect();
         let emails: Vec<&str> = USERS.iter().map(|u| u.email).collect();
+
+        // The whole log, settled as the stream serves it.
+        let settled = Utc::now() - crate::sync::LAG;
+        let mut log: Vec<tt_storage::Change> = Vec::new();
+        loop {
+            let after = log.last().map_or(0, |c| c.seq);
+            match self
+                .state
+                .repo
+                .changes_since(after, crate::sync::CHANGES_PER_PULL, settled)
+                .await
+            {
+                Ok(page) => {
+                    let more = page.len() as i64 == crate::sync::CHANGES_PER_PULL;
+                    log.extend(page);
+                    if !more {
+                        break;
+                    }
+                }
+                Err(e) => {
+                    self.expect("setup", "read the change log", false, e.to_string());
+                    return;
+                }
+            }
+        }
+        let here = crate::sync::Scope {
+            events: Some(vec![EVENT.to_string()]),
+        };
+        let elsewhere = crate::sync::Scope {
+            events: Some(vec!["2026elsewhere".to_string()]),
+        };
+
         for key in [
             "scout1", "lead", "coach", "admin", "scout5", "lead2", "noteam",
         ] {
             let actor = self.actor(key);
             let (label, team) = (actor.label.clone(), actor.user.team_number);
-            let resp = self
-                .send(
-                    Who(Some(actor)),
-                    Call::get(format!("/api/sync/pull?event={EVENT}")),
-                )
-                .await;
-            let body = resp.text();
-            let json = resp.json();
-            let changes = json["changes"].as_array().cloned().unwrap_or_default();
+            let changes: Vec<serde_json::Value> = log
+                .iter()
+                .cloned()
+                .filter_map(|c| crate::sync::visible(&self.state.season, &actor.user, &here, c))
+                .collect();
+            let body = serde_json::to_string(&changes).unwrap_or_default();
             self.expect(
                 &label,
-                "GET /api/sync/pull carries changes at all",
-                resp.status == 200 && !changes.is_empty(),
-                format!("{} with {} changes", resp.status, changes.len()),
+                "the live stream carries changes at all",
+                !changes.is_empty(),
+                format!("{} changes", changes.len()),
             );
             let entities_ok = changes.iter().all(|c| {
                 matches!(
@@ -742,7 +760,7 @@ impl<'a> Harness<'a> {
             });
             self.expect(
                 &label,
-                "pull carries only replicated tables",
+                "the live stream carries only replicated tables",
                 entities_ok,
                 "",
             );
@@ -756,7 +774,7 @@ impl<'a> Harness<'a> {
                 .collect();
             self.expect(
                 &label,
-                "pull holds no session, email or hash",
+                "the live stream holds no session, email or hash",
                 leaked.is_empty(),
                 format!("{leaked:?}"),
             );
@@ -780,13 +798,13 @@ impl<'a> Harness<'a> {
             }
             self.expect(
                 &label,
-                "pull shows no other team's notes",
+                "the live stream shows no other team's notes",
                 foreign_notes == 0,
                 format!("{foreign_notes} observations with notes from another team"),
             );
             self.expect(
                 &label,
-                "pull shows the viewer's own team's notes",
+                "the live stream shows the viewer's own team's notes",
                 (team.is_none()) || own_notes > 0,
                 "none",
             );
@@ -798,23 +816,22 @@ impl<'a> Harness<'a> {
                 .count();
             self.expect(
                 &label,
-                "pull shows only the viewer's team's pick list",
+                "the live stream shows only the viewer's team's pick list",
                 others_picks == 0,
                 format!("{others_picks} entries of another team's"),
             );
 
             // S3: an event not asked for is not sent.
-            let none = self
-                .send(
-                    self.who(key),
-                    Call::get("/api/sync/pull?event=2026elsewhere"),
-                )
-                .await
-                .json();
-            let sent = none["changes"].as_array().map_or(usize::MAX, Vec::len);
+            let sent = log
+                .iter()
+                .cloned()
+                .filter_map(|c| {
+                    crate::sync::visible(&self.state.season, &actor.user, &elsewhere, c)
+                })
+                .count();
             self.expect(
                 &label,
-                "pull scoped to another event carries no changes",
+                "the live stream scoped to another event carries no changes",
                 sent == 0,
                 format!("{sent}"),
             );
@@ -1385,7 +1402,6 @@ mod tests {
         assert_eq!(Access::Coach.want(lead), Want::Redirect("/"));
         assert_eq!(Access::Strategist.want(coach), Want::Through);
         assert_eq!(Access::Admin.want(lead), Want::Redirect("/"));
-        assert_eq!(Access::Sync.want(None), Want::Status(401));
     }
 
     /// The whole matrix on a fresh dev database. Every check is a test.
