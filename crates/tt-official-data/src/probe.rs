@@ -1,10 +1,10 @@
-//! Is there a route to the internet at all (I10)?
+//! Is there a route to the internet at all?
 //!
 //! A raw TCP connect, not an HTTP request: no DNS, no TLS handshake, no payload.
 //! On a Pi sharing a phone's tethered connection that difference is the
 //! difference between a 40ms answer and a multi-second one.
 //!
-//! A browser cannot open a socket (S4). There the probe asks
+//! A browser cannot open a socket. There the probe asks
 //! `navigator.onLine`, which is only trustworthy when it says no: then the
 //! request is not worth making. A yes proves nothing, so it records nothing,
 //! and the request itself finds out.

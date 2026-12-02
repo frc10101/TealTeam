@@ -1,15 +1,15 @@
-//! Who may read a scout's notes (U13).
+//! Who may read a scout's notes.
 //!
 //! Notes are the one part of an observation written in prose -- "tippy on the
 //! ramp", "their driver panics under defense" -- and several teams can share
 //! one server. The rule is that notes are read only by the team whose scout
-//! wrote them: the observation's `submitting_team`, fixed when it was saved
-//! (L7). A viewer with no team reads none, and nor does anyone read notes
+//! wrote them: the observation's `submitting_team`, fixed when it was saved.
+//! A viewer with no team reads none, and nor does anyone read notes
 //! saved with no team; there is no team for them to belong to.
 //!
 //! The numbers are shared. Only the prose is held back.
 //!
-//! The notes view (U22) lists every note a team may read at an event, newest
+//! The notes view lists every note a team may read at an event, newest
 //! first or in schedule order, narrowed by [`Filter`].
 
 use crate::season::{FieldKind, Payload, SeasonSchema, Value};
@@ -51,9 +51,9 @@ pub fn written(schema: &SeasonSchema, payload: &Payload) -> Vec<(String, String)
 }
 
 /// Take the notes out of `payload`, for a viewer [`Notes::for_viewer`] hides
-/// them from (S2). Removes `schema`'s text fields, and any text answer that is
+/// them from. Removes `schema`'s text fields, and any text answer that is
 /// not one of its choice fields: a field dropped from the form cannot be told
-/// apart from notes, so it is treated as notes (U13).
+/// apart from notes, so it is treated as notes.
 pub fn redact(schema: &SeasonSchema, payload: &mut Payload) {
     payload.retain(|key, value| match value {
         Value::Text(_) => schema
@@ -63,7 +63,7 @@ pub fn redact(schema: &SeasonSchema, payload: &mut Payload) {
     });
 }
 
-/// How the notes view lists what it shows (U22).
+/// How the notes view lists what it shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Order {
     /// The latest recorded first: what scouts have just seen.
@@ -90,7 +90,7 @@ impl Order {
     }
 }
 
-/// What the notes view is narrowed to (U22). Every part is optional, and a
+/// What the notes view is narrowed to. Every part is optional, and a
 /// note is kept only when all the parts that are set hold.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Filter {

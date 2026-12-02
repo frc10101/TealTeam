@@ -1,4 +1,4 @@
-//! Rankings typed in by hand (I14), written over the synced ones.
+//! Rankings typed in by hand, written over the synced ones.
 //!
 //! A typed ranking is a snapshot of the audience display, so it replaces the
 //! event's ranking outright rather than merging into it:

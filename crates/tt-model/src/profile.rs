@@ -1,6 +1,6 @@
-//! What scouts saw a team do, summed up (U11, U12).
+//! What scouts saw a team do, summed up.
 //!
-//! # One rule (U12)
+//! # One rule
 //!
 //! The retired team page showed the *most common* answer for some fields and
 //! the *most recent* for others, and nobody had chosen which: it was an
@@ -14,7 +14,7 @@
 //! - a **yes/no** is how many times out of how many.
 //!
 //! Free text is not summarised: notes are read, not counted, and who may read
-//! them is its own rule (U13).
+//! them is its own rule.
 
 use crate::season::{FieldKind, Payload, SeasonSchema, Value};
 

@@ -102,7 +102,7 @@ impl Event {
     }
 }
 
-/// The event a page shows when its URL names none (U2).
+/// The event a page shows when its URL names none.
 ///
 /// The one running at `now`; else the next to start; else the most recent to
 /// finish; else the first listed. Each by its own calendar, so the finals on a
@@ -231,7 +231,7 @@ impl MatchRecord {
     }
 
     /// Whether a team is fully assigned — every slot the schedule declares has a
-    /// team number. Used by the coverage view (L6).
+    /// team number. Used by the coverage view.
     pub fn is_fully_scheduled(&self) -> bool {
         self.red.iter().chain(self.blue.iter()).all(|s| s.is_some())
     }
@@ -267,7 +267,7 @@ pub struct TeamEventStats {
     pub alliance_points: Option<i32>,
     pub total_points: Option<i32>,
 
-    /// When this was pulled from upstream. Drives the freshness badges (I12).
+    /// When this was pulled from upstream. Drives the freshness badges.
     pub synced_at: Option<DateTime<Utc>>,
 }
 

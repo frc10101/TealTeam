@@ -1,4 +1,4 @@
-//! The lead scout's point-value overrides (L12).
+//! The lead scout's point-value overrides.
 //!
 //! Only values that differ from the season schema are stored, so a row always
 //! means "changed on purpose" and resetting is emptying the table. A row naming

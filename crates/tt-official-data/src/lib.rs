@@ -1,6 +1,6 @@
-//! Official data: the FIRST and Blue Alliance clients (I1, I2), reading their
+//! Official data: the FIRST and Blue Alliance clients, reading their
 //! replies (`parse.rs`), whether the server can reach the internet
-//! (`connectivity.rs`, fed by the probe, I10), and the sync that lands their
+//! (`connectivity.rs`, fed by the probe), and the sync that lands their
 //! data in a [`Repo`](tt_storage::Repo).
 //!
 //! It runs on the server only, at the shop before the event: the event network

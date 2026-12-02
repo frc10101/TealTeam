@@ -1,4 +1,4 @@
-//! Which clock an event runs on (Q5).
+//! Which clock an event runs on.
 //!
 //! Everything is stored in UTC. An event's own zone decides two things: what
 //! "today" is there, and how a match time reads on its schedule. The server's

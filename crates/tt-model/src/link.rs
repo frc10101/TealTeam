@@ -1,4 +1,4 @@
-//! The connection chip (I11): this device's link to the TealTeam server.
+//! The connection chip: this device's link to the TealTeam server.
 //!
 //! Not the server's internet -- that is `tt_official_data::connectivity`, shown to lead
 //! scouts as the server's uplink. A scout's question is "did what I entered get
@@ -21,7 +21,7 @@ pub enum Link {
     /// Connected, and something is on its way.
     Syncing,
     /// The server cannot be reached. `unsent` is what the page's outbox
-    /// (C13, `static/js/outbox.js`) holds on this device until it can be.
+    /// (`static/js/outbox.js`) holds on this device until it can be.
     Offline { unsent: usize },
 }
 
@@ -75,7 +75,7 @@ impl Link {
 
     /// The label and meaning of [`Link::Offline`] with something held, with
     /// [`COUNT`] where the number goes, for the page's script to fill in: only
-    /// the device knows what its outbox holds (C13).
+    /// the device knows what its outbox holds.
     pub fn held_template() -> (String, String) {
         (held_label(COUNT), held_meaning(COUNT))
     }

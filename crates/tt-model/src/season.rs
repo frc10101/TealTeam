@@ -1,4 +1,4 @@
-//! Season schemas: the fix for the January rewrite treadmill (D4).
+//! Season schemas: the fix for the January rewrite treadmill.
 //!
 //! # The problem this solves
 //!
@@ -22,7 +22,7 @@
 //!
 //! Selectable options carry point values, which is what makes a schema also a
 //! scoring rubric. Weights can be overridden at runtime by the lead scout
-//! (L11/L12) without touching the schema.
+//! without touching the schema.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -333,8 +333,8 @@ impl SeasonSchema {
     /// Total ranking points for one payload.
     ///
     /// `overrides` maps `"field_key.option_key"` to a replacement point value,
-    /// letting a lead scout retune weights mid-event without editing the schema
-    /// (L11/L12). Unknown override keys are ignored rather than erroring -- a
+    /// letting a lead scout retune weights mid-event without editing the schema.
+    /// Unknown override keys are ignored rather than erroring -- a
     /// stale override left over from last season must not break scoring.
     pub fn score(&self, payload: &Payload, overrides: &WeightOverrides) -> i64 {
         let mut total = 0i64;
@@ -431,7 +431,7 @@ fn leak(key: &str) -> &'static str {
 /// Runtime point-value overrides, keyed by `(field_key, option_key)`.
 ///
 /// A `BTreeMap`, so two equal sets of overrides print and iterate alike: the
-/// round-trip tests compare the server's answer with the device's (C11).
+/// round-trip tests compare the server's answer with the device's.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WeightOverrides {
     values: BTreeMap<(String, String), i64>,

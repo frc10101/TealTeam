@@ -1,4 +1,4 @@
-//! Read-only diagnostic queries behind the admin database viewer (U17).
+//! Read-only diagnostic queries behind the admin database viewer.
 //!
 //! The retired viewer had **no guard at all**: `GET /development/db` browsed
 //! every table, including `sessions`, to any visitor who knew the URL, and

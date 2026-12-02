@@ -1,4 +1,4 @@
-//! Ranking teams by what scouts recorded (L11), and the weights behind it (L12).
+//! Ranking teams by what scouts recorded, and the weights behind it.
 //!
 //! A team's scouting score is the **average** of its observations' scores, shown
 //! with how many there were. The retired app summed them, so a team scouted
@@ -135,7 +135,7 @@ pub fn sort(rows: &mut [RankingRow], key: SortKey) {
     });
 }
 
-// ── Weights (L12) ───────────────────────────────────────────────────────────
+// ── Weights ───────────────────────────────────────────────────────────
 
 /// One point value a lead scout can change.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-//! Conditional requests to TBA (I9): a stub that honours `If-None-Match` the
+//! Conditional requests to TBA: a stub that honours `If-None-Match` the
 //! way TBA does, and counts how many full bodies it had to send.
 
 use std::sync::Arc;
@@ -121,7 +121,7 @@ async fn clones_share_what_they_have_seen() {
 
 #[tokio::test]
 async fn a_client_starting_cold_revalidates_what_its_log_remembers() {
-    // A browser's client lives as long as its page (S4): it seeds the cache
+    // A browser's client lives as long as its page: it seeds the cache
     // from its own upstream log, so the first request is already conditional.
     let (base, up) = stub().await;
     let tba = client(&base, &Uplink::new());
@@ -176,7 +176,7 @@ async fn a_304_nobody_asked_for_is_an_error_not_empty_data() {
 
 #[tokio::test]
 async fn an_unchanged_schedule_is_still_a_sync_and_counts_as_contact() {
-    // Freshness (I12) is "when did we last hear from TBA", not "when did the
+    // Freshness is "when did we last hear from TBA", not "when did the
     // data last change": a 304 is TBA saying the stored copy is current.
     let (base, up) = stub().await;
     let repo = SqliteRepo::connect("sqlite::memory:").expect("connect");

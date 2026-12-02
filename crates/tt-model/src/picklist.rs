@@ -1,4 +1,4 @@
-//! The pick list (U20): one team's ranking of who it would pick at an event.
+//! The pick list: one team's ranking of who it would pick at an event.
 //!
 //! Each owning team has one list per event, best first, and each entry can be
 //! tagged with a colour and crossed off -- crossed off being what happens,
@@ -10,7 +10,7 @@
 //! retired app's client-sent positions let the second save silently undo the
 //! first (REBUILD_SPEC.md 5.8).
 //!
-//! The list itself is a [`PickDoc`], a yrs (Yjs) document (L14), so two copies
+//! The list itself is a [`PickDoc`], a yrs (Yjs) document, so two copies
 //! edited apart -- the server and a tablet that lost the network, or two
 //! requests at the same moment -- merge into one list that keeps both sets of
 //! changes, whatever order they arrive in. The rows in storage are only what
@@ -71,7 +71,7 @@ impl Tag {
 /// One team on the list. Its place is its index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    /// Minted when the team is added and kept for the row's life (D7).
+    /// Minted when the team is added and kept for the row's life.
     pub record_id: String,
     pub team_number: i32,
     pub tag: Option<Tag>,

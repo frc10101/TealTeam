@@ -156,7 +156,7 @@ impl Server {
             .append(true)
             .open(self.dir.join("server.log"))?;
         // Backups on, as on event day: their copy competes for the database.
-        // The server never creates its backup folder (Q4), so it is made here.
+        // The server never creates its backup folder, so it is made here.
         std::fs::create_dir_all(self.dir.join("backups"))?;
         // A clean environment (see PASSED_THROUGH): no FIRST or TBA keys, no .env from elsewhere.
         let spawned = Command::new(&self.binary)

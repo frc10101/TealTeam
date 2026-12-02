@@ -1,4 +1,4 @@
-//! Whether the server can currently reach the internet (I10/I11).
+//! Whether the server can currently reach the internet.
 //!
 //! [`probe`](crate::probe) and the clients feed this. It is a state machine over
 //! timestamps, so it is tested without a network.
@@ -100,7 +100,7 @@ impl NetworkSnapshot {
 
     /// How stale the last successful sync is.
     ///
-    /// Feeds the freshness badges (I12): rankings that look live but are forty
+    /// Feeds the freshness badges: rankings that look live but are forty
     /// minutes old cause bad alliance picks.
     pub fn sync_age(&self, now: DateTime<Utc>) -> Option<TimeDelta> {
         self.last_sync.map(|t| now.signed_duration_since(t))

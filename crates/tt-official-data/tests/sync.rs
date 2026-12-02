@@ -36,7 +36,7 @@ const TBA_COPRS: &str = r#"{
   "totalEndgamePoints": {"frc10101": 12.9,    "frc254": 15.25}
 }"#;
 
-/// TBA's event list: its key for each FIRST code (I15).
+/// TBA's event list: its key for each FIRST code.
 const TBA_EVENTS: &str = r#"[{"key":"2026mabil","first_event_code":"mabil"}]"#;
 
 const TBA_OPRS: &str = r#"{
@@ -421,7 +421,7 @@ async fn upstream_failures_are_reported_not_swallowed() {
     assert!(uplink.snapshot().last_api_error.is_some());
 }
 
-// ── The background pass (I7) ────────────────────────────────────────────────
+// ── The background pass ────────────────────────────────────────────────
 
 fn day(month: u32, day: u32) -> chrono::NaiveDate {
     chrono::NaiveDate::from_ymd_opt(2026, month, day).unwrap()

@@ -1,4 +1,4 @@
-//! Reading FIRST and Blue Alliance replies (I3).
+//! Reading FIRST and Blue Alliance replies.
 //!
 //! Types, deserialization, and the derivations that turn a reply into
 //! something the schema can hold. No HTTP here -- that is `first.rs` and
@@ -495,7 +495,7 @@ pub struct TbaEvent {
 
 /// FIRST code, lowercased, to TBA key, for every TBA event that names one.
 ///
-/// The two agree on most events but not all (I15). In 2026 FIRST called the
+/// The two agree on most events but not all. In 2026 FIRST called the
 /// Championship divisions `MILSTEIN` and `ARCHIMEDES` where TBA has `2026mil`
 /// and `2026arc`, and some fifty offseason events differ outright: the
 /// Arizona League's qualifiers are `AZGLE`-`AZGLE3` at FIRST and `2026azrl1`
@@ -549,7 +549,7 @@ impl FirstTeam {
     }
 }
 
-/// One entry of `/{season}/schedule/{code}` (G4): a match as FIRST schedules
+/// One entry of `/{season}/schedule/{code}`: a match as FIRST schedules
 /// it, before TBA has it. No scores; the schedule is the point.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1252,7 +1252,7 @@ mod tests {
         assert_eq!(neither.display_name(), "Team 10101");
     }
 
-    // ── FIRST schedule (G4) ─────────────────────────────────────────────────
+    // ── FIRST schedule ─────────────────────────────────────────────────
 
     fn scheduled(level: &str, number: i32, description: &str) -> FirstScheduledMatch {
         FirstScheduledMatch {

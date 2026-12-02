@@ -1,4 +1,4 @@
-//! Account administration (G1): what `/admin/users` reads and changes.
+//! Account administration: what `/admin/users` reads and changes.
 //!
 //! Before this, the first sign-up was the only admin and every later lead
 //! scout or coach took hand-written SQL on the Pi. Two rules live here rather

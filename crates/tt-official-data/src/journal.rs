@@ -1,4 +1,4 @@
-//! The `upstream` log's feed (S1).
+//! The `upstream` log's feed.
 //!
 //! The clients hand every response with new content to a [`Recorder`], after
 //! it has parsed, so the clients themselves stay storage-free. The recorder is

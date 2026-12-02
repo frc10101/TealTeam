@@ -1,4 +1,4 @@
-//! Real upstream payloads, recorded, through the real clients (Q2).
+//! Real upstream payloads, recorded, through the real clients.
 //!
 //! `tests/fixtures/` holds responses recorded from FIRST and TBA on
 //! 2026-09-30, bodies only. Match lists keep Q1-Q3 and every playoff match;
@@ -16,9 +16,9 @@
 //!   * **2026 Milstein Division** (FIRST `MILSTEIN`, TBA `2026mil`): 74
 //!     teams, over two pages.
 //!   * **TBA's 2026 event list** (`tba/events_2026.json`), cut to a dozen
-//!     events whose TBA key and FIRST code disagree, or agree (I15).
+//!     events whose TBA key and FIRST code disagree, or agree.
 //!
-//! The FIRST schedules (`first/2026_schedule_*`, G4) are the exception: no
+//! The FIRST schedules (`first/2026_schedule_*`) are the exception: no
 //! FIRST credentials were to hand when they were wanted, so they are built
 //! in the shape FIRST documents. Magnolia's carries the same matches, teams,
 //! and times as TBA's recording, which is what lets a test check the two land
@@ -308,7 +308,7 @@ async fn a_tba_event_list_that_fails_is_a_problem_not_a_failed_sync() {
 
 #[tokio::test]
 async fn every_response_lands_in_the_upstream_log_once() {
-    // S1: the sync writes the tables as before; the log gets what it read.
+    // The sync writes the tables as before; the log gets what it read.
     let base = recorded_upstream().await;
     let repo = std::sync::Arc::new(repo().await);
     let (recorder, journal) = tt_official_data::journal::journal(repo.clone());
@@ -485,7 +485,7 @@ async fn an_event_that_has_not_happened_is_empty_not_an_error() {
     );
 }
 
-// ── FIRST's schedule, when TBA has no matches (G4) ──────────────────────────
+// ── FIRST's schedule, when TBA has no matches ──────────────────────────
 
 #[tokio::test]
 async fn without_tba_the_schedule_comes_from_first_under_tbas_keys() {

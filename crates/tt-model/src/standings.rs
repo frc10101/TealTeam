@@ -1,4 +1,4 @@
-//! Rankings typed in by hand (I14): the true last resort.
+//! Rankings typed in by hand: the true last resort.
 //!
 //! When no uplink works -- no tether, no scout with signal, no QR -- a lead
 //! scout can still read the standings off the audience display. The format is

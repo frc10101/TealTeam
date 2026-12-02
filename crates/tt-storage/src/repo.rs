@@ -45,7 +45,7 @@ pub enum RepoError {
     Conflict { what: &'static str },
 
     /// The input itself was unacceptable, such as a pushed bundle that is not
-    /// one (S5). The words say why, and are safe to show the person.
+    /// one. The words say why, and are safe to show the person.
     #[error("{0}")]
     Refused(String),
 
@@ -104,7 +104,7 @@ pub struct Device {
     pub last_seen_at: Option<DateTime<Utc>>,
     /// Who was signed in at its latest heartbeat, if anyone.
     pub last_user_id: Option<i64>,
-    /// Server time minus the tablet's, as it last measured (S12).
+    /// Server time minus the tablet's, as it last measured.
     pub clock_offset_ms: Option<i64>,
 }
 
@@ -173,10 +173,10 @@ pub struct NewAssignment {
 /// One scout's record of one robot in one match, ready to store.
 ///
 /// Arrives pending review; approving and declining it are later updates to the
-/// same row (L9, L10), never a copy into another table.
+/// same row, never a copy into another table.
 #[derive(Debug, Clone)]
 pub struct NewObservation {
-    /// UUIDv7 minted when the form was rendered (D7). A second post carrying
+    /// UUIDv7 minted when the form was rendered. A second post carrying
     /// the same id is the same observation, not another one.
     pub client_record_id: String,
     pub match_key: String,
@@ -189,7 +189,7 @@ pub struct NewObservation {
     pub schema_version: i64,
     pub scouter_id: Option<i64>,
     pub device_id: Option<i64>,
-    /// The scout's team, resolved now (L7). It decides who may read the notes,
+    /// The scout's team, resolved now. It decides who may read the notes,
     /// and the retired app needed a backfill migration after leaving it null.
     pub submitting_team: Option<i32>,
     /// When the match was watched. Not when the row reached the server, which
@@ -197,7 +197,7 @@ pub struct NewObservation {
     pub observed_at: DateTime<Utc>,
 }
 
-/// An observation as stored, with names resolved, for review (L8-L10).
+/// An observation as stored, with names resolved, for review.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredObservation {
     pub id: i64,
@@ -231,7 +231,7 @@ pub enum Recorded {
     Duplicate(i64),
 }
 
-/// A row of the `changes` log (S2): one insert, update, or delete of an
+/// A row of the `changes` log: one insert, update, or delete of an
 /// observation, assignment, or pick list entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
@@ -251,7 +251,7 @@ pub struct Change {
     pub created_at: DateTime<Utc>,
 }
 
-/// One upstream response for the `upstream` log (S1).
+/// One upstream response for the `upstream` log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewUpstream {
     /// `"first"` or `"tba"`.
@@ -335,7 +335,7 @@ pub trait Repo {
 
     /// Record a heartbeat, creating the device on first sight.
     ///
-    /// With someone signed in, they are marked as seen too (A6), and become
+    /// With someone signed in, they are marked as seen too, and become
     /// the device's last user. Their team fills in the device's only if it
     /// does not already have one, so a borrowed tablet is not relabelled by
     /// whoever picks it up.
@@ -348,7 +348,7 @@ pub trait Repo {
 
     async fn device_by_uuid(&self, device_uuid: &str) -> Result<Option<Device>>;
 
-    /// Keep a tablet's latest clock measurement (S12).
+    /// Keep a tablet's latest clock measurement.
     async fn record_clock_offset(
         &self,
         device_uuid: &str,
@@ -382,7 +382,7 @@ pub trait Repo {
 
     /// Events running on `date`, or starting within `lookahead_days` of it.
     ///
-    /// Drives the sync cadence: fast during an event, slow between them (I7).
+    /// Drives the sync cadence: fast during an event, slow between them.
     async fn active_events(
         &self,
         date: chrono::NaiveDate,
@@ -452,8 +452,7 @@ pub trait Repo {
     /// Every team's stats at an event, best rank first.
     async fn event_stats(&self, event_key: &str) -> Result<Vec<TeamEventStats>>;
 
-    /// Replace an event's ranking with one typed off the audience display
-    /// (I14), in one transaction. Teams not listed lose their rank; OPRs are
+    /// Replace an event's ranking with one typed off the audience display, in one transaction. Teams not listed lose their rank; OPRs are
     /// kept.
     async fn record_standings(
         &self,
@@ -488,10 +487,10 @@ pub trait Repo {
     async fn recorded_by(&self, event_key: &str, scouter_id: i64) -> Result<Vec<(String, i32)>>;
 
     /// Every observation at an event other than a declined one, as coverage
-    /// sees it (L6).
+    /// sees it.
     async fn event_sightings(&self, event_key: &str) -> Result<Vec<Sighting>>;
 
-    // ── Point weights (L12) ─────────────────────────────────────────────────
+    // ── Point weights ─────────────────────────────────────────────────
 
     /// The lead scout's overrides of the season schema's point values.
     async fn weight_overrides(&self) -> Result<WeightOverrides>;
@@ -503,13 +502,13 @@ pub trait Repo {
         now: DateTime<Utc>,
     ) -> Result<()>;
 
-    // ── Review (L8-L10) ─────────────────────────────────────────────────────
+    // ── Review ─────────────────────────────────────────────────────
 
     /// An event's observations waiting for review, oldest first.
     async fn pending_observations(&self, event_key: &str) -> Result<Vec<StoredObservation>>;
 
     /// An event's approved observations, oldest first: what rankings are
-    /// computed from (L11).
+    /// computed from.
     async fn approved_observations(&self, event_key: &str) -> Result<Vec<StoredObservation>>;
 
     async fn observation(&self, id: i64) -> Result<Option<StoredObservation>>;
@@ -529,7 +528,7 @@ pub trait Repo {
         now: DateTime<Utc>,
     ) -> Result<bool>;
 
-    /// Undo a review (G3): an approved or declined observation goes back to
+    /// Undo a review: an approved or declined observation goes back to
     /// waiting, its reason cleared, with `reopener_id` and `now` in
     /// `reviewed_by`/`reviewed_at` so the row says who reopened it and when;
     /// the change log keeps the verdict it replaced. `false` when nothing
@@ -550,12 +549,12 @@ pub trait Repo {
         scouter_id: i64,
     ) -> Result<Vec<StoredObservation>>;
 
-    // ── Pick list (U20) ─────────────────────────────────────────────────────
+    // ── Pick list ─────────────────────────────────────────────────────
 
     /// A team's pick list for an event, best first.
     async fn pick_list(&self, owning_team: i32, event_key: &str) -> Result<Vec<Entry>>;
 
-    /// The same list as a yrs document (L14), its whole state as one update:
+    /// The same list as a yrs document, its whole state as one update:
     /// what a change is made to, or a tablet keeps a copy of. A list with no
     /// document yet gets one from its rows, made and stored once.
     async fn pick_list_doc(
@@ -576,7 +575,7 @@ pub trait Repo {
         now: DateTime<Utc>,
     ) -> Result<Vec<Entry>>;
 
-    // ── Upstream log (S1) ───────────────────────────────────────────────────
+    // ── Upstream log ───────────────────────────────────────────────────
 
     /// Append a response, unless its body is the same as the newest one for
     /// its path, then prune that path to [`UPSTREAM_KEEP_PER_PATH`]. The new
@@ -587,10 +586,10 @@ pub trait Repo {
     async fn upstream_since(&self, after: i64, limit: i64) -> Result<Vec<UpstreamEntry>>;
 
     /// The newest response logged for `path`: its current state, which is
-    /// what the tables are derived from (S5).
+    /// what the tables are derived from.
     async fn latest_upstream(&self, api: &str, path: &str) -> Result<Option<UpstreamEntry>>;
 
-    // ── Change log (S2) ─────────────────────────────────────────────────────
+    // ── Change log ─────────────────────────────────────────────────────
 
     /// Up to `limit` changes after `after`, oldest first, made before
     /// `settled_before`. The caller passes a moment a little in the past, so a
@@ -603,7 +602,7 @@ pub trait Repo {
     ) -> Result<Vec<Change>>;
 
     /// The newest `seq` in `changes` and in `upstream`, 0 when empty: where a
-    /// page opening a live stream starts, so it is not sent history (S9).
+    /// page opening a live stream starts, so it is not sent history.
     async fn log_heads(&self) -> Result<(i64, i64)>;
 }
 
