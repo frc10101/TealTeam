@@ -14,6 +14,7 @@
 //! SIGKILL loses what the process held, not what the kernel had yet to write
 //! to disk; a real power cut can also lose that. See the Q3 notes.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -100,6 +101,24 @@ async fn pump(
     let _ = to.shutdown().await;
 }
 
+/// What tt-web keeps from this tool's environment; everything else is
+/// cleared, so no FIRST or TBA keys and no .env values from elsewhere reach
+/// it. Windows cannot open a network socket without `SystemRoot` (os error
+/// 10106), so there a few system variables go through. Linux gets none.
+const PASSED_THROUGH: &[&str] = if cfg!(windows) {
+    &["SystemRoot", "windir", "TEMP", "TMP"]
+} else {
+    &[]
+};
+
+/// The names in [`PASSED_THROUGH`] that `lookup` has a value for.
+fn passed_through(lookup: impl Fn(&str) -> Option<OsString>) -> Vec<(&'static str, OsString)> {
+    PASSED_THROUGH
+        .iter()
+        .filter_map(|name| lookup(name).map(|value| (*name, value)))
+        .collect()
+}
+
 /// A tt-web process on its own database, in `dir`.
 pub struct Server {
     binary: PathBuf,
@@ -139,10 +158,11 @@ impl Server {
         // Backups on, as on event day: their copy competes for the database.
         // The server never creates its backup folder (Q4), so it is made here.
         std::fs::create_dir_all(self.dir.join("backups"))?;
-        // A clean environment: no FIRST or TBA keys, no .env from elsewhere.
-        let child = Command::new(&self.binary)
+        // A clean environment (see PASSED_THROUGH): no FIRST or TBA keys, no .env from elsewhere.
+        let spawned = Command::new(&self.binary)
             .current_dir(&self.dir)
             .env_clear()
+            .envs(passed_through(|name| std::env::var_os(name)))
             .env("PORT", self.port.to_string())
             .env("DATABASE_URL", Self::database_url(&self.dir))
             .env("BACKUP_DIR", self.dir.join("backups"))
@@ -153,19 +173,12 @@ impl Server {
             .kill_on_drop(true)
             .spawn()
             .with_context(|| format!("starting {}", self.binary.display()))?;
-        self.child = Some(child);
+        self.child = Some(spawned);
 
         let health = format!("http://{}/health", self.addr());
-        let client = reqwest::Client::new();
-        for _ in 0..300 {
-            if let Ok(r) = client.get(&health).send().await
-                && r.status().is_success()
-            {
-                return Ok(());
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-        anyhow::bail!("tt-web did not answer /health within 30s; see server.log")
+        let log = self.dir.join("server.log");
+        let child = self.child.as_mut().expect("just started");
+        wait_for_health(child, &health, Duration::from_secs(30), &log).await
     }
 
     /// SIGKILL: no shutdown, nothing flushed by the process.
@@ -176,9 +189,96 @@ impl Server {
     }
 }
 
+/// Wait until `health` answers, for at most `within`. Gives up at once if
+/// the process has already stopped, rather than waiting out the time.
+async fn wait_for_health(
+    child: &mut Child,
+    health: &str,
+    within: Duration,
+    log: &Path,
+) -> anyhow::Result<()> {
+    // A connect to a closed port can take seconds to fail (about 2s on
+    // Windows), so each try has its own limit and the whole wait a deadline.
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(2))
+        .build()?;
+    let deadline = tokio::time::Instant::now() + within;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            anyhow::bail!(
+                "tt-web stopped before it was ready ({status}). Its messages are in {}",
+                log.display()
+            );
+        }
+        if let Ok(r) = client.get(health).send().await
+            && r.status().is_success()
+        {
+            return Ok(());
+        }
+        if tokio::time::Instant::now() >= deadline {
+            anyhow::bail!(
+                "tt-web did not answer {health} within {}s. Its messages are in {}",
+                within.as_secs(),
+                log.display()
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_variable_this_shell_does_not_have_is_not_passed_on() {
+        assert!(passed_through(|_| None).is_empty());
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn on_linux_tt_web_gets_nothing_from_this_shell() {
+        assert!(passed_through(|_| Some("x".into())).is_empty());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn on_windows_tt_web_keeps_what_it_needs_to_open_a_socket() {
+        let kept = passed_through(|_| Some("x".into()));
+        assert!(kept.iter().any(|(name, _)| *name == "SystemRoot"));
+        for (name, _) in &kept {
+            assert!(["SystemRoot", "windir", "TEMP", "TMP"].contains(name));
+        }
+    }
+
+    #[tokio::test]
+    async fn the_health_wait_gives_up_at_once_when_the_server_has_stopped() {
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let health = format!("http://127.0.0.1:{port}/health");
+        let waited = tokio::time::timeout(
+            Duration::from_secs(20),
+            wait_for_health(
+                &mut child,
+                &health,
+                Duration::from_secs(120),
+                Path::new("server.log"),
+            ),
+        )
+        .await;
+        let result = waited.expect("the wait should give up long before 120s");
+        let e = result.expect_err("a stopped server is an error");
+        assert!(format!("{e:#}").contains("stopped"), "{e:#}");
+    }
 
     async fn echo_server() -> std::net::SocketAddr {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
