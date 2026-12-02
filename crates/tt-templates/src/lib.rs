@@ -947,6 +947,33 @@ mod tests {
     }
 
     #[test]
+    fn the_sections_stay_inside_the_header_before_the_page() {
+        // The wide-screen sidebar is pure CSS and relies on this order.
+        let html = home(
+            nav(Roles {
+                is_admin: true,
+                ..Roles::SCOUT
+            }),
+            EventPanel::default(),
+        );
+        assert!(html.contains(r#"<body class="has-tabs">"#));
+        let marks = [
+            r#"<header class="nav">"#,
+            r#"id="link-chip""#,
+            r#"<nav class="nav-links" aria-label="Main">"#,
+            r#"class="team-jump""#,
+            r#"class="nav-account""#,
+            "</header>",
+            r#"<main id="main" class="page">"#,
+        ];
+        let at: Vec<usize> = marks
+            .iter()
+            .map(|m| html.find(m).unwrap_or_else(|| panic!("missing {m}")))
+            .collect();
+        assert!(at.windows(2).all(|w| w[0] < w[1]), "order: {at:?}");
+    }
+
+    #[test]
     fn with_no_events_there_is_no_switcher() {
         let html = home(nav(Roles::SCOUT), EventPanel::default());
         assert!(
