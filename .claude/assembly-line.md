@@ -25,10 +25,8 @@ gate can test the wrong code (found in A0 review). Slower first build, correct r
   `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
 - Full (reviewer in the worktree; git agent on main after merge): `./check.sh`
 - Known Windows-only failures on main (CI is Linux and passes). Baseline:
-  `cargo test --workspace --no-fail-fast` on main = 671 passed, 7 failed:
-  tt-storage `tests::a_backup_restores_into_a_fresh_database_with_everything_in_it`
-  (fixed by A0), and in tt-web `assets::tests::every_file_under_static_is_compiled_in`,
-  `backups::tests::the_copy_command_writes_restores_and_reports`,
+  `cargo test --workspace --no-fail-fast` on main = 673 passed, 5 failed.
+  The five, all in tt-web: `assets::tests::every_file_under_static_is_compiled_in`,
   `backups::tests::timed_backups_sit_beside_the_database_unless_named`,
   `config::tests::https_is_on_by_default_with_our_own_ca_beside_the_database`,
   `dev::tests::the_production_data_directory_is_refused_even_if_it_does_not_exist_yet`,
