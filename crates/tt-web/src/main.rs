@@ -58,10 +58,11 @@ commands:
               read a season file (default: the one built into this program,
               crates/tt-model/seasons/season.json) and say in plain words what
               form it makes, or what is wrong with it. Changes nothing.
-  dev [--fresh] [--check] [--port N]
+  dev [--fresh] [--check] [--port N] [--listen IP]
               a throwaway server on fake data in ./dev-data: every role, two
               teams, a schedule, and the access rules checked first. --fresh
-              wipes the data, --check only seeds and checks. docs/dev/DEV_ENVIRONMENT.md
+              wipes the data, --check only seeds and checks. --listen 0.0.0.0 is for
+              the Docker practice server only. docs/dev/DEV_ENVIRONMENT.md
   help        show this message
 
 Configuration comes from the environment and .env files; see .env.example.";
@@ -210,6 +211,10 @@ mod tests {
         assert!(matches!(
             parse(&["dev", "--check", "--fresh"]),
             Ok(Command::Dev(o)) if o.check && o.fresh
+        ));
+        assert!(matches!(
+            parse(&["dev", "--listen", "0.0.0.0"]),
+            Ok(Command::Dev(o)) if o.listen.is_some_and(|a| a.is_unspecified())
         ));
         assert!(parse(&["dev", "--serve"]).unwrap_err().contains("--serve"));
     }
