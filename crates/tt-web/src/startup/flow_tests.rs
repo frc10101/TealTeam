@@ -3105,7 +3105,18 @@ async fn coverage_shows_who_recorded_who_missed_and_what_nobody_watched() {
     assert!(cell("1").contains(">Not scouted<"));
 
     let table = &body[body.find(r#"class="data-table coverage cards""#).unwrap()..];
-    assert!(table.contains("<th scope=\"row\">Sam <span class=\"badge badge-teal\">online</span></th>\n                    <td data-label=\"Recorded\">1</td>"), "{table}");
+    // Sam's own row, whatever the line endings (templates checked out on
+    // Windows end their lines with \r\n).
+    let sam = table
+        .split("</tr>")
+        .find(|row| {
+            row.contains(r#"<th scope="row">Sam <span class="badge badge-teal">online</span></th>"#)
+        })
+        .expect("Sam's row");
+    assert!(
+        sam.contains(r#"<td data-label="Recorded">1</td>"#),
+        "{table}"
+    );
     assert!(table.contains("<th scope=\"row\">Kim</th>"));
     assert!(table.contains(r#"<td class="missed" data-label="Missed">1</td>"#));
 }

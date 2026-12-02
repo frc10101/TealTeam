@@ -84,8 +84,15 @@ mod tests {
                     stack.push(path);
                     continue;
                 }
-                let key = path.strip_prefix(&root).unwrap().to_str().unwrap();
-                let asset = find(key).unwrap_or_else(|| panic!("{key} is not embedded"));
+                // build.rs stores keys with `/`, the way a URL names them;
+                // Windows paths use `\`.
+                let key = path
+                    .strip_prefix(&root)
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .replace('\\', "/");
+                let asset = find(&key).unwrap_or_else(|| panic!("{key} is not embedded"));
                 assert_eq!(asset.bytes, std::fs::read(&path).unwrap(), "{key}");
                 seen += 1;
             }
