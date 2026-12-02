@@ -173,6 +173,53 @@ pub async fn follow(
     stats
 }
 
+/// How long a replay waits in silence before it counts as caught up. The
+/// server looks for new rows every second, so three quiet seconds is the end.
+pub const CAUGHT_UP: Duration = Duration::from_secs(3);
+/// The longest a replay may take, so a broken server cannot hang the run.
+pub const REPLAY_LIMIT: Duration = Duration::from_secs(300);
+
+/// Every change the live stream sends from `from` (a `Last-Event-ID`,
+/// `"<changes>-<upstream>"`) until it has caught up: what the server holds.
+pub async fn replay(
+    base: &str,
+    cookie: &str,
+    from: String,
+) -> anyhow::Result<Vec<serde_json::Value>> {
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(5))
+        .build()?;
+    let mut response = client
+        .get(format!("{base}/api/sync/stream?event={EVENT}"))
+        .header("cookie", cookie)
+        .header("last-event-id", from)
+        .send()
+        .await?
+        .error_for_status()?;
+    let deadline = Instant::now() + REPLAY_LIMIT;
+    let mut parser = Parser::default();
+    let mut changes = Vec::new();
+    loop {
+        if Instant::now() >= deadline {
+            anyhow::bail!("the live stream was still sending after {REPLAY_LIMIT:?}");
+        }
+        match timeout(CAUGHT_UP, response.chunk()).await {
+            Err(_) => return Ok(changes),
+            Ok(Ok(Some(bytes))) => {
+                for message in parser.feed(&bytes) {
+                    if message.event == "change"
+                        && let Ok(change) = serde_json::from_str(&message.data)
+                    {
+                        changes.push(change);
+                    }
+                }
+            }
+            Ok(Ok(None)) => anyhow::bail!("the live stream closed before it caught up"),
+            Ok(Err(e)) => return Err(e.into()),
+        }
+    }
+}
+
 fn saw(shared: &Shared, stats: &mut StreamStats, data: &str) {
     let Ok(change) = serde_json::from_str::<serde_json::Value>(data) else {
         return;
