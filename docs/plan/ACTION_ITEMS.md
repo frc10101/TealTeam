@@ -50,6 +50,7 @@ From the end of [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md)'s Results:
   and so on), or point at documents that have moved.
 - `graph.mjs` and `update-banner.mjs` are run by hand and are written against
   the 2026 form.
+- `static/js/draft.js` still saves and restores `tried`, which nothing reads since the QR handoff was removed. Harmless; delete it next time draft.js changes.
 
 ## 4. Not planned
 
