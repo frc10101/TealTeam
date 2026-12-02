@@ -2,7 +2,8 @@
 //! does between matches.
 //!
 //! Each cycle: open the scouting page for the next match, save an
-//! observation, land on the page the save redirects to, and pull what changed.
+//! observation, land on the page the save redirects to, and open the scout's own
+//! list of what they recorded (My submissions).
 //! The tablet checks in once a minute (device.js), and scout 0 is also the
 //! lead, refreshing the assignment grid each cycle as its live region does.
 //!
@@ -17,7 +18,6 @@ use anyhow::Context;
 use rand::Rng;
 use reqwest::header::{LOCATION, SET_COOKIE};
 use reqwest::{Client, RequestBuilder, StatusCode};
-use serde_json::Value;
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
@@ -38,8 +38,6 @@ pub struct Plan {
     /// When scouts stop starting new cycles, since the run began.
     pub until: Duration,
     pub matches: u32,
-    /// Where every stream starts: the change log's head before anyone saved.
-    pub cursors: (i64, i64),
 }
 
 /// A phone's connections. Pages and saves give up after
@@ -90,6 +88,40 @@ pub async fn sign_in(base: &str, index: usize) -> anyhow::Result<String> {
     anyhow::bail!("scout {index} could neither sign up nor sign in")
 }
 
+/// Where a page's live stream starts: the `changes=` and `upstream=`
+/// numbers in the `/api/sync/stream?..` address the scouting page
+/// carries. The page escapes it for HTML, so `&` may be `&amp;` or
+/// `&#38;`; only the numbers are read.
+pub fn cursors_in(page: &str) -> Option<(i64, i64)> {
+    const AT: &str = "stream?changes=";
+    let rest = &page[page.find(AT)? + AT.len()..];
+    let changes = leading_number(rest)?;
+    let rest = &rest[rest.find("upstream=")? + "upstream=".len()..];
+    Some((changes, leading_number(rest)?))
+}
+
+fn leading_number(s: &str) -> Option<i64> {
+    let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+    s[..end].parse().ok()
+}
+
+/// Where every scout's stream starts: the change logs' heads before anyone
+/// saved, as the scouting page gives them to a browser.
+pub async fn start_cursors(base: &str, cookie: &str) -> anyhow::Result<(i64, i64)> {
+    let page = client()
+        .get(format!("{base}/submission?event={EVENT}"))
+        .header("cookie", cookie)
+        .send()
+        .await?
+        .error_for_status()?
+        .text()
+        .await?;
+    cursors_in(&page).context(
+        "the scouting page did not say where its live stream starts; \
+         is the load-test event seeded?",
+    )
+}
+
 /// What came back, read to the end.
 struct Reply {
     status: StatusCode,
@@ -123,36 +155,6 @@ async fn timed(shared: &Shared, route: &'static str, request: RequestBuilder) ->
     reply.filter(|_| ok)
 }
 
-/// Pull from `cursors` until there is no more. Every change, and the cursors
-/// to send next time. `None` if any page failed.
-pub async fn pull(
-    shared: &Shared,
-    http: &Client,
-    base: &str,
-    cookie: &str,
-    mut cursors: (i64, i64),
-) -> Option<((i64, i64), Vec<Value>)> {
-    let mut changes = Vec::new();
-    loop {
-        let url = format!(
-            "{base}/api/sync/pull?changes={}&upstream={}&event={EVENT}",
-            cursors.0, cursors.1
-        );
-        let reply = timed(shared, "pull", http.get(url).header("cookie", cookie)).await?;
-        let page: Value = serde_json::from_str(&reply.body).ok()?;
-        cursors = (
-            page["changes_cursor"].as_i64().unwrap_or(cursors.0),
-            page["upstream_cursor"].as_i64().unwrap_or(cursors.1),
-        );
-        if let Some(rows) = page["changes"].as_array() {
-            changes.extend(rows.iter().cloned());
-        }
-        if page["changes_more"] != true && page["upstream_more"] != true {
-            return Some((cursors, changes));
-        }
-    }
-}
-
 /// A random but valid set of answers to the season's form, as a form posts
 /// them. Any season: the fields come from the season file.
 fn answers() -> String {
@@ -174,7 +176,6 @@ pub async fn work(shared: &Shared, plan: &Plan, index: usize, cookie: &str, navi
     let http = client();
     let base = &plan.base;
     let with = |r: RequestBuilder| r.header("cookie", cookie);
-    let mut cursors = plan.cursors;
     let mut heartbeat_due = Instant::now();
 
     // Spread the scouts across the first cycle, as they would arrive.
@@ -249,9 +250,8 @@ pub async fn work(shared: &Shared, plan: &Plan, index: usize, cookie: &str, navi
             navigated.notify_one();
         }
 
-        if let Some((next, _)) = pull(shared, &http, base, cookie, cursors).await {
-            cursors = next;
-        }
+        let mine = format!("{base}/submission/mine?event={EVENT}");
+        timed(shared, "my submissions", with(http.get(mine))).await;
 
         if index == 0 {
             let grid = format!("{base}/lead-scout/assignments?event={EVENT}");
@@ -284,5 +284,21 @@ mod tests {
                 "{pairs:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_stream_cursors_are_read_from_the_scouting_page_however_it_is_escaped() {
+        assert_eq!(
+            cursors_in(
+                r#"data-watch="{&#34;stream&#34;:&#34;/api/sync/stream?changes=42&amp;upstream=7&amp;event=2026load&#34;}""#
+            ),
+            Some((42, 7))
+        );
+        assert_eq!(
+            cursors_in("/api/sync/stream?changes=0&#38;upstream=3&#38;event=x"),
+            Some((0, 3))
+        );
+        assert_eq!(cursors_in("<p>no stream here</p>"), None);
+        assert_eq!(cursors_in("/api/sync/stream?changes=&amp;upstream=1"), None);
     }
 }

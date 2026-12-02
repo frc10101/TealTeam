@@ -1,6 +1,6 @@
 //! `tt-load-test`: the load test to run before the season (Q3, REBUILD_SPEC.md 11).
 //!
-//! Thirty scouts' phones, each saving an observation, pulling, and holding a
+//! Thirty scouts' phones, each saving an observation, opening pages, and holding a
 //! live stream, against a real tt-web for two hours, while the cable is
 //! pulled and the power killed on a schedule. It reports p95 latency per
 //! request, every stream drop and why, and checks the two things that matter
@@ -223,9 +223,9 @@ async fn run(o: Options) -> anyhow::Result<bool> {
     for i in 0..o.clients {
         cookies.push(scout::sign_in(&base, i).await?);
     }
-    let (cursors, _) = scout::pull(&Shared::new(), &scout::client(), &base, &cookies[0], (0, 0))
+    let cursors = scout::start_cursors(&base, &cookies[0])
         .await
-        .context("the first pull failed")?;
+        .context("reading where the live streams start")?;
 
     let shared = Arc::new(Shared::new());
     let plan = Arc::new(Plan {
@@ -234,7 +234,6 @@ async fn run(o: Options) -> anyhow::Result<bool> {
         cycle: o.cycle,
         until: o.duration,
         matches: matches_for(&o),
-        cursors,
     });
     let (stop, stopped) = watch::channel(false);
 
@@ -333,9 +332,9 @@ async fn run(o: Options) -> anyhow::Result<bool> {
 
     // ── What the server holds ──
     let verifier = scout::sign_in(&base, 0).await?;
-    let (_, changes) = scout::pull(&Shared::new(), &scout::client(), &base, &verifier, cursors)
+    let changes = sse::replay(&base, &verifier, format!("{}-{}", cursors.0, cursors.1))
         .await
-        .context("the closing pull failed")?;
+        .context("reading what the server holds from its live stream")?;
     let mut stored = Stored::new();
     for change in &changes {
         if change["entity"] == "observation"

@@ -1,7 +1,7 @@
 # The load test
 
 Run this before the season, and again after any change to how saving or
-syncing works. Thirty scouts' devices save observations, pull changes, and hold
+syncing works. Thirty scouts' devices save observations, open pages, and hold
 live streams against a real `tt-web` for two hours. Meanwhile the cable is
 pulled and the power cut, on purpose.
 
@@ -17,7 +17,7 @@ Each scout has its own connections, like a phone. Every 15 seconds, give or take
    again would.
 3. Load the page the save redirects to. That is a new page, so its live
    stream is closed and reopened from `Last-Event-ID`, as a browser does.
-4. Pull what changed since its last pull.
+4. Open its own list of what it has recorded (My submissions, `/submission/mine`).
 
 The tablet checks in once a minute, as `device.js` does. Scout 0 is also the
 lead and refreshes the assignment grid each cycle.
@@ -41,6 +41,9 @@ connection is dead.
 | every save reached every stream once | a scout's open stream missed a save, or was sent one twice |
 | no stream turned away | a stream got a 503 (too many connections). A browser's `EventSource` gives up on a 503 for good |
 | nothing failed outside a fault | a request or stream failed when nothing had been done to the server (only checked when the tool injects the faults) |
+
+At the end, the tool reads the live stream from where it started and counts
+each saved observation. That is how it knows what the server holds.
 
 Latency is reported per request type, twice. **Steady** leaves out
 everything from the start of a fault to 30 seconds after it ends, and the
@@ -111,6 +114,9 @@ Every verdict passed. The faults were the cable pulled at 0:15, 0:45, 1:15, and
 | stream open | 13,060 | 0 | 0 | 1 | 11 | 0 |
 | assignment grid | 434 | 39 | 85 | 89 | 98 | 0 |
 | heartbeat | 2,904 | 0 | 0 | 1 | 56 | 44 |
+
+(The `pull` row is from before the load test stopped using
+`/api/sync/pull`. Scouts now open My submissions instead.)
 
 - **Saves:** 14,228 confirmed, and the server holds exactly those 14,228.
   118 needed more than one attempt. None was lost, stored twice, or refused.
