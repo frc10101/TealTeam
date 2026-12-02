@@ -1,4 +1,4 @@
-//! The admin database diagnostic viewer (U17): `/admin/db`.
+//! The admin database diagnostic viewer: `/admin/db`.
 //!
 //! Read-only, admin-only. The retired viewer had no guard at all and exposed
 //! every user's email and every session row to anyone who knew the URL
@@ -46,7 +46,7 @@ pub struct AdminTableView {
 }
 
 /// One row, each cell already paired with its column name so the template
-/// needs no second list to zip against -- `.cards`' narrow layout (U16) reads
+/// needs no second list to zip against -- `.cards`' narrow layout reads
 /// that pairing straight off each cell as `data-label`.
 #[derive(Debug, Clone)]
 pub struct AdminRow {
@@ -60,7 +60,7 @@ pub struct AdminCell {
     pub value: String,
 }
 
-/// Account administration (G1): `/admin/users`.
+/// Account administration: `/admin/users`.
 ///
 /// Every account, each with a form for its roles and team number and one to
 /// reset its password. The rules -- the last admin stays one, a reset ends

@@ -1,9 +1,9 @@
-// A scout's assignments, kept on the device for when the network drops (C8).
+// A scout's assignments, kept on the device for when the network drops.
 //
 // The scouting page lists every robot the scout still has to watch, and
 // carries the same list as data-agenda. This keeps the newest copy in
 // localStorage -- which, unlike a service worker or OPFS, works over the
-// event LAN's plain http -- and draws it on the offline page (C1), which is
+// event LAN's plain http -- and draws it on the offline page, which is
 // the same for everyone and so cannot carry it itself.
 //
 // One copy per device: the last scout to open the scouting page here. It
@@ -53,7 +53,7 @@
   }
 
   // A change to one of these robots, or a new one for this scout, pushed
-  // while the page is open (S9): the kept list is now out of date. The page
+  // while the page is open: the kept list is now out of date. The page
   // says so itself; the offline page needs telling.
   document.addEventListener("tt:assignment-change", function (event) {
     var current = read();

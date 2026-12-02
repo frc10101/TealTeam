@@ -1,4 +1,4 @@
-//! Compare teams (DR1): chosen teams side by side, a column each, every
+//! Compare teams: chosen teams side by side, a column each, every
 //! number with how many matches it rests on and how spread out they were.
 
 use askama::Template;

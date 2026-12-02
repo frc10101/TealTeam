@@ -1,4 +1,4 @@
-//! The graph view (U21): each chosen team's matches as lines, one per metric,
+//! The graph view: each chosen team's matches as lines, one per metric,
 //! chosen by tapping chips.
 
 use askama::Template;

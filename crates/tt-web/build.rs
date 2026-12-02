@@ -1,11 +1,11 @@
-//! Compile `static/` into the binary (P5).
+//! Compile `static/` into the binary.
 //!
 //! Writes `$OUT_DIR/static_assets.rs`: one entry per file under `static/`,
 //! with its path, an ETag, and its bytes by `include_bytes!`. `src/assets.rs`
 //! serves them. Editing a file there rebuilds the binary, so `cargo run`
 //! always serves the current CSS.
 //!
-//! Also `BUILD_VERSION` (C1): a hash of everything the offline shell is made
+//! Also `BUILD_VERSION`: a hash of everything the offline shell is made
 //! of -- the static files, the templates, and the service worker's source.
 //! It names the service worker's cache, so a binary that changes any of them
 //! replaces the shell on every device, and one that changes none leaves it.

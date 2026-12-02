@@ -1,4 +1,4 @@
-// Persistent device identity (A5).
+// Persistent device identity.
 //
 // Every browser gets a permanent UUID, independent of who is signed in on it, so
 // a lead scout can assign a robot to "the tablet in the stands" rather than to a
@@ -38,7 +38,7 @@
     COOKIE + "=" + encodeURIComponent(deviceId) +
     ";path=/;max-age=" + TEN_YEARS + ";samesite=lax";
 
-  // This tablet's clock against the server's (S12), NTP-style: the server's
+  // This tablet's clock against the server's, NTP-style: the server's
   // time is taken to be halfway through the round trip. Sent with the next
   // heartbeat, so the lead scout sees tablets whose clocks are off.
   var measured = "";

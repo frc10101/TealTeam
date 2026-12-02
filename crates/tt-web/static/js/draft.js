@@ -1,4 +1,4 @@
-// Unsaved scouting answers survive a reload, a crash, or a flat battery (C3).
+// Unsaved scouting answers survive a reload, a crash, or a flat battery.
 //
 // Every change to the form is written to localStorage, a moment after the
 // last one, under the key the server put on the form: one scout, one event,
@@ -8,7 +8,7 @@
 // away. The server names the draft to delete once a save is confirmed.
 //
 // Kept simple on purpose. handoff.js reads these drafts to hand them over by
-// QR (S13), and a form outbox.js holds (C13) keeps its draft until the server
+// QR, and a form outbox.js holds keeps its draft until the server
 // records it, so the QR road stays open for it too.
 (function () {
   "use strict";
@@ -92,7 +92,7 @@
 
   var discarded = false;
   var timer = null;
-  // The scout pressed Save and no answer came back (S13): this one is
+  // The scout pressed Save and no answer came back: this one is
   // finished, and handoff.js offers it first. A form the server showed
   // again with errors was answered, so it is not.
   var tried = false;
@@ -104,7 +104,7 @@
       match: form.elements.match.value,
       team: form.elements.team.value,
       // The same idempotency key on a retry, so a save that did land but
-      // whose answer was lost is not stored twice (D7).
+      // whose answer was lost is not stored twice.
       recordId: form.elements.record_id.value,
       answers: answers(),
       tried: tried,
@@ -164,7 +164,7 @@
 
   window.ttDraft = {
     save: save,
-    // The server has these answers by another road (outbox.js, C13): the
+    // The server has these answers by another road (outbox.js): the
     // draft is done with, and is not to be written back as the page goes.
     forget: function () {
       discarded = true;
@@ -181,7 +181,7 @@
   form.addEventListener("change", soon);
   // Leaving, or the screen going off: write now, not in 400 ms.
   window.addEventListener("pagehide", save);
-  // S11: the page is about to reload into a new version. Keep what is typed
+  // The update banner: the page is about to reload into a new version. Keep what is typed
   // now, without waiting for the debounce.
   document.addEventListener("tt:before-update", save);
   document.addEventListener("visibilitychange", function () {

@@ -1,7 +1,7 @@
-// A scout hears when the lead changes their assignment (S9).
+// A scout hears when the lead changes their assignment.
 //
 // The scouting page carries who this is (user, tablet), the robot they are on
-// if it was assigned, and the event's match labels. The live stream (S8) says
+// if it was assigned, and the event's match labels. The live stream says
 // when any assignment changes; this picks out the ones about this scout and
 // says so in words:
 //
@@ -81,7 +81,7 @@
       return;
     }
     if (change.entity !== "assignment") return;
-    // agenda.js marks the copy kept for the offline page out of date (C8).
+    // agenda.js marks the copy kept for the offline page out of date.
     document.dispatchEvent(new CustomEvent("tt:assignment-change", { detail: change }));
     var ours = change.op === "upsert" && mine(change.row);
     if (change.entity_pk === watch.current) {

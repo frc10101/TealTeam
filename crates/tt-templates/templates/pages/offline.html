@@ -1,5 +1,5 @@
 {#
-  The offline shell (C1). The service worker caches this page once per build
+  The offline shell. The service worker caches this page once per build
   and shows it, at whatever address was asked for, when a page cannot be
   fetched. So it holds nothing about anyone: every device gets the same copy.
   static/js/link.js sees #offline-shell, checks the server straight away, and
@@ -22,7 +22,7 @@
     <a class="btn btn-primary" href="">Try again</a>
   </div>
 </section>
-{# C8: agenda.js fills this from the copy the scouting page kept on this
+{# The scout's own list: agenda.js fills this from the copy the scouting page kept on this
    device, so the page itself still names nobody. #}
 <section class="card narrow" id="offline-agenda" hidden></section>
 {% endblock %}

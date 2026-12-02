@@ -1,11 +1,11 @@
-// Install the service worker (C1), which keeps a copy of the offline page so a
+// Install the service worker, which keeps a copy of the offline page so a
 // reload with no server shows that instead of the browser's error.
 //
 // Only in a secure context -- https, or the device itself. Over plain http a
 // browser has no service workers at all, so this does nothing, says nothing,
 // and the site works exactly as it did (open decision 9).
 //
-// A device too full for the copy (Q6) is told so: the layout renders the
+// A device too full for the copy is told so: the layout renders the
 // warnings hidden, and this shows the one that applies. With room for only
 // the offline page and its files, the worker keeps those and marks the cache
 // (src/sw.js); this adds the rest when it next fits. With room for nothing,

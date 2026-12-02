@@ -6,7 +6,7 @@
   handler -- the nav hiding a link is a courtesy, not a permission check.
 
   Event-scoped links carry ?event= so moving between pages keeps the event the
-  header switcher shows (U2).
+  header switcher shows.
 #}
 <!doctype html>
 <html lang="en">
@@ -16,7 +16,7 @@
     <title>{% if title.is_empty() %}TealTeam{% else %}{{ title }} · TealTeam{% endif %}</title>
     {# Vendored, never CDN: this has to work on an event LAN with no internet. #}
     <link rel="stylesheet" href="/static/css/site.css">
-    {# Installable (C2): the manifest names the app and its icons. Chrome and
+    {# Installable: the manifest names the app and its icons. Chrome and
        Edge read it; iOS reads the apple-touch-icon for the Home Screen. The
        icons are the team logo. #}
     <link rel="manifest" href="/static/manifest.webmanifest">
@@ -27,7 +27,7 @@
     {# Before anything is drawn, so a page never flashes the other theme. #}
     <script src="/static/js/theme.js"></script>
     <meta name="apple-mobile-web-app-title" content="TealTeam">
-    {# S11: what built this page. static/js/link.js compares these with
+    {# The versions: what built this page. static/js/link.js compares these with
        /health's, and a difference means a new version is running. #}
     {% if !nav.version.build.is_empty() %}
     <meta name="tt-build" content="{{ nav.version.build }}">
@@ -42,13 +42,13 @@
       <div class="nav-inner">
         <a class="brand" href="/{{ nav.event.query() }}"><img src="/static/img/logo.png" alt="Critical Hit 10101" width="36" height="32">TealTeam</a>
 
-        {# The connection chip (I11): whether THIS device can reach the server,
+        {# The connection chip: whether THIS device can reach the server,
            observed, never switched on. The server's own internet is a
            different thing, on the lead scout page. #}
         <span class="link-chip" id="link-chip" role="status" aria-live="polite">
           {% for state in nav.link.states %}
             {% if state.counted %}
-              {# C13: link.js puts the outbox's count where the template has {n}. #}
+              {# Held forms: link.js puts the outbox's count where the template has {n}. #}
               <span class="badge {{ state.class }}" data-link="{{ state.key }}" data-label="{{ state.label }}" data-meaning="{{ state.meaning }}" hidden><span data-link-label>{{ state.label }}</span><span class="visually-hidden">: <span data-link-meaning>{{ state.meaning }}</span></span></span>
             {% else %}
               <span class="badge {{ state.class }}" data-link="{{ state.key }}" title="{{ state.meaning }}"{% if !state.shown %} hidden{% endif %}>{{ state.label }}<span class="visually-hidden">: {{ state.meaning }}</span></span>
@@ -71,7 +71,7 @@
         {% endif %}
 
         {# The sections. On a phone they are a tab bar along the bottom of the
-           screen, where a thumb reaches (U16); wider, a row in the header; on a
+           screen, where a thumb reaches; wider, a row in the header; on a
            wide screen, signed in, the whole header is a sidebar on the left
            (all in site.css, same HTML).
            Signed out there is nowhere to go but here, so there is no bar. #}
@@ -120,7 +120,7 @@
       </div>
     </header>
 
-    {# S11: shown by static/js/link.js when the server is running another
+    {# The update banner: shown by static/js/link.js when the server is running another
        version than the one this page came from. Blocking on purpose: an old
        page posting to a new server is the mid-event deploy footgun. #}
     <div class="update-banner" id="update-banner" role="alertdialog" aria-modal="true"
@@ -149,7 +149,7 @@
         The server can't be reached, so this is the page as this device last saved it.
         It can be read, not changed, and it reloads by itself when the server answers.
       </p>
-      {# Q6: a device too full to keep the offline shell (C1). static/js/shell.js
+      {# A device too full to keep the offline shell. static/js/shell.js
          shows the one that applies; without a service worker, neither. #}
       <p class="alert alert-warning" data-shell-full="none" role="status" hidden>
         <strong>This device is out of space, so it has no offline copy of TealTeam.</strong>
@@ -173,7 +173,7 @@
       {% endif %}
     </footer>
 
-    {# No Unpoly (U8): links and forms are plain navigations, answered with
+    {# No Unpoly: links and forms are plain navigations, answered with
        whole pages or a 303. These two cover what its glue script did. #}
     <script src="/static/js/device.js" defer></script>
     <script src="/static/js/autosubmit.js" defer></script>
@@ -183,7 +183,7 @@
     <script src="/static/js/tabs.js" defer></script>
     {% if nav.signed_in %}<script src="/static/js/persist.js" defer></script>{% endif %}
     {% if nav.signed_in || nav.offline_shell %}<script src="/static/js/agenda.js" defer></script>{% endif %}
-    {# C13: what the scouting form could not send, held on this device and
+    {# Held forms: what the scouting form could not send, held on this device and
        sent when the server answers. Every signed-in page sends it. #}
     {% if nav.signed_in %}<script src="/static/js/outbox.js" data-user="{{ nav.user_id }}" defer></script>{% endif %}
     {# Keeps the event's pages on this device for reading with no server,

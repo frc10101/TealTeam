@@ -1,4 +1,4 @@
-//! The pick list page (U20): the team's list for the selected event, best
+//! The pick list page: the team's list for the selected event, best
 //! first, with every change a small form of its own.
 
 use askama::Template;
@@ -29,7 +29,7 @@ pub struct PickListPage {
     pub post_href: String,
     /// This page, for `pick-live.js` to fetch again.
     pub live_href: String,
-    /// The live stream from when the page was drawn (S8); empty without
+    /// The live stream from when the page was drawn; empty without
     /// storage.
     pub stream_href: String,
 }

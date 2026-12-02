@@ -1,4 +1,4 @@
-// Keep this device's copy of TealTeam's data (C2).
+// Keep this device's copy of TealTeam's data.
 //
 // Browsers may clear a site's storage when the device runs low on space,
 // unless the site asks to keep it and the browser agrees. Chrome decides by
