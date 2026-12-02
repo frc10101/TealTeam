@@ -13,12 +13,14 @@ how the app is built. The rules for AI assistants are in
 | [`event/`](event/) | The Docker reference for the event server |
 | [`dev/`](dev/) | Working on the code: the fake-data dev server, the load test |
 | [`reference/`](reference/) | Facts about the outside world (FIRST, TBA, timezones) that outlive any implementation |
+| [`training/`](training/) | The 10-minute how-to-use-TealTeam talk for the team (PowerPoint, with speaker notes) |
 | [`legacy/`](legacy/) | History, not a guide to the code: the implementation retired on 2026-08-26, the full action-item history, the refurbish plan, the retired Raspberry Pi setup |
 
 ## Find it fast
 
 | I want to… | Open |
 | --- | --- |
+| Teach the team how to use the app | [training/TealTeam-How-To.pptx](training/TealTeam-How-To.pptx) |
 | See what is still to do | [plan/ACTION_ITEMS.md](plan/ACTION_ITEMS.md) |
 | Understand how the app is built | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Write the form for a new season | [guides/NEW_SEASON.md](guides/NEW_SEASON.md) |
