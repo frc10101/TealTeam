@@ -199,7 +199,11 @@ mod tests {
         let at = config("sqlite:///srv/tealteam/data/tealteam.db");
         assert_eq!(
             timed_dir(&at),
-            Some((PathBuf::from("/srv/tealteam/data/backups"), false))
+            // "/srv/..." has no drive letter, so on Windows it means C:\srv\...
+            Some((
+                std::path::absolute("/srv/tealteam/data/backups").unwrap(),
+                false
+            ))
         );
         let mut named = at.clone();
         named.backup_dir = Some("/srv/tealteam/backups".into());

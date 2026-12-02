@@ -430,8 +430,12 @@ mod tests {
 
     #[test]
     fn the_production_data_directory_is_refused_even_if_it_does_not_exist_yet() {
-        assert!(refuse_production_dir(Path::new("/srv/tealteam")).is_err());
-        assert!(refuse_production_dir(Path::new("/srv/tealteam/dev-data")).is_err());
+        // The production folder is a Linux path; the server only runs on Linux.
+        // On Windows "/srv/tealteam" is C:\srv\tealteam, a different folder.
+        if cfg!(unix) {
+            assert!(refuse_production_dir(Path::new("/srv/tealteam")).is_err());
+            assert!(refuse_production_dir(Path::new("/srv/tealteam/dev-data")).is_err());
+        }
         assert!(refuse_production_dir(Path::new("/srv/tealteam-other/dev-data")).is_ok());
         assert!(refuse_production_dir(&std::env::temp_dir().join("x")).is_ok());
     }

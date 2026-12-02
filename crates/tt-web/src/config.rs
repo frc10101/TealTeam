@@ -292,7 +292,8 @@ mod tests {
         let Some((8443, crate::tls::Source::OwnCa { dir, names })) = c.tls else {
             panic!("{:?}", c.tls);
         };
-        assert_eq!(dir, PathBuf::from("/srv/tealteam/data/tls"));
+        // "/srv/..." has no drive letter, so on Windows it means C:\srv\...
+        assert_eq!(dir, std::path::absolute("/srv/tealteam/data/tls").unwrap());
         assert!(names.contains(&"tealteam.local".to_string()));
         assert!(names.contains(&"10.101.0.1".to_string()));
     }
