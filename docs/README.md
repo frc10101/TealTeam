@@ -7,7 +7,7 @@ how the app is built. The rules for AI assistants are in
 
 | Folder | What is in it |
 | --- | --- |
-| [`guides/`](guides/) | Step-by-step walk-throughs: a new season, a new form field, event setup |
+| [`guides/`](guides/) | Step-by-step walk-throughs: a new season, a new form field, event setup, running it with Docker |
 | [`plan/`](plan/) | What the project is doing: the open work, the simplify plan, the older spec |
 | [`design/`](design/) | One design document per larger feature |
 | [`event/`](event/) | The Docker reference for the event server |
@@ -29,7 +29,8 @@ how the app is built. The rules for AI assistants are in
 | Look up a Docker command, or restore a backup | [event/DOCKER.md](event/DOCKER.md) |
 | Know how a page, route or rule was meant to work | [plan/REBUILD_SPEC.md](plan/REBUILD_SPEC.md) |
 | Find out why something was done | [legacy/ACTION_ITEMS_HISTORY.md](legacy/ACTION_ITEMS_HISTORY.md) |
-| Click around on fake data | [dev/DEV_ENVIRONMENT.md](dev/DEV_ENVIRONMENT.md) |
+| Click around on fake data | [dev/DEV_ENVIRONMENT.md](dev/DEV_ENVIRONMENT.md) (or with Docker: [guides/RUN_WITH_DOCKER.md](guides/RUN_WITH_DOCKER.md)) |
+| Run TealTeam or the checks on my Windows or Linux computer, with Docker | [guides/RUN_WITH_DOCKER.md](guides/RUN_WITH_DOCKER.md) |
 | Call the FIRST or TBA API | [reference/FRC_API_CALLS.md](reference/FRC_API_CALLS.md), then [reference/TBA_SCHEMA_FIX_SUMMARY.md](reference/TBA_SCHEMA_FIX_SUMMARY.md) |
 
 ## Walk-throughs — `guides/`
@@ -41,6 +42,7 @@ Each starts with a prompt to paste into an AI assistant, then numbered steps.
 | [NEW_SEASON.md](guides/NEW_SEASON.md) | January: decide what to record, write the season file, check it, try it, and what must not change mid-season |
 | [NEW_FORM_FIELD.md](guides/NEW_FORM_FIELD.md) | One field added or changed after the season started, and what happens to saved forms |
 | [EVENT_SETUP.md](guides/EVENT_SETUP.md) | The laptop server from zero to event-ready, and the event day itself |
+| [RUN_WITH_DOCKER.md](guides/RUN_WITH_DOCKER.md) | The practice server and the checks in Docker on Windows or Linux, the same without Docker, and why the event server is Linux only |
 
 ## Plan of record — `plan/`
 
@@ -69,7 +71,7 @@ The checklist is [guides/EVENT_SETUP.md](guides/EVENT_SETUP.md).
 
 | Document | What it is |
 | --- | --- |
-| [DOCKER.md](event/DOCKER.md) | The two containers (the server and the event network), what they do to the laptop, the day-to-day commands, and restoring a backup. |
+| [DOCKER.md](event/DOCKER.md) | The two containers (the server and the event network), what they do to the laptop, the day-to-day commands, and restoring a backup (the Linux event laptop only). |
 
 ## Developing and testing — `dev/`
 

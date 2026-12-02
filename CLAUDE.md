@@ -72,9 +72,11 @@ Run from the repository root.
 | Same, starting from new fake data | `cargo run -- dev --fresh` |
 | Check the season file and print the form in plain words | `cargo run -- check-season` (or `cargo run -- check-season path/to/file.json`) |
 | Run every check (formatting, lint, tests, build) | `./check.sh` |
-| Same, plus the browser tests (needs chromium, node 20+, sqlite3) | `./check.sh --browser` |
+| Same, plus the browser tests (needs chromium, node 20+, sqlite3; on Windows use the Docker row below) | `./check.sh --browser` |
+| Same practice server in Docker (Windows, Mac or Linux) | `docker compose -f docker-compose.dev.yml up --build` (see [docs/guides/RUN_WITH_DOCKER.md](docs/guides/RUN_WITH_DOCKER.md)) |
+| Every check in Docker, with the browser tests (works on Windows) | `docker compose -f docker-compose.dev.yml run --rm check --browser` |
 | Build the release binary | `cargo build --release --locked -p tt-web` (makes `target/release/tt-web`) |
-| Run the event server | `sudo docker compose up -d --build` (see [docs/event/DOCKER.md](docs/event/DOCKER.md)) |
+| Run the event server (Linux event laptop only) | `sudo docker compose up -d --build` (see [docs/event/DOCKER.md](docs/event/DOCKER.md)) |
 | See the server's commands | `cargo run -p tt-web -- help` |
 
 CI (`.github/workflows/ci.yml`) runs on every branch. Pushing a `v*` tag runs
@@ -131,7 +133,7 @@ GitHub release.
 | Make a read-only page readable offline | add its path to `SAVED_PATHS` and its address to `pages_for` in `crates/tt-web/src/saved.rs` |
 | A database change | a new file in `crates/tt-storage/migrations/`, then the query in `crates/tt-storage/src/` |
 | A setting | `crates/tt-web/src/config.rs`, `.env.example` and `docker.env.example` |
-| The Docker setup | `Dockerfile`, `docker-compose.yml`, `deploy/docker/lan/` |
+| The Docker setup | `Dockerfile`, `docker-compose.yml`, `deploy/docker/lan/` (event); `docker-compose.dev.yml`, `deploy/docker/check/` (practice and checks) |
 
 ## How to talk to the maintainer
 

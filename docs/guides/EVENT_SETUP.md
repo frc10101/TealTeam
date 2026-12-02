@@ -61,6 +61,11 @@ Linux is up to you; nothing in TealTeam depends on it. It needs a wired
 Ethernet port (or a USB Ethernet adapter) that is not its internet
 connection.
 
+**Not Windows or Mac.** They can run a practice server and the checks
+([RUN_WITH_DOCKER.md](RUN_WITH_DOCKER.md)), but not the event server: Docker
+there cannot reach the real Ethernet port, so the Chromebooks would get no
+addresses.
+
 1. Install Docker Engine and the Compose plugin. Check: `docker compose version`
    prints v2.24 or newer.
 2. Get the code: `git clone` the TealTeam repository and `cd` into it.
