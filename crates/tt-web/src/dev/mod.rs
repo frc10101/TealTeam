@@ -362,8 +362,7 @@ pub async fn run(options: Options) -> anyhow::Result<()> {
     println!("DEV DATA: serving http://localhost:{port} (Ctrl-C to stop)\n");
     if !addr.is_loopback() {
         warn!(
-            "DEV DATA: listening on {addr}, not only on this computer: anyone who can reach \
-             port {port} can sign in with the password {PASSWORD:?}"
+            "DEV DATA: listening on {addr}, not only on this computer. This is normal inside \n             the Docker practice server, which opens the port on this computer only. \n             Anywhere else, anyone who can reach port {port} can sign in with the \n             password {PASSWORD:?}"
         );
     }
     info!(

@@ -4,8 +4,8 @@
 # which mounts the code at /src: nothing of the code is copied in here.
 # Directions: docs/guides/RUN_WITH_DOCKER.md
 #
-# Building it downloads things (at home or at the shop). Running it does not
-# need the internet, and it is never part of the event setup.
+# Building it, and the first check, download things (at home or at the shop).
+# After that it runs without the internet. It is never part of the event setup.
 
 # Node 22 (the browser tests need 20 or newer), taken from the official image.
 FROM node:22-bookworm-slim AS node
