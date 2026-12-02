@@ -117,7 +117,11 @@ mod tests {
             .find("@media screen and (min-width: 64rem)")
             .expect("a wide-screen block");
         let block = &css[start..];
-        assert!(block.contains("body.has-tabs .nav {") && block.contains("position: fixed"));
+        let rule = block
+            .split_once("body.has-tabs .nav {")
+            .expect("the sidebar rule")
+            .1;
+        assert!(rule[..rule.find('}').unwrap()].contains("position: fixed"));
         let tabs = css
             .find(r#".nav-links a[aria-current="page"] { background: var(--stripe) bottom"#)
             .expect("the tab row rule");
