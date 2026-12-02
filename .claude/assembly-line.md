@@ -24,17 +24,7 @@ gate can test the wrong code (found in A0 review). Slower first build, correct r
 - Fast (coder, before every commit):
   `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
 - Full (reviewer in the worktree; git agent on main after merge): `./check.sh`
-- Known Windows-only failures on main (CI is Linux and passes). Baseline:
-  `cargo test --workspace --no-fail-fast` on main = 673 passed, 5 failed.
-  The five, all in tt-web: `assets::tests::every_file_under_static_is_compiled_in`,
-  `backups::tests::timed_backups_sit_beside_the_database_unless_named`,
-  `config::tests::https_is_on_by_default_with_our_own_ca_beside_the_database`,
-  `dev::tests::the_production_data_directory_is_refused_even_if_it_does_not_exist_yet`,
-  `startup::flow_tests::coverage_shows_who_recorded_who_missed_and_what_nobody_watched`
-  (chunk A5 fixes these). Until A5 merges, run tests with `--no-fail-fast`
-  (cargo stops at the first failing crate otherwise) and treat only failures
-  outside this list as a red gate. `./check.sh` stops at the test step, so the
-  reviewer and git agent also run `cargo build --workspace` themselves.
+- Known failures: none. Since A5, `./check.sh` passes fully on this Windows machine; any failure is a red gate.
 - Browser tests (`./check.sh --browser`) **cannot run on this machine** (no
   chromium, node or sqlite3). A chunk that changes a page, `static/js/` or
   `sw.js` behaviour must say so in its report as "browser tests not run".
