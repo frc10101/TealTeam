@@ -39,7 +39,12 @@
       }
     }
     var buttons = document.querySelectorAll("[data-theme-cycle]");
-    for (var i = 0; i < buttons.length; i++) buttons[i].textContent = LABEL[theme];
+    for (var i = 0; i < buttons.length; i++) {
+      // The sidebar's button keeps its icon: only its words change.
+      var label = buttons[i].querySelector("[data-theme-label]") || buttons[i];
+      label.textContent = LABEL[theme];
+      buttons[i].title = LABEL[theme];
+    }
   }
 
   var current = chosen();

@@ -973,6 +973,48 @@ mod tests {
     }
 
     #[test]
+    fn every_section_has_an_icon_and_keeps_its_name() {
+        // Icons only hides the words with CSS, so every link must still hold
+        // its name in the page, and the head script must run before paint.
+        let html = home(
+            nav(Roles {
+                is_admin: true,
+                ..Roles::SCOUT
+            }),
+            EventPanel::default(),
+        );
+        let start = html
+            .find(r#"<nav class="nav-links" aria-label="Main">"#)
+            .expect("the sections");
+        let block = &html[start..];
+        let block = &block[..block.find("</nav>").unwrap()];
+        let links = block.matches("<a ").count();
+        assert_eq!(links, 10, "an admin sees every section: {block}");
+        assert_eq!(block.matches(r#"class="nav-icon""#).count(), links);
+        assert_eq!(block.matches(r#"<span class="nav-label">"#).count(), links);
+        assert_eq!(block.matches(r#"aria-hidden="true""#).count(), links);
+        for name in ["Home", "Scout", "Teams", "Graph", "Notes", "Accounts"] {
+            assert!(block.contains(&format!(r#"title="{name}""#)), "{name}");
+            assert!(
+                block.contains(&format!(r#"<span class="nav-label">{name}</span>"#)),
+                "{name}"
+            );
+        }
+        for needle in [
+            "data-sidebar-toggle",
+            r#"aria-pressed="false""#,
+            r#"src="/static/js/sidebar.js""#,
+        ] {
+            assert!(html.contains(needle), "{needle}");
+        }
+        let at = html.find(r#"src="/static/js/sidebar.js""#).unwrap();
+        let tag_start = html[..at].rfind("<script").unwrap();
+        let tag = &html[tag_start..at + html[at..].find('>').unwrap()];
+        assert!(!tag.contains("defer"), "{tag}");
+        assert!(at < html.find("</head>").unwrap(), "in the head");
+    }
+
+    #[test]
     fn with_no_events_there_is_no_switcher() {
         let html = home(nav(Roles::SCOUT), EventPanel::default());
         assert!(
