@@ -47,14 +47,18 @@ step 3 of the Linux install. On Windows, PowerShell and Git Bash both work for
 **Windows**
 
 1. Install **Docker Desktop for Windows** from docker.com. It needs Windows 10
-   or 11, 64-bit. When it asks, keep **Use WSL 2** ticked.
+   or 11, 64-bit, and an administrator account. When it asks, keep **Use WSL 2**
+   ticked.
 2. Restart if it asks. If it says WSL needs an update, open PowerShell and run
    `wsl --update`.
 3. Start Docker Desktop from the Start menu. Wait until it says **Engine
    running**. It must be running whenever you use Docker.
 4. In a terminal, run `docker compose version`. It should print v2.24 or newer.
-5. Get the code: `git clone` the TealTeam repository, then `cd TealTeam`.
-6. Do **Once on Windows: line endings** below.
+5. Install **Git for Windows** (git-scm.com). It includes Git Bash.
+6. Get the code. In Git Bash, run
+   `git clone https://github.com/frc10101/TealTeam.git`, then `cd TealTeam`.
+   (If it asks you to sign in to GitHub, do.)
+7. Do **Once on Windows: line endings** below.
 
 **Linux**
 
@@ -63,11 +67,13 @@ step 3 of the Linux install. On Windows, PowerShell and Git Bash both work for
 2. Run `docker compose version`. It should print v2.24 or newer.
 3. Optional: `sudo usermod -aG docker $USER`, then log out and in. After that
    you can leave out `sudo`.
-4. Get the code: `git clone` the TealTeam repository, then `cd TealTeam`.
+4. Get the code. Install git from your Linux's packages if you do not have it,
+   then run `git clone https://github.com/frc10101/TealTeam.git` and
+   `cd TealTeam`. (If it asks you to sign in to GitHub, do.)
 
-Docker downloads things the first time it builds (Rust, Debian packages,
-Node). That needs the internet, at home or at the shop. Once built, nothing
-here needs the internet.
+Docker downloads things the first time it builds, and the first check
+downloads Rust's libraries. Do both once with the internet, at home or at the
+shop. After that, the practice server and the checks run without it.
 
 ### Once on Windows: line endings
 
@@ -85,7 +91,7 @@ In **Git Bash**, in the TealTeam folder:
    does not, commit your changes (or ask for help to save them) before going
    on.
 2. Run `git rm -r --cached -q .`
-3. Run `git reset --hard HEAD`
+3. Run `git reset --hard HEAD` (do steps 2 and 3 one right after the other)
 4. Check it worked: `git ls-files --eol -- '*.sh'`. Every line must show
    `w/lf`.
 
@@ -114,19 +120,24 @@ these steps.
 **Where the data lives.** In a Docker volume named
 `tealteam-dev_practice-data`. In Docker Desktop, look in the **Volumes** tab.
 On Linux, run `docker volume ls`. It is fake and safe to lose. It is separate
-from the event server's volume `tealteam-data`, so practice can never touch
-event data.
+from the event server's volume (`tealteam_tealteam-data` in the list;
+DOCKER.md calls it `tealteam-data`), so practice can never touch event data.
 
 **Only this computer.** Other computers cannot open it. It is published on
 127.0.0.1, which means "this computer". Port 8080 must be free: stop
-`cargo run -- dev` or an event server on this computer first.
+`cargo run -- dev` on this computer first.
+
+Do not run the practice server on the event laptop at an event. Never stop the
+event server to free the port: use another computer.
 
 Done when: the page opens and you can sign in as `lead@dev.test`.
 
 ## Part 3. Run the checks (Docker)
 
+On Windows, start Docker Desktop first.
+
 1. Run `docker compose -f docker-compose.dev.yml run --rm check`. This is
-   formatting, lint, every Rust test and the build. The first run builds the
+   formatting, lint (a program that looks for likely mistakes), every Rust test and the build. The first run builds the
    check image and compiles everything (15 to 30 minutes on Windows). Later
    runs reuse that work.
 2. After you change a page, a script in `static/js/`, or `sw.js`, also run the
@@ -141,7 +152,8 @@ Notes:
   not committed.
 - Its build is kept in Docker volumes, not in your folder. If something odd
   happens after you switch between copies of the code, delete the volume
-  `tealteam-dev_check-target` (Docker Desktop: Volumes tab). It is only a
+  `tealteam-dev_check-target` (Docker Desktop: Volumes tab; Linux:
+  `docker volume rm tealteam-dev_check-target`). It is only a
   build and is made again.
 - After the check image's recipe changes (`deploy/docker/check/Dockerfile`),
   add `--build` once:
@@ -165,7 +177,8 @@ have to:
 - add a wired-only box that hands out addresses (or set a fixed address on
   every Chromebook and phone);
 - open the right ports in the Windows firewall;
-- make the HTTPS certificate cover that address;
+- make the HTTPS certificate (the file that lets browsers trust the secure
+  address) cover that address;
 - hold off Windows Update during the event.
 
 None of that is tested. So Linux is the supported event server.
@@ -179,7 +192,7 @@ Do not start the event server (`docker compose up` without
 
 1. Install Rust with **rustup** (rustup.rs). It asks to install the Visual
    Studio C++ Build Tools: say yes.
-2. Install **Git for Windows**. It includes Git Bash.
+2. Install **Git for Windows** and get the code (Part 1, Windows steps 5 and 6).
 3. In Git Bash, in the TealTeam folder, run `cargo run -- dev`. Open
    http://localhost:8080 and use the password `dev`. `cargo run -- dev --fresh`
    starts over. Ctrl-C stops it.
@@ -191,8 +204,10 @@ Do not start the event server (`docker compose up` without
 
 1. Install Rust with rustup (the `curl ... | sh` line on rustup.rs) and the
    build tools (`build-essential`, or your Linux's version).
-2. Run `cargo run -- dev`.
-3. Run `./check.sh`. For `./check.sh --browser`, install `chromium`, `nodejs`
+2. Get the code (Part 1, Linux step 4). Install git from your Linux's packages
+   if you need it.
+3. Run `cargo run -- dev`.
+4. Run `./check.sh`. For `./check.sh --browser`, install `chromium`, `nodejs`
    (20 or newer) and `sqlite3` from your Linux's packages, or use Part 3.
 
 The data is in the `dev-data` folder in your copy of the code (it is not in
@@ -205,7 +220,8 @@ accounts and what is checked, see
 | Problem | What to do |
 | --- | --- |
 | `Cannot connect to the Docker daemon`, or a "pipe not found" error | Start Docker Desktop and wait for **Engine running**. On Linux: `sudo systemctl start docker`. |
-| `port is already allocated` | Something else uses port 8080. Stop `cargo run -- dev`, another practice server, or the event server. |
+| `port is already allocated`, or `Ports are not available ... Only one usage of each socket address` | Something else uses port 8080. Stop `cargo run -- dev` or another practice server. Never stop the event server for this: use another computer. |
+| Docker Desktop says `Virtualization support not detected`, or WSL will not start | Turn on virtualization (Intel VT-x or AMD SVM) in the computer's start-up settings, or ask a mentor. |
 | `$'\r': command not found` | Do **Once on Windows: line endings**. |
 | `permission denied` on Linux | Put `sudo` in front, or join the `docker` group (Part 1, Linux step 3). |
 | `dev refuses to run with TEALTEAM_ENV=prod` | You ran `dev` in the event setup. Use `-f docker-compose.dev.yml`. |

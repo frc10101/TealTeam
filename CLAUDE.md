@@ -73,7 +73,7 @@ Run from the repository root.
 | Check the season file and print the form in plain words | `cargo run -- check-season` (or `cargo run -- check-season path/to/file.json`) |
 | Run every check (formatting, lint, tests, build) | `./check.sh` |
 | Same, plus the browser tests (needs chromium, node 20+, sqlite3; on Windows use the Docker row below) | `./check.sh --browser` |
-| Same practice server in Docker (Windows, Mac or Linux) | `docker compose -f docker-compose.dev.yml up --build` (see [docs/guides/RUN_WITH_DOCKER.md](docs/guides/RUN_WITH_DOCKER.md)) |
+| The fake-data server, in Docker (Windows, Mac or Linux) | `docker compose -f docker-compose.dev.yml up --build` (see [docs/guides/RUN_WITH_DOCKER.md](docs/guides/RUN_WITH_DOCKER.md)) |
 | Every check in Docker, with the browser tests (works on Windows) | `docker compose -f docker-compose.dev.yml run --rm check --browser` |
 | Build the release binary | `cargo build --release --locked -p tt-web` (makes `target/release/tt-web`) |
 | Run the event server (Linux event laptop only) | `sudo docker compose up -d --build` (see [docs/event/DOCKER.md](docs/event/DOCKER.md)) |
