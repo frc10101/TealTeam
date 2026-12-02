@@ -9,8 +9,14 @@ cargo run -- dev              # seed if missing, check, serve on http://localhos
 cargo run -- dev --fresh      # wipe ./dev-data first
 cargo run -- dev --check      # seed, run every check, print each PASS/FAIL, exit 0/1, don't serve
 cargo run -- dev --port 9000  # start at 9000 (default 8080); the next free port if taken
+cargo run -- dev --listen 0.0.0.0  # every address, not just this computer: only for the Docker practice server
 cargo dev --check             # the alias in .cargo/config.toml: cargo run -p tt-web -- dev
 ```
+
+With Docker instead of Rust: `docker compose -f docker-compose.dev.yml up --build`
+runs the same thing in a container, with its data in the Docker volume
+`tealteam-dev_practice-data` instead of `./dev-data/`. Directions:
+[../guides/RUN_WITH_DOCKER.md](../guides/RUN_WITH_DOCKER.md).
 
 A bare `cargo run` works because the root `Cargo.toml` sets
 `default-members = ["crates/tt-web"]` (the workspace also has `tt-load-test`).
@@ -25,7 +31,10 @@ line, so they still cover every crate.
   if `dev-data` is, or is inside, `/srv/tealteam` (symlinks followed).
 - `--fresh` deletes only a directory it made (it holds `.tealteam-dev`).
 - No upstream: no FIRST/TBA fetching, no backups.
-- It listens on 127.0.0.1 only, and every page has a **DEV DATA** bar (and an
+- It listens on 127.0.0.1 only (this computer), unless `--listen` names another
+  address. The Docker practice server uses `--listen 0.0.0.0` inside its
+  container, and Docker opens the port on this computer's 127.0.0.1 only
+  (`docker-compose.dev.yml`). Every page has a **DEV DATA** bar (and an
   `x-dev-data` header). Cookies work over plain http.
 
 ## The data

@@ -1,0 +1,72 @@
+# The practice server and the check container, for any computer with Docker:
+# Windows and Mac (Docker Desktop) or Linux. Not the event server: that is
+# docker-compose.yml, on the Linux event laptop.
+#
+#   docker compose -f docker-compose.dev.yml up --build
+#       practice server on fake data: http://localhost:8080, every password "dev"
+#   docker compose -f docker-compose.dev.yml run --rm --service-ports practice --fresh
+#       the same, starting from new fake data
+#   docker compose -f docker-compose.dev.yml run --rm check
+#       ./check.sh: formatting, lint, every Rust test, the build
+#   docker compose -f docker-compose.dev.yml run --rm check --browser
+#       the same, plus the browser tests
+#
+# Directions: docs/guides/RUN_WITH_DOCKER.md
+#
+# Its own project name, so nothing here shares a container or a volume with
+# the event server. Its volumes are tealteam-dev_practice-data and the check
+# container's build caches, never tealteam-data.
+name: tealteam-dev
+
+services:
+  practice:
+    build: .
+    # Its own name, so building it never replaces the event server's image.
+    image: tealteam-practice:local
+    # `tt-web dev`: fake accounts and a throwaway database, checked before it
+    # serves. Setting entrypoint drops the image's "serve"; words after
+    # `run --rm --service-ports practice` are added (--fresh, --check).
+    # --listen 0.0.0.0: every address inside the container, so Docker can
+    # pass the port through.
+    entrypoint: ["tt-web", "dev", "--listen", "0.0.0.0"]
+    environment:
+      # The image says prod (for the event server), and dev refuses to run
+      # under prod. This file is the only place that says dev.
+      TEALTEAM_ENV: dev
+    # The fake data goes in /data/dev-data, on this volume of its own.
+    working_dir: /data
+    volumes:
+      - practice-data:/data
+    # 127.0.0.1: only this computer can open it, as with `cargo run -- dev`.
+    ports:
+      - "127.0.0.1:8080:8080"
+    # tini as PID 1, so Ctrl-C and `docker compose stop` end it at once.
+    init: true
+
+  check:
+    # Only when asked for by name: `run --rm check`.
+    profiles: ["check"]
+    build:
+      context: .
+      dockerfile: deploy/docker/check/Dockerfile
+    image: tealteam-check:local
+    # This checkout, as it is now, including changes not yet committed.
+    working_dir: /src
+    entrypoint: ["bash", "./check.sh"]
+    environment:
+      # The build goes in a volume, not in your folder: faster on Windows,
+      # and it does not mix with a build made outside Docker. Use this from
+      # one copy of the code at a time: every copy shares this volume.
+      CARGO_TARGET_DIR: /target
+    volumes:
+      - .:/src
+      - check-target:/target
+      - check-cargo-registry:/usr/local/cargo/registry
+    init: true
+
+volumes:
+  # The practice server's fake data. Safe to delete; it is made again.
+  practice-data:
+  # The check container's build and downloaded crates. Safe to delete.
+  check-target:
+  check-cargo-registry:

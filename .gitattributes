@@ -1,0 +1,25 @@
+# Line endings: how Git writes the end of each line in your working folder.
+#
+# Git stores text with LF line endings (the Linux kind). On Windows, Git
+# usually writes files out with CRLF (the Windows kind). A Linux program then
+# reads the extra CR as part of the line, and a script fails with
+# "bash\r: No such file or directory" or "$'\r': command not found".
+#
+# The files below are read by Linux: inside the Docker containers, or on the
+# event laptop. They stay LF on every computer. Every other file is left as
+# Git already handles it.
+#
+# After this file changes, refresh your working folder once:
+# docs/guides/RUN_WITH_DOCKER.md, "Once on Windows: line endings".
+
+# Shell scripts: check.sh, the browser tests' run-all.sh, deploy/, lan.sh.
+*.sh            text eol=lf
+# Docker's recipes and its list of files to leave out of an image.
+Dockerfile      text eol=lf
+.dockerignore   text eol=lf
+# The event network's settings, copied into the lan container.
+*.conf          text eol=lf
+*.avahi         text eol=lf
+# Settings files: docker.env.example, .env.example, deploy/profiles/*.env.
+*.env           text eol=lf
+*.env.example   text eol=lf

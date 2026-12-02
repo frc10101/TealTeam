@@ -13,7 +13,10 @@
 //!   environment, or when the data directory is, or is inside, `/srv/tealteam`.
 //! - Upstream is off: no sync, no backups, and no client that
 //!   could make a network request ([`Upstream::disabled`]).
-//! - It listens on 127.0.0.1 only. Every account's password is `dev`.
+//! - It listens on 127.0.0.1 only, unless `--listen` names another address.
+//!   The Docker practice server (`docker-compose.dev.yml`) listens on its
+//!   container's addresses, and Docker publishes the port on the host's
+//!   127.0.0.1 only. Every account's password is `dev`.
 //!
 //! `--fresh` wipes the data directory first, but only one this command made
 //! (it holds a marker file), so a mistyped working directory cannot delete
@@ -22,6 +25,7 @@
 pub mod checks;
 mod seed;
 
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -48,6 +52,8 @@ const MARKER: &str = ".tealteam-dev";
 /// Written once seeding has finished, so a half-seeded directory is redone.
 const SEEDED: &str = ".seeded";
 const DEFAULT_PORT: u16 = 8080;
+/// Where it listens unless `--listen` says otherwise: this computer only.
+const DEFAULT_LISTEN: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
 /// What `dev` was asked to do.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -58,6 +64,10 @@ pub struct Options {
     pub check: bool,
     /// Where to start looking for a free port.
     pub port: Option<u16>,
+    /// The address to listen on (default 127.0.0.1). The Docker practice
+    /// server passes 0.0.0.0, the container's every address; Docker then
+    /// publishes the port on the host's 127.0.0.1 only.
+    pub listen: Option<IpAddr>,
 }
 
 impl Options {
@@ -75,6 +85,16 @@ impl Options {
                             .filter(|p| *p > 0)
                             .ok_or(format!("--port must be 1 to 65535, got {raw:?}"))?,
                     );
+                }
+                "--listen" => {
+                    let raw = args
+                        .next()
+                        .ok_or("--listen needs an address, like 0.0.0.0")?;
+                    options.listen = Some(raw.parse::<IpAddr>().map_err(|_| {
+                        format!(
+                            "--listen must be an IP address like 127.0.0.1 or 0.0.0.0, got {raw:?}"
+                        )
+                    })?);
                 }
                 other => return Err(format!("unexpected argument {other:?} for dev")),
             }
@@ -337,18 +357,28 @@ pub async fn run(options: Options) -> anyhow::Result<()> {
         warn!("serving anyway; `cargo run -- dev --check` lists every check");
     }
 
-    let (listener, port) = bind(options.port.unwrap_or(DEFAULT_PORT)).await?;
+    let addr = options.listen.unwrap_or(DEFAULT_LISTEN);
+    let (listener, port) = bind(addr, options.port.unwrap_or(DEFAULT_PORT)).await?;
     println!("DEV DATA: serving http://localhost:{port} (Ctrl-C to stop)\n");
-    info!("DEV DATA: listening on http://127.0.0.1:{port}");
+    if !addr.is_loopback() {
+        warn!(
+            "DEV DATA: listening on {addr}, not only on this computer: anyone who can reach \
+             port {port} can sign in with the password {PASSWORD:?}"
+        );
+    }
+    info!(
+        "DEV DATA: listening on http://{}",
+        SocketAddr::new(addr, port)
+    );
     axum::serve(listener, banner(startup::router(state)))
         .await
         .context("server error")
 }
 
-/// 127.0.0.1 on `start`, or the next free port after it.
-async fn bind(start: u16) -> anyhow::Result<(tokio::net::TcpListener, u16)> {
+/// `addr` on `start`, or the next free port after it.
+async fn bind(addr: IpAddr, start: u16) -> anyhow::Result<(tokio::net::TcpListener, u16)> {
     for port in start..=start.saturating_add(100) {
-        match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+        match tokio::net::TcpListener::bind((addr, port)).await {
             Ok(listener) => return Ok((listener, port)),
             Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => continue,
             Err(e) => return Err(e).with_context(|| format!("binding port {port}")),
@@ -409,13 +439,37 @@ mod tests {
             Ok(Options {
                 fresh: true,
                 check: true,
-                port: Some(9100)
+                port: Some(9100),
+                listen: None
             })
         );
         assert!(parse(&["--port"]).is_err());
         assert!(parse(&["--port", "0"]).is_err());
         assert!(parse(&["--port", "eighty"]).is_err());
         assert!(parse(&["--fresh", "now"]).unwrap_err().contains("now"));
+    }
+
+    #[test]
+    fn listen_takes_an_ip_address_and_defaults_to_this_computer() {
+        assert_eq!(parse(&[]).unwrap().listen, None);
+        assert!(DEFAULT_LISTEN.is_loopback());
+        assert_eq!(
+            parse(&["--listen", "0.0.0.0"]).unwrap().listen,
+            Some(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
+        );
+        assert!(
+            parse(&["--listen", "::1"])
+                .unwrap()
+                .listen
+                .unwrap()
+                .is_loopback()
+        );
+        assert!(parse(&["--listen"]).is_err());
+        assert!(
+            parse(&["--listen", "localhost"])
+                .unwrap_err()
+                .contains("localhost")
+        );
     }
 
     #[test]
