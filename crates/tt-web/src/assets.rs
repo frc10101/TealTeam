@@ -130,6 +130,38 @@ mod tests {
         assert!(print.contains(".nav,"));
     }
 
+    #[test]
+    fn the_sidebar_shrinks_to_icons_only_on_wide_screens() {
+        let css = std::str::from_utf8(find("css/site.css").unwrap().bytes)
+            .unwrap()
+            .replace("\r\n", "\n");
+        let start = css
+            .find("@media screen and (min-width: 64rem)")
+            .expect("a wide-screen block");
+        let block = &css[start..];
+        let block = &block[..block.find("\n}\n").expect("the block's end")];
+        assert!(block.contains(
+            r#"html[data-sidebar="icons"] body.has-tabs { padding-left: var(--sidebar-icons); }"#
+        ));
+        assert!(block.contains(r#"html[data-sidebar] body.has-tabs .sidebar-toggle"#));
+        // Outside that block (phones, the middle band, no JavaScript) the
+        // icons and the button stay hidden.
+        let outside = format!("{}{}", &css[..start], &css[start + block.len()..]);
+        let icon = outside.split_once(".nav-icon {").expect("the icon rule").1;
+        assert!(icon[..icon.find('}').unwrap()].contains("display: none"));
+        assert!(outside.contains(".sidebar-toggle { display: none; }"));
+        assert!(css.contains("--sidebar-icons: 4rem"));
+
+        let js = std::str::from_utf8(find("js/sidebar.js").expect("embedded").bytes).unwrap();
+        for needle in ["\"tt-sidebar\"", "data-sidebar", "localStorage"] {
+            assert!(js.contains(needle), "{needle}");
+        }
+        assert!(
+            js.find("apply(current);").unwrap() < js.find("DOMContentLoaded").unwrap(),
+            "applied before the page is drawn"
+        );
+    }
+
     /// Width and height from a PNG's header.
     fn png_size(bytes: &[u8]) -> (u32, u32) {
         assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n", "a PNG");

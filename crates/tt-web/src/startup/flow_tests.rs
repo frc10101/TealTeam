@@ -605,7 +605,7 @@ async fn help_is_public_and_every_page_links_it() {
 
     let admin = signed_up(&state).await;
     let home = text(get(&state, "/", Some(&admin)).await).await;
-    assert!(home.contains(r#"<a href="/help">Help</a>"#), "{home}");
+    assert!(home.contains(r#"<a href="/help" title="Help">"#), "{home}");
     assert!(home.contains(r#"action="/teams""#), "{home}");
     assert!(home.contains(r#"name="team""#), "{home}");
 }
@@ -741,7 +741,7 @@ async fn an_admin_lists_accounts_and_makes_a_scout_a_lead_on_a_team() {
     assert!(body.contains("just now"), "Kim's last sign-in: {body}");
     assert!(body.contains("Never"), "Sam signed up, never in: {body}");
     assert!(
-        body.contains(r#"href="/admin/users">Accounts</a>"#),
+        body.contains(r#"href="/admin/users" title="Accounts">"#),
         "{body}"
     );
 
@@ -2750,7 +2750,7 @@ async fn the_list_is_for_leads_and_coaches_and_only_their_team_sees_it() {
         .expect("promote");
     let body = text(get(&state, "/pick-list?event=2026now", Some(&kim)).await).await;
     assert!(body.contains("Your account has no team, and a pick list belongs to a team."));
-    assert!(body.contains(r#"href="/pick-list?event=2026now">Pick List</a>"#));
+    assert!(body.contains(r#"href="/pick-list?event=2026now" title="Pick List">"#));
 
     sqlx::query("UPDATE users SET team_number = 254 WHERE id = 2")
         .execute(state.repo.pool())
@@ -3619,7 +3619,7 @@ async fn the_notes_view_lists_a_teams_own_notes_newest_first_with_times() {
 
     let body = text(get(&state, page, Some(&sam)).await).await;
     assert!(
-        body.contains(r#"<a href="/notes?event=2026now">Notes</a>"#),
+        body.contains(r#"<a href="/notes?event=2026now" title="Notes">"#),
         "in the nav"
     );
     assert!(body.contains("1 note."), "{body}");
@@ -3788,7 +3788,7 @@ async fn the_graph_starts_with_the_best_scouted_teams_points_and_says_its_source
     let (state, sam) = graphed().await;
     let body = text(get(&state, "/graph?event=2026now", Some(&sam)).await).await;
     assert!(
-        body.contains(r#"<a href="/graph?event=2026now">Graph</a>"#),
+        body.contains(r#"<a href="/graph?event=2026now" title="Graph">"#),
         "in the nav"
     );
     assert!(body.contains("Showing the team with the most scouting points here."));
@@ -3981,7 +3981,7 @@ async fn compare_graph_these_has_its_own_id_apart_from_the_nav_graph_link() {
     );
     assert_eq!(body.matches(r#"id="compare-graph""#).count(), 1);
     assert!(
-        body.contains(r#"<a href="/graph?event=2026now">Graph</a>"#),
+        body.contains(r#"<a href="/graph?event=2026now" title="Graph">"#),
         "{body}"
     );
     let carried = text(get(&state, "/compare?event=2026now&all=1", Some(&sam)).await).await;
@@ -4135,7 +4135,7 @@ async fn only_signed_in_people_see_team_pages_and_the_nav_links_them() {
     assert_eq!(location(&anonymous), "/sign-in");
 
     let home = text(get(&state, "/", Some(&admin)).await).await;
-    assert!(home.contains(r#"<a href="/teams?event=2026now">Teams</a>"#));
+    assert!(home.contains(r#"<a href="/teams?event=2026now" title="Teams">"#));
 }
 
 // ── Drive coach ───────────────────────────────────────────────────
