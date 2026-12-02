@@ -30,7 +30,7 @@ pub struct Event {
 }
 
 impl Event {
-    /// The event's zone. `None` without one, or for a name stored before Q5
+    /// The event's zone. `None` without one, or for a name stored before the server
     /// mapped FIRST's Windows names; the next sync replaces those.
     pub fn zone(&self) -> Option<chrono_tz::Tz> {
         self.timezone.as_deref()?.parse().ok()

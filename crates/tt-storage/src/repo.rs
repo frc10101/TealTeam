@@ -452,8 +452,8 @@ pub trait Repo {
     /// Every team's stats at an event, best rank first.
     async fn event_stats(&self, event_key: &str) -> Result<Vec<TeamEventStats>>;
 
-    /// Replace an event's ranking with one typed off the audience display, in one transaction. Teams not listed lose their rank; OPRs are
-    /// kept.
+    /// Replace an event's ranking with one typed off the audience display, in one
+    /// transaction. Teams not listed lose their rank; OPRs are kept.
     async fn record_standings(
         &self,
         event_key: &str,

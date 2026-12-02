@@ -177,8 +177,8 @@ pub fn read_answers(schema: &SeasonSchema, raw: &RawAnswers) -> Result<Payload, 
 }
 
 /// Answers that came by another road than the form's own post -- a tablet's
-/// unsent form, carried by the removed QR handoff -- typed as far as they go, for the
-/// push's rules to judge. On `schema`, the form it was typed into, a field
+/// unsent form, carried by the removed QR handoff -- typed as far as they go,
+/// for the push's rules to judge. On `schema`, the form it was typed into, a field
 /// reads as the form reads it, and one that does not read is kept as its
 /// text, so a refusal shows a lead what to correct. With no schema
 /// (another version of the form), and for a name the schema does not have,

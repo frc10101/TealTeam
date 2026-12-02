@@ -81,7 +81,7 @@ impl SqliteRepo {
             // FULL: a commit is on the disk before the scout is told "saved".
             // Under NORMAL a power cut can roll back the last commits. It
             // costs an fsync per commit, which the SSD takes at about one
-            // commit a minute without noticing (Q3b, LOAD_TEST.md).
+            // commit a minute without noticing (LOAD_TEST.md).
             .synchronous(sqlx::sqlite::SqliteSynchronous::Full)
             // Enforce the FK constraints the schema declares. SQLite ignores them
             // unless asked -- an easy and expensive thing to forget.
@@ -579,7 +579,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_backup_restores_into_a_fresh_database_with_everything_in_it() {
-        // Q4: the deliberate restore test.
+        // The deliberate restore test.
         let db = TempDb::new("backup");
         let repo = SqliteRepo::connect(&db.url()).expect("connect");
         migrate::apply(repo.pool()).await.expect("migrate");

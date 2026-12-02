@@ -1,4 +1,4 @@
-//! `tt-load-test`: the load test to run before the season (Q3, REBUILD_SPEC.md 11).
+//! `tt-load-test`: the load test to run before the season (REBUILD_SPEC.md 11).
 //!
 //! Thirty scouts' phones, each saving an observation, opening pages, and holding a
 //! live stream, against a real tt-web for two hours, while the cable is

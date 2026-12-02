@@ -12,7 +12,7 @@
 //! nothing, rather than refusing. It comes back on the same database, and
 //! the cable goes back in once it answers `/health`, as a Pi that has booted.
 //! SIGKILL loses what the process held, not what the kernel had yet to write
-//! to disk; a real power cut can also lose that. See the Q3 notes.
+//! to disk; a real power cut can also lose that. See docs/dev/LOAD_TEST.md.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
