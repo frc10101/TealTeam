@@ -24,6 +24,10 @@ dependencies instead of building from scratch:
 - Fast (coder, before every commit):
   `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
 - Full (reviewer in the worktree; git agent on main after merge): `./check.sh`
+- Known failure until chunk A0 merges: on this Windows machine the tt-storage
+  test `a_backup_restores_into_a_fresh_database_with_everything_in_it` fails
+  ("Access is denied"). For other chunks, that one failure alone is not a red
+  gate; any other failure is. Once A0 is merged, the whole gate must pass.
 - Browser tests (`./check.sh --browser`) **cannot run on this machine** (no
   chromium, node or sqlite3). A chunk that changes a page, `static/js/` or
   `sw.js` behaviour must say so in its report as "browser tests not run".
@@ -57,6 +61,7 @@ dependencies instead of building from scratch:
 - Max coders in flight: 2, and at most one per lane (shared build folder)
 
 ## Lanes (chunks in the same lane touch the same files: one coder at a time)
+- `storage`: `crates/tt-storage/src/backup.rs`
 - `model`: `crates/tt-model/src/link.rs`, `crates/tt-web/static/js/link.js`, the link banner template
 - `season`: `crates/tt-model/seasons/season.json`
 - `sync`: `crates/tt-web/src/sync.rs`, `startup.rs`, `startup/flow_tests.rs`, `dev/checks.rs`, `crates/tt-load-test/`
