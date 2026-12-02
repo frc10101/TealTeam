@@ -1,4 +1,4 @@
-//! Backups (Q4): the ten-minute snapshots while serving, and the two commands
+//! Backups: the ten-minute snapshots while serving, and the two commands
 //! a person runs -- `tt-web backup` between match blocks and `tt-web
 //! check-backup` to prove one restores. The snapshotting itself is
 //! `tt_storage::backup`.

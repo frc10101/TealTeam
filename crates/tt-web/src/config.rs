@@ -1,4 +1,4 @@
-//! Configuration loading (F4).
+//! Configuration loading.
 //!
 //! Precedence, highest first:
 //!
@@ -30,13 +30,13 @@ pub struct Config {
     pub allow_schema_reset: bool,
     /// Whether to pull the FIRST event list when the server starts.
     pub first_sync_on_boot: bool,
-    /// Where the ten-minute snapshots go (Q4). Unset: a `backups` folder
+    /// Where the ten-minute snapshots go. Unset: a `backups` folder
     /// beside the database file.
     pub backup_dir: Option<PathBuf>,
     /// Where `tt-web backup` copies to when no folder is named: a USB stick,
     /// or whoever's laptop open decision 6 settles on.
     pub backup_copy_to: Option<PathBuf>,
-    /// HTTPS (H1): the port, and where the certificate comes from. `None`
+    /// HTTPS: the port, and where the certificate comes from. `None`
     /// when `TLS_PORT=off`; plain HTTP on [`Config::port`] serves either way.
     pub tls: Option<(u16, crate::tls::Source)>,
 }

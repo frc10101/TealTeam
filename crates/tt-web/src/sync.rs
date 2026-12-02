@@ -1,8 +1,8 @@
-//! `GET /api/sync/stream` (S8): what scouts and leads write, pushed to open
+//! `GET /api/sync/stream`: what scouts and leads write, pushed to open
 //! pages as server-sent events for as long as the connection lasts.
 //!
 //! Two logs, two cursors. `changes` is the venue log: what scouts and leads
-//! wrote, written by triggers so deletions are in it too. `upstream` is S1's
+//! wrote, written by triggers so deletions are in it too. `upstream` is the
 //! log of FIRST and TBA responses. Every event carries both cursors as its
 //! id, so a page that reconnects picks up where it left off.
 //!
@@ -11,9 +11,9 @@
 //! see it; waiting two seconds costs nothing a person would notice.
 //!
 //! What a viewer may see is decided per change in [`visible`], the one place
-//! S3's subscription scope will go.
+//! subscription scope will go.
 //!
-//! **Schema handshake (S11).** A client says which schema it was built for
+//! **Schema handshake.** A client says which schema it was built for
 //! with `?schema=<n>`, the newest migration it knows. The change log's rows
 //! are shaped by the schema, so a client on another one is refused with 409
 //! and told which side is behind, rather than fed rows it will misread: an
@@ -50,7 +50,7 @@ pub const CHANGES_PER_PULL: i64 = 500;
 /// Most upstream responses read at a time. These are whole API bodies.
 pub const UPSTREAM_PER_PULL: i64 = 20;
 
-/// The 409 for a client that said it was built for another schema (S11), or
+/// The 409 for a client that said it was built for another schema, or
 /// nothing when it matches or did not say.
 pub(crate) fn schema_mismatch(
     state: &AppState,
@@ -73,7 +73,7 @@ pub(crate) fn schema_mismatch(
             .into_response()
     })
 }
-/// What a client subscribed to (S3): the events it asked for, as
+/// What a client subscribed to: the events it asked for, as
 /// `?event=2026mslr` (repeated, or comma-separated). None asked for is every
 /// event. The team is never the client's to choose: it is the signed-in
 /// viewer's, and [`visible`] applies it whatever the scope says.
@@ -123,7 +123,7 @@ impl Scope {
 /// First the client's [`Scope`]: a change for an event it did not subscribe
 /// to is not sent. Then two rules that hold whatever the scope: a team-scoped
 /// change (a pick list) goes to that team only, and an observation's notes go
-/// only to the team that wrote them (U13). Everything else is public.
+/// only to the team that wrote them. Everything else is public.
 pub fn visible(
     schema: &SeasonSchema,
     viewer: &User,
@@ -181,7 +181,7 @@ pub fn visible(
     }))
 }
 
-// ── Fan-out (S8) ────────────────────────────────────────────────────────────
+// ── Fan-out ────────────────────────────────────────────────────────────
 
 /// How often an open stream looks for new rows. Changes wait [`LAG`] anyway,
 /// so a second more is not noticed, and a query a second per tablet is
@@ -214,7 +214,7 @@ impl Drop for Slot {
     }
 }
 
-/// The live stream from this moment on, for a page to open (S9): it wants
+/// The live stream from this moment on, for a page to open: it wants
 /// what happens next, not the history. `None` without storage.
 pub async fn stream_href(state: &AppState, event_key: &str) -> Option<String> {
     let (changes, upstream) = state.repo.log_heads().await.ok()?;
@@ -249,11 +249,11 @@ pub fn parse_event_id(raw: &str) -> Option<(i64, i64)> {
 /// - `cursor`: only an id. Rows went by that this viewer may not see; saves
 ///   a reconnect reading them again.
 ///
-/// Later types join these on the same channel: assignment pushes (S9) and
-/// chat (X2). A client listens for the types it knows, and `EventSource`
+/// Later types join these on the same channel: assignment pushes and
+/// chat. A client listens for the types it knows, and `EventSource`
 /// ignores the rest. Over [`MAX_STREAMS`] the answer is a 503 with
 /// `Retry-After`. With `?schema=` not the server's, a 409 from
-/// [`schema_mismatch`] (S11).
+/// [`schema_mismatch`].
 pub async fn stream(
     State(state): State<AppState>,
     Auth(viewer): Auth,

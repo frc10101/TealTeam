@@ -1,4 +1,4 @@
-//! Which event a page is about (U2, U3).
+//! Which event a page is about.
 //!
 //! The retired app stored the choice on the session (`selected_event_id`), so
 //! every render needed a session read, nothing was bookmarkable, two tabs could
@@ -132,7 +132,7 @@ async fn all_events<R: Repo + Sync>(repo: &R) -> Vec<Event> {
     })
 }
 
-/// The home page's event card (U3).
+/// The home page's event card.
 pub async fn panel<R: Repo + Sync>(
     repo: &R,
     context: &EventContext,

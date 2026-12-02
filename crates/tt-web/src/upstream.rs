@@ -1,22 +1,22 @@
-//! Upstream sync, wired into the server (I4, I7, I8, I13).
+//! Upstream sync, wired into the server.
 //!
 //! `tt-official-data` has the clients and the sync; this decides when they run:
 //!
 //!   - **At boot**, the FIRST event sync, bounded at 60 seconds. In the
 //!     background: the server never waits on the internet to start serving.
-//!   - **Then indefinitely**, the sync loop (I7): every two minutes while an
+//!   - **Then indefinitely**, the sync loop: every two minutes while an
 //!     event is live, every three hours otherwise. TBA's matches and
 //!     statistics, and FIRST's schedule for an event TBA has no matches for
-//!     (G4) -- which, with no TBA key, is every event.
-//!   - **When a lead scout asks**, `POST /api/frc/sync` (I13): the FIRST sync
+//!     -- which, with no TBA key, is every event.
+//!   - **When a lead scout asks**, `POST /api/frc/sync`: the FIRST sync
 //!     again, then a nudge that wakes the loop.
-//!   - **On demand**, `tt-web bulk-load` (I8): the full snapshot, run at the
+//!   - **On demand**, `tt-web bulk-load`: the full snapshot, run at the
 //!     shop before anyone leaves.
 //!
 //! Missing credentials switch the matching piece off. That is a supported
 //! configuration, not an error -- scouting works with no upstream at all.
 //!
-//! **No page render calls upstream** (U15). Pages read storage and say how old
+//! **No page render calls upstream**. Pages read storage and say how old
 //! it is; the only request that waits on the network is the sync button, which
 //! is asked to. The retired server fetched FIRST mid-render for a team with no
 //! local events and for an empty roster (REBUILD_SPEC.md 12.7).
@@ -90,7 +90,7 @@ impl Upstream {
     }
 
     /// Every new response from either API goes to `recorder`, for the
-    /// upstream log (S1).
+    /// upstream log.
     pub fn recording(mut self, recorder: Recorder) -> Self {
         self.first = self.first.map(|c| c.with_recorder(recorder.clone()));
         self.tba = self.tba.map(|c| c.with_recorder(recorder));
@@ -168,7 +168,7 @@ async fn boot_sync(repo: &SqliteRepo, upstream: &Upstream) {
     }
 }
 
-// ── Manual sync (I13) ───────────────────────────────────────────────────────
+// ── Manual sync ───────────────────────────────────────────────────────
 
 /// What a manual sync did. Serialised as the JSON answer to
 /// `POST /api/frc/sync`, and rendered on the lead-scout page.
@@ -212,7 +212,7 @@ impl ManualSync {
     }
 }
 
-/// `POST /api/frc/sync` (I13): pull the FIRST event list now, then wake the
+/// `POST /api/frc/sync`: pull the FIRST event list now, then wake the
 /// background loop so matches and statistics follow at once.
 ///
 /// This is the in-app remedy for a Pi that booted without internet. The boot
@@ -299,7 +299,7 @@ pub fn panel(
     }
 }
 
-/// `tt-web bulk-load` (I8): pull the full snapshot and print what the database
+/// `tt-web bulk-load`: pull the full snapshot and print what the database
 /// now holds.
 ///
 /// The per-event counts are read back from storage rather than taken from the
@@ -465,7 +465,7 @@ mod tests {
     async fn the_boot_sync_can_be_switched_off() {
         let base = first_stub(EVENTS).await;
         let repo = repo().await;
-        // FIRST alone still runs the loop, for its schedule (G4).
+        // FIRST alone still runs the loop, for its schedule.
         let task = spawn(repo.clone(), upstream(Some(&base)), false).expect("the loop");
         tokio::time::sleep(Duration::from_millis(200)).await;
         task.abort();
@@ -499,7 +499,7 @@ mod tests {
         );
     }
 
-    // ── Manual sync (I13) ───────────────────────────────────────────────────
+    // ── Manual sync ───────────────────────────────────────────────────
 
     #[tokio::test]
     async fn a_manual_sync_lands_events_and_says_so() {
@@ -609,7 +609,7 @@ mod tests {
         assert!(later.stale, "past twenty minutes, rankings are suspect");
     }
 
-    // ── Bulk load (I8) ──────────────────────────────────────────────────────
+    // ── Bulk load ──────────────────────────────────────────────────────
 
     #[tokio::test]
     async fn a_bulk_load_prints_what_the_database_holds() {

@@ -1,10 +1,10 @@
-//! The pick list (U20).
+//! The pick list.
 //!
 //! `GET /pick-list?event=` shows the viewer's team's list; `POST
 //! /api/pick-list?event=` makes one change to it. What a change does is
 //! `tt_model::picklist::PickDoc::apply`, and the update it makes is merged into
 //! the stored list (`Repo::merge_pick_list`), so a change someone else made in
-//! between is kept too (L14). `/api/pick-list/doc?event=` exchanges a whole
+//! between is kept too. `/api/pick-list/doc?event=` exchanges a whole
 //! copy of the list, for one kept on a device.
 //!
 //! The page watches the live stream, and redraws the list when anyone else
@@ -283,7 +283,7 @@ pub enum Refused {
     Storage,
 }
 
-/// A copy of the list, exchanged (L14): `update`, if any, is merged into the
+/// A copy of the list, exchanged: `update`, if any, is merged into the
 /// team's list, and the whole of the list comes back as a yrs document. A
 /// copy that was edited offline sends what it did and catches up on what
 /// everyone else did in one round trip, and nothing is lost on either side.

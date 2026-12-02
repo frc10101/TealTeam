@@ -1,5 +1,5 @@
-//! The lead scout's assignment grid (L1), the changes made from it (L2), and
-//! the coverage it shows (L6).
+//! The lead scout's assignment grid, the changes made from it, and
+//! the coverage it shows.
 //!
 //! Every match at the selected event, its six robots, and who is watching each
 //! one. A lead scout assigns a match at a time, hands the open robots out
@@ -250,7 +250,7 @@ impl People {
             .collect()
     }
 
-    /// Who rotation can suggest taking over a robot (L13): scouts online now,
+    /// Who rotation can suggest taking over a robot: scouts online now,
     /// and scouts with a match still to come, so somebody who went home is
     /// never suggested. Tablets are not people to rest.
     fn relief(
@@ -459,7 +459,7 @@ pub async fn page(
     page
 }
 
-// ── Changes (L2) ────────────────────────────────────────────────────────────
+// ── Changes ────────────────────────────────────────────────────────────
 
 /// A change that did not happen, and what to show instead.
 pub struct Refused {
@@ -543,7 +543,7 @@ pub async fn save_match(state: &AppState, user: &User, pairs: &[(String, String)
             _ => chosen.push((team, key)),
         }
     }
-    // A post can name one robot -- a rotation suggestion does (L13) -- so the
+    // A post can name one robot -- a rotation suggestion does -- so the
     // robots it leaves alone count too.
     let existing = state.repo.event_assignments(event).await.map_err(|e| {
         warn!("assignments for {event}: {e}");

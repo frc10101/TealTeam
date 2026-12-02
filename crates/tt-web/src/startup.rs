@@ -1,4 +1,4 @@
-//! Startup sequence (F5).
+//! Startup sequence.
 //!
 //! The ordering here is a requirement, not a preference. At an event the server
 //! is a Raspberry Pi on a folding table and the people restarting it are
@@ -116,7 +116,7 @@ pub async fn run() -> anyhow::Result<()> {
 
     let repo = Arc::new(repo);
     let mut upstream = Upstream::from_env();
-    // The upstream log (S1): every new FIRST and TBA response, kept beside
+    // The upstream log: every new FIRST and TBA response, kept beside
     // the tables the sync writes. Only with storage up, like the sync.
     if storage_ready {
         let (recorder, _journal) = tt_official_data::journal::journal(repo.clone());
@@ -139,7 +139,7 @@ pub async fn run() -> anyhow::Result<()> {
     } else {
         warn!("upstream sync not started: storage is down");
     }
-    // 6b. Backups (Q4), likewise only with storage up.
+    // 6b. Backups, likewise only with storage up.
     if storage_ready {
         crate::backups::spawn(&config);
     }
@@ -152,7 +152,7 @@ pub async fn run() -> anyhow::Result<()> {
         .with_context(|| format!("binding {addr}"))?;
     info!("listening on http://{addr}");
 
-    // 7b. HTTPS beside it (H1), for the secure context the offline client
+    // 7b. HTTPS beside it, for the secure context the offline client
     // needs. A failure here is logged, not fatal: plain HTTP still serves.
     let app = router(state);
     if let Some((port, source)) = &config.tls
@@ -166,7 +166,7 @@ pub async fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `tt-web bulk-load` (I8).
+/// `tt-web bulk-load`.
 ///
 /// Unlike serving, a dead database is fatal here: there is nothing to degrade
 /// to, and the point of the command is to find problems before leaving the shop.
@@ -195,7 +195,7 @@ pub async fn bulk_load() -> anyhow::Result<()> {
 }
 
 /// Say where the database file is, once, and loudly if it is on the SD card
-/// (P3). `connect` reports a URL that does not parse in its own words.
+///. `connect` reports a URL that does not parse in its own words.
 fn log_storage(url: &str) {
     match tt_storage::storage::locate(url) {
         Some(at) if at.on_sd_card() => warn!(
@@ -208,14 +208,14 @@ fn log_storage(url: &str) {
     }
 }
 
-/// `tt-web backup [folder]` (Q4).
+/// `tt-web backup [folder]`.
 pub async fn backup(to: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     let config = prepare()?;
     log_storage(&config.database_url);
     crate::backups::copy(&config, to, &mut std::io::stdout()).await
 }
 
-/// `tt-web check-backup [file]` (Q4).
+/// `tt-web check-backup [file]`.
 pub async fn check_backup(file: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     let config = prepare()?;
     crate::backups::check(&config, file, &mut std::io::stdout()).await
@@ -315,10 +315,10 @@ pub fn router(state: AppState) -> Router {
         .route("/offline", get(crate::shell::offline_page))
         .route("/health", get(health_json))
         .route("/status", get(health_page))
-        // Compiled in (P5): the binary is the whole deploy.
+        // Compiled in: the binary is the whole deploy.
         .route("/static/{*path}", get(crate::assets::serve))
         // Every error a browser would otherwise get as a blank or plain-text
-        // screen becomes a page with the nav on it (U10).
+        // screen becomes a page with the nav on it.
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             crate::errors::html_errors,
@@ -362,9 +362,9 @@ async fn health_page(State(state): State<AppState>) -> impl IntoResponse {
 /// which is what a supervisor needs to know. Storage state is in the body.
 async fn health_json(State(state): State<AppState>) -> impl IntoResponse {
     let ready = state.repo.health().await.is_ready();
-    // The build (C1) is the service worker's cache version, and what S11's
-    // version handshake compares against.
-    // S11: what a page compares its own stamp with.
+    // The build is the service worker's cache version, and what the
+    // update banner compares against.
+    // What a page compares its own stamp with.
     let version = crate::shell::page_version(&state);
     let body = format!(
         r#"{{"storage":"{}","build":"{}","schema":{},"form":{}}}"#,

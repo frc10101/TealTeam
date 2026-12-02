@@ -1,4 +1,4 @@
-//! Rankings (L11) and the point values behind them (L12).
+//! Rankings and the point values behind them.
 
 use std::collections::{BTreeSet, HashMap};
 use std::convert::Infallible;
@@ -103,7 +103,7 @@ pub async fn page(
     page.pending = pending.len();
     page.weights_changed = overrides.iter().count();
 
-    // Where each column's numbers come from, and how old they are (U14, I12).
+    // Where each column's numbers come from, and how old they are.
     let now = Utc::now();
     let counted: Vec<&StoredObservation> = approved
         .iter()

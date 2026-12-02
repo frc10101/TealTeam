@@ -1,4 +1,4 @@
-//! Typing the rankings in (I14).
+//! Typing the rankings in.
 //!
 //! `GET /lead-scout/rankings/enter?event=` shows the stored ranking as text to
 //! correct; `POST /api/rankings/manual?event=` replaces it. The parsing and

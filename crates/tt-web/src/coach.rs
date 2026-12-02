@@ -1,4 +1,4 @@
-//! The drive coach panel (U18): `/drive-coach`.
+//! The drive coach panel: `/drive-coach`.
 //!
 //! Reads the local schedule and statistics only. The retired panel fetched the
 //! FIRST schedule live and was empty at every event without internet

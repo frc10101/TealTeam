@@ -1,4 +1,4 @@
-//! The graph view (U21): `/graph?event=…&team=…&metric=…&span=season`.
+//! The graph view: `/graph?event=…&team=…&metric=…&span=season`.
 //!
 //! The page carries every team with something to draw, not only the chosen
 //! ones, so `static/js/graph.js` redraws on a tap with no round trip. The
@@ -8,7 +8,7 @@
 //!
 //! The numbers are shared, as on the team profile: every approved observation
 //! at the event, whoever's scouts recorded it. Notes are not numbers and are
-//! not here; they are U22's view.
+//! not here; they are the notes view's.
 //!
 //! The script draws from the page's own data, so a chart works the same from
 //! a phone's saved copy.
@@ -435,7 +435,7 @@ fn source(
     said
 }
 
-/// `/graph` for `event_key`, showing `team` (U21).
+/// `/graph` for `event_key`, showing `team`.
 pub fn graph_href(event_key: &str, team: i32) -> String {
     format!(
         "/graph?event={event_key}&chosen=1&team={team}&metric={}",

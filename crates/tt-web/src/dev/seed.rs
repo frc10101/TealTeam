@@ -226,7 +226,7 @@ pub async fn seed(state: &AppState) -> anyhow::Result<()> {
                 repo.review_observation(id, &Decision::Approve, lead, now)
                     .await?;
                 if n == 6 && k == 3 {
-                    // A review undone (G3): back to waiting, with who and when.
+                    // A review undone: back to waiting, with who and when.
                     repo.reopen_observation(id, lead, now).await?;
                 }
             } else if n == 8 && k == 2 {

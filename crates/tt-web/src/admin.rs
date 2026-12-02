@@ -1,4 +1,4 @@
-//! The admin database diagnostic viewer (U17): `/admin/db`.
+//! The admin database diagnostic viewer: `/admin/db`.
 //!
 //! The retired viewer had **no guard at all**: `GET /development/db` and its
 //! paging route browsed every table -- including `sessions`, exposing every
