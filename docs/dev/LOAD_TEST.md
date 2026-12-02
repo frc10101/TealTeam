@@ -57,6 +57,12 @@ cargo build --release -p tt-web -p tt-load-test
 target/release/tt-load-test run --server target/release/tt-web
 ```
 
+On Windows, point `--server` at `target\release\tt-web.exe`. The tool starts
+tt-web with an empty set of settings, so no FIRST or TBA keys reach it. On
+Windows a few system settings (`SystemRoot`, `windir`, `TEMP`, `TMP`) are kept,
+because Windows cannot open a network connection without them. If tt-web stops
+while starting, the tool says so right away and names `server.log`.
+
 This starts `tt-web` on a fresh database in a new temporary folder, seeds an
 event (`2026load`, 36 teams, enough matches), and puts a relay between the
 scouts and the server. Every 15 minutes it causes a fault, alternating between two kinds:
