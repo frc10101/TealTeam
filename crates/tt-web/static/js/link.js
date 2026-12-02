@@ -35,7 +35,6 @@
     location.pathname !== "/offline";
   var reachable = !shell;
   var sending = false;
-  var review = !!chip.querySelector('[data-link="review"]');
   var held = 0;
   var timer = null;
   var checking = false;
@@ -65,7 +64,7 @@
   function show() {
     var key = !reachable
       ? held ? "held" : "offline"
-      : sending || held ? "syncing" : review ? "review" : "synced";
+      : sending || held ? "syncing" : "synced";
     var counted = chip.querySelector('[data-link="held"]');
     if (counted) {
       var label = counted.dataset.label.replace("{n}", held);

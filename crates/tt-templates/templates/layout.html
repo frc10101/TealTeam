@@ -50,10 +50,8 @@
             {% if state.counted %}
               {# C13: link.js puts the outbox's count where the template has {n}. #}
               <span class="badge {{ state.class }}" data-link="{{ state.key }}" data-label="{{ state.label }}" data-meaning="{{ state.meaning }}" hidden><span data-link-label>{{ state.label }}</span><span class="visually-hidden">: <span data-link-meaning>{{ state.meaning }}</span></span></span>
-            {% else if state.href.is_empty() %}
-              <span class="badge {{ state.class }}" data-link="{{ state.key }}" title="{{ state.meaning }}"{% if !state.shown %} hidden{% endif %}>{{ state.label }}<span class="visually-hidden">: {{ state.meaning }}</span></span>
             {% else %}
-              <a class="badge {{ state.class }}" data-link="{{ state.key }}" title="{{ state.meaning }}" href="{{ state.href }}{{ nav.event.query() }}#refused"{% if !state.shown %} hidden{% endif %}>{{ state.label }}<span class="visually-hidden">: {{ state.meaning }}</span></a>
+              <span class="badge {{ state.class }}" data-link="{{ state.key }}" title="{{ state.meaning }}"{% if !state.shown %} hidden{% endif %}>{{ state.label }}<span class="visually-hidden">: {{ state.meaning }}</span></span>
             {% endif %}
           {% endfor %}
         </span>
