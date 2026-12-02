@@ -20,7 +20,7 @@
 <section class="card">
   <div class="card-header">
     <h1>Compare</h1>
-    {% if !graph_href.is_empty() %}<a class="btn btn-secondary" href="{{ graph_href }}">Graph these</a>{% endif %}
+    {% if !graph_href.is_empty() %}<a class="btn btn-secondary" id="compare-graph" href="{{ graph_href }}">Graph these</a>{% endif %}
   </div>
   <div class="card-body stack">
     {% if !unavailable.is_empty() %}

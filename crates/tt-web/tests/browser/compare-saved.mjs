@@ -164,6 +164,10 @@ const shown = () => evaluate(`[...document.querySelectorAll("#compare-table thea
 await evaluate(`document.querySelector('#compare-addable button[value="971"]').click()`);
 check("Add puts a team in without leaving the page", (await shown()) === "1678,254,971" && (await evaluate(`location.search`)).includes("team=971"), await evaluate(`location.search`));
 check("  and takes it off the Add list", await evaluate(`document.querySelector('#compare-addable button[value="971"]').closest("li").hidden`));
+const graphHref = await evaluate(`document.getElementById("compare-graph").getAttribute("href")`);
+check("  and Graph these follows the teams shown", graphHref.includes("team=254") && graphHref.includes("team=1678") && graphHref.includes("team=971") && !graphHref.includes("team=118"), graphHref);
+const navGraph = await evaluate(`document.querySelector('.nav-links a[href^="/graph"]').getAttribute("href")`);
+check("  while the nav's Graph link is left alone", navGraph === "/graph?event=2026cmp", navGraph);
 await evaluate(`document.querySelector('#compare-table th[data-team="1678"] a.cmp-remove').click()`);
 check("Remove takes one out", (await shown()) === "254,971", await shown());
 await evaluate(`(() => { const s = document.getElementById("compare-ref"); s.value = "971"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);

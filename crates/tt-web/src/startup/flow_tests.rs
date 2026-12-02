@@ -3964,6 +3964,31 @@ async fn compare_is_linked_from_rankings_the_team_page_and_graph() {
 }
 
 #[tokio::test]
+async fn compare_graph_these_has_its_own_id_apart_from_the_nav_graph_link() {
+    let (state, sam) = graphed().await;
+    let body = text(
+        get(
+            &state,
+            "/compare?event=2026now&chosen=1&team=254&team=10101",
+            Some(&sam),
+        )
+        .await,
+    )
+    .await;
+    assert!(
+        body.contains(r#"<a class="btn btn-secondary" id="compare-graph" href="/graph?event=2026now&#38;chosen=1&#38;team=254&#38;team=10101&#38;metric=points">Graph these</a>"#),
+        "{body}"
+    );
+    assert_eq!(body.matches(r#"id="compare-graph""#).count(), 1);
+    assert!(
+        body.contains(r#"<a href="/graph?event=2026now">Graph</a>"#),
+        "{body}"
+    );
+    let carried = text(get(&state, "/compare?event=2026now&all=1", Some(&sam)).await).await;
+    assert!(carried.contains(r#"id="compare-graph""#), "{carried}");
+}
+
+#[tokio::test]
 async fn the_graph_draws_what_the_url_chose_up_to_its_limits() {
     let (state, sam) = graphed().await;
     let stats = tt_model::records::TeamEventStats {

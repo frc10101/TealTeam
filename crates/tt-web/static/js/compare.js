@@ -78,7 +78,8 @@
     var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr[data-better]"));
     var refSelect = document.getElementById("compare-ref");
     var hint = form.querySelector(".compare-options + .hint");
-    var graph = document.querySelector('a[href^="/graph?"]');
+    // "Graph these", by its id: the nav's Graph link also starts /graph?.
+    var graph = document.getElementById("compare-graph");
 
     var params = new URLSearchParams(window.location.search);
     var asked = params.getAll("team").filter(function (t) { return all.indexOf(t) >= 0; });
