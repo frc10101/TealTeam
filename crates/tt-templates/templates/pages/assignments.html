@@ -267,7 +267,8 @@
                 <button class="btn btn-secondary" type="submit">Rename</button>
               </div>
             </form>
-            {# Sign out everywhere: a lost tablet, or a scout's handoff codes photographed. #}
+            {# Sign out everywhere: for a lost tablet, or a password someone else
+               has seen. #}
             {% if device.last_user_id != 0 %}
               <form method="post" action="/api/users/{{ device.last_user_id }}/sign-out{{ nav.event.query() }}" class="device-sign-out">
                 <button class="btn btn-secondary btn-sm" type="submit">Sign {{ device.last_user }} out everywhere</button>

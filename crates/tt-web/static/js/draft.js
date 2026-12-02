@@ -7,9 +7,8 @@
 // server rendered is put back, with a note saying so and a way to throw it
 // away. The server names the draft to delete once a save is confirmed.
 //
-// Kept simple on purpose. handoff.js reads these drafts to hand them over by
-// QR, and a form outbox.js holds keeps its draft until the server
-// records it, so the QR road stays open for it too.
+// Kept simple on purpose. A form outbox.js holds keeps its draft until the
+// server records it; then outbox.js calls `ttDraft.forget()`.
 (function () {
   "use strict";
 
@@ -92,9 +91,10 @@
 
   var discarded = false;
   var timer = null;
-  // The scout pressed Save and no answer came back: this one is
-  // finished, and handoff.js offers it first. A form the server showed
-  // again with errors was answered, so it is not.
+  // The scout pressed Save and no answer came back: the draft remembers it
+  // was tried. (The removed QR handoff offered such drafts first; nothing
+  // outside this file reads it now.) A form the server showed again with
+  // errors was answered, so it is not.
   var tried = false;
   function save() {
     if (discarded) return;
@@ -181,8 +181,8 @@
   form.addEventListener("change", soon);
   // Leaving, or the screen going off: write now, not in 400 ms.
   window.addEventListener("pagehide", save);
-  // The update banner: the page is about to reload into a new version. Keep what is typed
-  // now, without waiting for the debounce.
+  // The update banner: the page is about to reload into a new version.
+  // Keep what is typed now, without waiting for the debounce.
   document.addEventListener("tt:before-update", save);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") save();

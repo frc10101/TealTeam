@@ -13,8 +13,8 @@
 {% extends "layout.html" %}
 
 {% block content %}
-{# Live changes: assignment-watch.js fills this in when the lead changes one of this
-   scout's robots. #}
+{# Live changes: assignment-watch.js fills this in when the lead changes one
+   of this scout's robots. #}
 {% if !watch.is_empty() %}<div id="assignment-watch" data-watch="{{ watch }}" hidden></div>{% endif %}
 {% if !saved.is_empty() %}
   <div class="alert alert-success" role="status"{% if !saved_draft.is_empty() %} data-draft-clear="{{ saved_draft }}"{% endif %}>
@@ -29,8 +29,8 @@
   <p class="alert alert-info" role="status">Your next assignment: <a href="{{ next.href }}">{{ next.label }}</a></p>
 {% endif %}
 {% for error in errors %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endfor %}
-{# Held forms: outbox.js says here what it holds, what it sent, and what the server
-   refused. #}
+{# Held forms: outbox.js says here what it holds, what it sent, and what the
+   server refused. #}
 <div id="outbox" class="stack" aria-live="polite" hidden></div>
 <p class="hint"><a href="/submission/mine{{ nav.event.query() }}">My submissions</a>: what you have recorded so far.</p>
 {% for d in declined %}
@@ -176,8 +176,8 @@
   </section>
 {% endif %}
 
-{# The scout's own list: every robot still to come, so a scout whose network drops still knows
-   where to look. static/js/agenda.js keeps data-agenda on the device and
+{# The scout's own list: every robot still to come, so a scout whose network
+   drops still knows where to look. static/js/agenda.js keeps data-agenda on the device and
    draws the same rows on the offline page. #}
 {% if !upcoming.is_empty() %}
   <section class="card" id="my-assignments">

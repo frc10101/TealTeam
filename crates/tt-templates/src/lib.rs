@@ -455,8 +455,8 @@ impl ErrorPage {
     }
 }
 
-/// The lead-scout panel. For now it carries the upstream card and the manual
-/// sync; the queue, rankings, and assignments arrive with the lead scout pages.
+/// The lead-scout panel: the review queue, links to the lead scout's pages,
+/// the upstream card and the manual sync.
 #[derive(Template)]
 #[template(path = "pages/lead_scout.html")]
 pub struct LeadScoutPage {
@@ -494,8 +494,7 @@ pub struct RankingsPage {
     pub weights_changed: usize,
     /// When the newest counted observation was recorded; empty with none.
     pub latest_scouted: String,
-    /// When the ranks were last synced or typed in; empty when there are none
-    ///.
+    /// When the ranks were last synced or typed in; empty when there are none.
     pub ranks_updated: String,
     /// Old enough, while the event runs, that the ranks may have moved.
     pub ranks_stale: bool,

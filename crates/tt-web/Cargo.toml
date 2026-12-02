@@ -26,7 +26,7 @@ tokio = { workspace = true }
 tower-http = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
-# `oneshot`: the dev environment's checks (DEV1) drive the router with it.
+# `oneshot`: the dev environment's checks drive the router with it.
 tower = { version = "0.5", features = ["util"] }
 # HTTPS with our own CA: rustls on ring, which reqwest already brings, so
 # no aws-lc-rs and no C toolchain on the Pi.

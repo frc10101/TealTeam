@@ -26,8 +26,8 @@
 
   // The page itself just came from the server -- unless it is the offline
   // shell, which the service worker served from its cache because the
-  // server did not answer, or a page the worker made from the device's copy
-  //. Those check at once, and reload the moment the server is back, so
+  // server did not answer, or a page the worker made from the device's copy.
+  // Those check at once, and reload the moment the server is back, so
   // the scout gets the server's page. At /offline itself there is nothing
   // better to reload into, and doing so would reload forever.
   var shell =
