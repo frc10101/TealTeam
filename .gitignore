@@ -40,3 +40,6 @@ signin-sheet-*.txt
 
 # AssemblyLine handoff files (plans, reviews). Never committed.
 .assemblyline/
+
+# Office lock files (a deck open in PowerPoint)
+~$*
