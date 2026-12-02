@@ -13,7 +13,7 @@
 //! and the words, so the page can render every state the script may switch to,
 //! and the WASM client (L-items) can call [`Link::classify`] directly.
 
-/// The four states the chip can show.
+/// The three states the chip can show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
     /// Everything entered on this device is on the server.
@@ -23,24 +23,16 @@ pub enum Link {
     /// The server cannot be reached. `unsent` is what the page's outbox
     /// (C13, `static/js/outbox.js`) holds on this device until it can be.
     Offline { unsent: usize },
-    /// Connected, but `count` things need a person to decide: entries the
-    /// server refused (C10), until a lead scout records or dismisses them.
-    NeedsReview { count: usize },
 }
 
 impl Link {
     /// Which state to show. Unreachable wins: nothing else can be acted on
-    /// until the server answers. Then sending, because a review count read
-    /// before the send may be about to change.
-    pub fn classify(reachable: bool, sending: bool, unsent: usize, needs_review: usize) -> Link {
+    /// until the server answers. Then sending, then synced.
+    pub fn classify(reachable: bool, sending: bool, unsent: usize) -> Link {
         if !reachable {
             Link::Offline { unsent }
         } else if sending || unsent > 0 {
             Link::Syncing
-        } else if needs_review > 0 {
-            Link::NeedsReview {
-                count: needs_review,
-            }
         } else {
             Link::Synced
         }
@@ -52,7 +44,6 @@ impl Link {
             Link::Synced => "synced",
             Link::Syncing => "syncing",
             Link::Offline { .. } => "offline",
-            Link::NeedsReview { .. } => "review",
         }
     }
 
@@ -64,8 +55,6 @@ impl Link {
             Link::Syncing => "Syncing…".into(),
             Link::Offline { unsent: 0 } => "Offline · nothing unsent".into(),
             Link::Offline { unsent } => held_label(&unsent.to_string()),
-            Link::NeedsReview { count: 1 } => "1 needs review".into(),
-            Link::NeedsReview { count } => format!("{count} need review"),
         }
     }
 
@@ -81,15 +70,6 @@ impl Link {
                     .into()
             }
             Link::Offline { unsent } => held_meaning(&unsent.to_string()),
-            Link::NeedsReview { count: 1 } => {
-                "The server refused something saved on a tablet. A lead scout decides \
-                 what happens to it."
-                    .into()
-            }
-            Link::NeedsReview { count } => format!(
-                "The server refused {count} things saved on a tablet. A lead scout \
-                 decides what happens to them."
-            ),
         }
     }
 
@@ -106,7 +86,6 @@ impl Link {
             Link::Synced => "badge-teal",
             Link::Syncing => "badge-blue",
             Link::Offline { .. } => "badge-amber",
-            Link::NeedsReview { .. } => "badge-red",
         }
     }
 }
@@ -132,25 +111,15 @@ mod tests {
 
     #[test]
     fn unreachable_wins_over_everything() {
-        assert_eq!(
-            Link::classify(false, true, 4, 3),
-            Link::Offline { unsent: 4 }
-        );
-        assert_eq!(
-            Link::classify(false, false, 0, 0),
-            Link::Offline { unsent: 0 }
-        );
+        assert_eq!(Link::classify(false, true, 4), Link::Offline { unsent: 4 });
+        assert_eq!(Link::classify(false, false, 0), Link::Offline { unsent: 0 });
     }
 
     #[test]
     fn connected_states_in_order() {
-        assert_eq!(Link::classify(true, true, 0, 3), Link::Syncing);
-        assert_eq!(Link::classify(true, false, 2, 3), Link::Syncing);
-        assert_eq!(
-            Link::classify(true, false, 0, 3),
-            Link::NeedsReview { count: 3 }
-        );
-        assert_eq!(Link::classify(true, false, 0, 0), Link::Synced);
+        assert_eq!(Link::classify(true, true, 0), Link::Syncing);
+        assert_eq!(Link::classify(true, false, 2), Link::Syncing);
+        assert_eq!(Link::classify(true, false, 0), Link::Synced);
     }
 
     #[test]
@@ -176,19 +145,12 @@ mod tests {
     }
 
     #[test]
-    fn review_counts_read_as_english() {
-        assert_eq!(Link::NeedsReview { count: 1 }.label(), "1 needs review");
-        assert_eq!(Link::NeedsReview { count: 3 }.label(), "3 need review");
-    }
-
-    #[test]
     fn nothing_calls_it_a_mode() {
         let all = [
             Link::Synced,
             Link::Syncing,
             Link::Offline { unsent: 0 },
             Link::Offline { unsent: 2 },
-            Link::NeedsReview { count: 1 },
         ];
         for link in all {
             let words = format!("{} {}", link.label(), link.meaning()).to_lowercase();

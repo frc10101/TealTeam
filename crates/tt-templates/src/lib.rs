@@ -148,9 +148,8 @@ impl Nav {
 ///
 /// Every state `static/js/link.js` may switch to is rendered, one shown and the
 /// rest hidden, so the words stay in `tt_model::link` and the script only picks
-/// one. Without the script the chip says Synced, or how many refused entries
-/// wait for a lead (C10b), which is true of a page that just came from the
-/// server.
+/// one. Without the script the chip says Synced, which is true of a page that
+/// just came from the server.
 #[derive(Debug, Clone)]
 pub struct LinkChips {
     pub states: Vec<LinkChip>,
@@ -163,8 +162,6 @@ pub struct LinkChip {
     pub meaning: String,
     pub class: &'static str,
     pub shown: bool,
-    /// Where tapping it goes, before the page's event; empty when nowhere.
-    pub href: &'static str,
     /// The label and meaning have `tt_model::link::COUNT` where the script
     /// puts a number (C13's held entries).
     pub counted: bool,
@@ -172,34 +169,23 @@ pub struct LinkChip {
 
 impl Default for LinkChips {
     fn default() -> Self {
-        Self::new(0, false)
+        Self::new()
     }
 }
 
 impl LinkChips {
-    /// `needs_review` entries the server refused wait for a lead, as the
-    /// server counted them for this viewer (C10b). A lead's chip goes to
-    /// them. What the page's outbox holds (C13) is the device's to count, so
-    /// the held state is rendered with a blank for `link.js` to fill.
-    pub fn new(needs_review: usize, can_lead: bool) -> Self {
-        let review = (needs_review > 0).then_some(Link::NeedsReview {
-            count: needs_review,
-        });
-        let shown = Link::classify(true, false, 0, needs_review);
+    /// What the page's outbox holds (C13) is the device's to count, so the
+    /// held state is rendered with a blank for `link.js` to fill.
+    pub fn new() -> Self {
+        let shown = Link::classify(true, false, 0);
         let mut states: Vec<LinkChip> = [Link::Synced, Link::Syncing, Link::Offline { unsent: 0 }]
             .into_iter()
-            .chain(review)
             .map(|link| LinkChip {
                 key: link.key(),
                 label: link.label(),
                 meaning: link.meaning(),
                 class: link.css_class(),
                 shown: link == shown,
-                href: if can_lead && matches!(link, Link::NeedsReview { .. }) {
-                    "/lead-scout"
-                } else {
-                    ""
-                },
                 counted: false,
             })
             .collect();
@@ -210,7 +196,6 @@ impl LinkChips {
             meaning,
             class: Link::Offline { unsent: 1 }.css_class(),
             shown: false,
-            href: "",
             counted: true,
         });
         LinkChips { states }
@@ -1184,5 +1169,19 @@ mod tests {
 
         let good = page(true).render_html().expect("render");
         assert!(good.contains(r#"<div class="alert alert-success" role="status">"#));
+    }
+
+    #[test]
+    fn the_chip_renders_every_state_with_synced_shown() {
+        let chips = LinkChips::default();
+        let keys: Vec<&str> = chips.states.iter().map(|s| s.key).collect();
+        assert_eq!(keys, ["synced", "syncing", "offline", "held"]);
+        let shown: Vec<&str> = chips
+            .states
+            .iter()
+            .filter(|s| s.shown)
+            .map(|s| s.key)
+            .collect();
+        assert_eq!(shown, ["synced"]);
     }
 }
