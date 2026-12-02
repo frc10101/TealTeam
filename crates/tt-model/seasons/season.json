@@ -40,7 +40,7 @@
         {
           "key": "no_show",
           "label": "Did not show / disabled all match",
-          "help": "Tick this and skip the rest.",
+          "help": "Still pick a starting position, then tick this and skip the rest.",
           "type": "toggle",
           "points": 0
         }
