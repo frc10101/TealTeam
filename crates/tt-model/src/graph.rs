@@ -1,4 +1,4 @@
-//! The graph view (U21): what each team did, match by match, as numbers a
+//! The graph view: what each team did, match by match, as numbers a
 //! chart can draw.
 //!
 //! # What a line is

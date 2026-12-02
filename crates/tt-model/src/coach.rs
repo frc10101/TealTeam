@@ -1,4 +1,4 @@
-//! The drive coach's view of the schedule (U18).
+//! The drive coach's view of the schedule.
 //!
 //! The retired coach panel fetched the FIRST schedule live, so at an event with
 //! no internet -- exactly where a coach needs it -- it showed nothing

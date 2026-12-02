@@ -1,4 +1,4 @@
-//! Landing upstream data in the database (I4-I7).
+//! Landing upstream data in the database.
 //!
 //! # Partial success is the normal case
 //!
@@ -82,11 +82,11 @@ impl SyncReport {
     }
 }
 
-// ── FIRST: events, teams, rosters (I4) ──────────────────────────────────────
+// ── FIRST: events, teams, rosters ──────────────────────────────────────
 
 /// Pull the event list and each event's roster into the database.
 ///
-/// Each event is stored under its TBA key, which `tba` supplies (I15).
+/// Each event is stored under its TBA key, which `tba` supplies.
 /// Without it, or when TBA does not answer, the key is built from FIRST's
 /// code: right for regionals and districts, wrong for Championship divisions
 /// and many offseason events, which then sync nothing from TBA.
@@ -154,7 +154,7 @@ pub async fn sync_events<R: Repo + Sync>(
     Ok(report)
 }
 
-/// The event's IANA zone, from FIRST's Windows name and its place (Q5).
+/// The event's IANA zone, from FIRST's Windows name and its place.
 fn upstream_zone(raw: &parse::FirstEvent, report: &mut SyncReport) -> Option<String> {
     let given = raw.timezone.as_deref().unwrap_or_default();
     let zone = timezone::event_zone(given, &raw.country, &raw.stateprov);
@@ -210,7 +210,7 @@ fn to_naive(parts: (i32, u32, u32)) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(parts.0, parts.1, parts.2)
 }
 
-// ── TBA: matches and statistics (I5, I6) ────────────────────────────────────
+// ── TBA: matches and statistics ────────────────────────────────────
 
 /// Pull an event's match schedule and results.
 pub async fn sync_matches<R: Repo + Sync>(
@@ -223,7 +223,7 @@ pub async fn sync_matches<R: Repo + Sync>(
 }
 
 /// Store an event's matches, as TBA lists them. `synced_at` is when they were
-/// fetched: now for the Pi's own sync, the phone's time for a bundle (S5).
+/// fetched: now for the Pi's own sync, the phone's time for a bundle.
 pub async fn store_matches<R: Repo + Sync>(
     repo: &R,
     event_key: &str,
@@ -267,7 +267,7 @@ pub async fn store_matches<R: Repo + Sync>(
     report
 }
 
-// ── FIRST: the schedule, when TBA has none (G4) ─────────────────────────────
+// ── FIRST: the schedule, when TBA has none ─────────────────────────────
 
 /// Pull an event's schedule from FIRST, for when TBA has no matches for it:
 /// no `TBA_AUTH_KEY`, TBA down, or a schedule TBA has not published yet.
@@ -488,10 +488,10 @@ fn clamp_i32(value: i64) -> i32 {
     value.clamp(i32::MIN as i64, i32::MAX as i64) as i32
 }
 
-// ── Orchestration (I7, I8) ──────────────────────────────────────────────────
+// ── Orchestration ──────────────────────────────────────────────────
 
 /// Everything, for one event: TBA's matches and statistics, and FIRST's
-/// schedule when TBA has no matches to give (G4).
+/// schedule when TBA has no matches to give.
 pub async fn sync_event<R: Repo + Sync>(
     repo: &R,
     tba: Option<&TbaClient>,
@@ -544,7 +544,7 @@ pub async fn sync_event<R: Repo + Sync>(
     report
 }
 
-/// The pre-event bulk load (I8).
+/// The pre-event bulk load.
 ///
 /// One command, run at the shop before anyone leaves. It covers the majority of
 /// the tedious upstream data, which is why the refurbish plan puts it ahead of
@@ -588,7 +588,7 @@ pub const FALLBACK_DAYS: i64 = 7;
 pub const PASS_TIMEOUT: Duration = Duration::from_secs(120);
 /// Longest the FIRST event sync at boot may run.
 pub const BOOT_SYNC_TIMEOUT: Duration = Duration::from_secs(60);
-/// Longest a manual FIRST event sync may run (I13). Longer than at boot: a
+/// Longest a manual FIRST event sync may run. Longer than at boot: a
 /// person asked for this one and is waiting on the answer.
 pub const MANUAL_SYNC_TIMEOUT: Duration = Duration::from_secs(90);
 
@@ -617,7 +617,7 @@ impl Pass {
     }
 }
 
-/// One pass of the background loop (I7).
+/// One pass of the background loop.
 ///
 /// Syncs the events live on `today`: running, or starting within
 /// [`LOOKAHEAD_DAYS`]. When none are, falls back to every event within
@@ -691,15 +691,15 @@ async fn pass_targets<R: Repo + Sync>(
     Ok((nearby, false))
 }
 
-/// The background sync loop (I7). Never returns; spawn it.
+/// The background sync loop. Never returns; spawn it.
 ///
 /// The first pass runs immediately. After that, each pass sets the pause before
 /// the next: two minutes while an event is live, three hours otherwise.
 ///
 /// Either client may be missing: with no TBA key the loop keeps FIRST's
-/// schedule current, and that is all (G4).
+/// schedule current, and that is all.
 ///
-/// `wake` cuts a pause short. A manual event sync uses it (I13): a Pi that
+/// `wake` cuts a pause short. A manual event sync uses it: a Pi that
 /// booted with an empty calendar chose a three-hour pause, and without a nudge
 /// the events it has just been given would wait out the rest of it.
 pub async fn run_loop<R: Repo + Sync>(
@@ -712,7 +712,7 @@ pub async fn run_loop<R: Repo + Sync>(
     loop {
         // The earliest date anywhere on earth right now, twelve hours behind
         // UTC. Taking UTC's dropped a US event's last evening -- its finals --
-        // to the slow cadence once midnight passed in Greenwich (Q5). Zones
+        // to the slow cadence once midnight passed in Greenwich. Zones
         // ahead of UTC are inside the lookahead already.
         let today = (Utc::now() - TimeDelta::hours(12)).date_naive();
         let pass = sync_active(

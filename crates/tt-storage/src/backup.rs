@@ -1,4 +1,4 @@
-//! Backups (Q4).
+//! Backups.
 //!
 //! The Pi holds the only authoritative copy of an event's scouting, so the
 //! server snapshots it every ten minutes onto the SSD and keeps a day of them,
@@ -31,7 +31,7 @@ pub const EVERY: TimeDelta = TimeDelta::minutes(10);
 /// How long a timed snapshot is kept.
 pub const KEEP: TimeDelta = TimeDelta::hours(24);
 /// Never pruned below this many, whatever the clock says: a Pi without its
-/// RTC (P1) can boot hours or years out, and a wrong clock must not delete
+/// RTC can boot hours or years out, and a wrong clock must not delete
 /// the last good copies.
 pub const KEEP_AT_LEAST: usize = 6;
 

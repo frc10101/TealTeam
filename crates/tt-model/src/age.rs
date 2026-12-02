@@ -41,7 +41,7 @@ pub fn describe_age(age: TimeDelta) -> String {
     format!("{n} {unit}{plural} ago")
 }
 
-/// A tablet's clock more than this far from the server's is flagged (S12).
+/// A tablet's clock more than this far from the server's is flagged.
 pub const CLOCK_TOLERANCE: TimeDelta = TimeDelta::minutes(1);
 
 /// A tablet's clock against the server's, from `offset_ms` = server time minus
@@ -65,7 +65,7 @@ pub fn describe_offset(offset_ms: i64) -> (String, bool) {
     (format!("clock {amount} {way}"), off > CLOCK_TOLERANCE)
 }
 
-/// How old a synced value is, and whether to warn about it (I12). One
+/// How old a synced value is, and whether to warn about it. One
 /// struct, so every page that shows an upstream number says its age the same
 /// way.
 #[derive(Debug, Clone, PartialEq, Eq)]

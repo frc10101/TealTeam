@@ -1,4 +1,4 @@
-//! Who scouts which robot in which match (L1-L6).
+//! Who scouts which robot in which match.
 //!
 //! A lead scout gives each robot in each match one assignee -- a person or a
 //! tablet -- so that a scout is handed a robot rather than asked to pick one out
@@ -96,13 +96,13 @@ pub struct Pick {
     pub assignee: AssigneeKey,
 }
 
-/// The most matches in a row anyone is handed while somebody else is free
-/// (L13). A qualification match comes round every seven or eight minutes, so
+/// The most matches in a row anyone is handed while somebody else is free.
+/// A qualification match comes round every seven or eight minutes, so
 /// six is the better part of an hour without looking away.
 pub const LONGEST_RUN: usize = 6;
 
 /// How far apart two scouts' loads can drift before the lighter one is
-/// suggested for one of the heavier one's robots (L13). With more scouts than
+/// suggested for one of the heavier one's robots. With more scouts than
 /// robots a fair rota keeps everyone within one match of each other, so three
 /// is a real imbalance, not rounding.
 pub const UNEVEN: usize = 3;
@@ -150,7 +150,7 @@ fn run_through(duties: &[Vec<(i32, AssigneeKey)>], i: usize, key: AssigneeKey) -
 }
 
 /// Hand every open robot in the next `limit` unplayed matches of `schedule`
-/// (all of them when `None`) to someone in `pool` (L2, L13).
+/// (all of them when `None`) to someone in `pool`.
 ///
 /// `schedule` is the whole event in playing order, played matches included:
 /// they are the history the rota is kept fair against. `existing` is what is
@@ -216,7 +216,7 @@ pub fn distribute(
 }
 
 /// Assignee keys that appear on more than one robot in the same match, for a
-/// hand-edited match (L2). A person cannot watch two robots at once.
+/// hand-edited match. A person cannot watch two robots at once.
 pub fn doubled(chosen: &[AssigneeKey]) -> Vec<AssigneeKey> {
     let mut seen = Vec::new();
     let mut doubled = Vec::new();
@@ -232,8 +232,7 @@ pub fn doubled(chosen: &[AssigneeKey]) -> Vec<AssigneeKey> {
     doubled
 }
 
-/// A scout's own assignments at an event, as the scouting page sees them
-/// (L3-L5).
+/// A scout's own assignments at an event, as the scouting page sees them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Agenda {
     /// What to scout now: the first assignment in an unplayed match that the
@@ -245,7 +244,7 @@ pub struct Agenda {
     pub missed: Vec<(String, i32)>,
     /// Every assignment in an unplayed match the scout has not recorded, in
     /// playing order, `next` first. The whole list goes onto the page so a
-    /// scout who loses the network still knows where to look (C8).
+    /// scout who loses the network still knows where to look.
     pub upcoming: Vec<(String, i32)>,
 }
 
@@ -297,7 +296,7 @@ pub fn agenda(
     agenda
 }
 
-// ── Coverage (L6) ───────────────────────────────────────────────────────────
+// ── Coverage ───────────────────────────────────────────────────────────
 
 /// A stored observation, as coverage sees it: which robot, and who recorded
 /// it. Declined observations are not sightings.
@@ -424,7 +423,7 @@ pub fn tallies(
 ///
 /// TBA revises schedules -- a replay, a surrogate, a playoff slot filled in --
 /// and an assignment made against the old one silently points at the wrong
-/// robot. Once assignments pre-fill the scouting form (L4) that is a scout
+/// robot. Once assignments pre-fill the scouting form that is a scout
 /// recording the wrong robot, which is the exact mistake assignments exist to
 /// prevent, so it has to be visible.
 ///
@@ -442,7 +441,7 @@ pub fn stale<'a>(matches: &[MatchRecord], assignments: &'a [Assignment]) -> Vec<
         .collect()
 }
 
-// ── Rotation (L13) ──────────────────────────────────────────────────────────
+// ── Rotation ──────────────────────────────────────────────────────────
 
 /// One robot the lead scout could move to somebody else, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -474,7 +473,7 @@ pub enum Reason {
 }
 
 /// Robots to move so that nobody scouts too long without a break or ends up
-/// with far more of the event than anyone else (L13), instead of the lead
+/// with far more of the event than anyone else, instead of the lead
 /// scout keeping count in their head.
 ///
 /// Only scouts are rotated. A tablet does not tire, and who will be holding

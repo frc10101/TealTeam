@@ -1,4 +1,4 @@
-//! The lead scout's review of observations (L8-L10).
+//! The lead scout's review of observations.
 //!
 //! Every observation arrives pending. A lead scout approves it, or declines it
 //! with a reason the scout is shown. Neither destroys anything: the retired app
@@ -98,7 +98,7 @@ pub struct Answer {
     pub value: String,
     /// A free-text field, so the page can give it room.
     pub is_text: bool,
-    /// Held back from this viewer (U13): `value` is empty, and the page says
+    /// Held back from this viewer: `value` is empty, and the page says
     /// whose notes these are instead.
     pub hidden: bool,
 }
@@ -114,7 +114,7 @@ pub struct AnswerGroup {
 /// then anything the payload holds that the schema does not declare -- from an
 /// older form version -- so nothing a scout recorded is lost.
 ///
-/// With [`Notes::Hidden`], free text is held back (U13). That includes any
+/// With [`Notes::Hidden`], free text is held back. That includes any
 /// undeclared text answer: a field an older form had cannot be told apart from
 /// a notes field, so it is treated as one. Numbers and choices always show.
 pub fn answers(schema: &SeasonSchema, payload: &Payload, notes: Notes) -> Vec<AnswerGroup> {

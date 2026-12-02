@@ -1,4 +1,4 @@
-//! Client record ids (D7).
+//! Client record ids.
 //!
 //! Every row a client can create carries a `client_record_id`, unique across the
 //! whole system, so that a record created twice -- a double-tapped Save, a post

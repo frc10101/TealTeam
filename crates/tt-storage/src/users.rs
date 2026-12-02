@@ -304,7 +304,7 @@ impl SqliteRepo {
             .await
             .map_err(|e| query_err("starting device heartbeat", e))?;
 
-        // A6: a person is online because their page just checked in, not
+        // A person is online because their page just checked in, not
         // because they hold a session that outlives their leaving by a day.
         if let Some(user) = user {
             sqlx::query("UPDATE users SET last_seen_at = ? WHERE id = ?")

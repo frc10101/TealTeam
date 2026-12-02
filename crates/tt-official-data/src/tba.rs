@@ -1,10 +1,10 @@
-//! The Blue Alliance API client (I2).
+//! The Blue Alliance API client.
 //!
 //! Rankings, OPRs, component OPRs, and match results. TBA allows direct browser
 //! requests, which is why the retired plan's "relay server" was unnecessary:
-//! any client with signal can fetch this itself and hand the Pi a bundle (S4).
+//! any client with signal can fetch this itself and hand the Pi a bundle.
 //!
-//! Requests are conditional (I9). TBA tags its responses with an `ETag`; the
+//! Requests are conditional. TBA tags its responses with an `ETag`; the
 //! client keeps the last tagged body per path and sends the tag back as
 //! `If-None-Match`, and an unchanged resource comes back as an empty `304`.
 //! An untagged response is used and simply not kept.
@@ -12,7 +12,7 @@
 //! minutes and most of them have not moved, so on a phone tether this is most
 //! of the data the Pi would otherwise spend.
 //!
-//! The same requests work from a browser (S4). TBA's CORS preflight allows
+//! The same requests work from a browser. TBA's CORS preflight allows
 //! `If-None-Match` and exposes `ETag`, and a request carrying its own
 //! `If-None-Match` skips the browser's HTTP cache, so the 304 reaches this code
 //! rather than being answered from that cache. A browser's cache here lives
@@ -50,11 +50,11 @@ pub struct TbaClient {
     uplink: Uplink,
     /// Shared between clones, like the uplink.
     cache: Arc<Mutex<Cache>>,
-    /// Where new responses go for the upstream log (S1).
+    /// Where new responses go for the upstream log.
     recorder: Option<Recorder>,
 }
 
-/// The last good response per path, for `If-None-Match` (I9).
+/// The last good response per path, for `If-None-Match`.
 ///
 /// In memory only. After a restart the first pass fetches everything in full,
 /// once, unless someone [remembered](TbaClient::remember) what was fetched.
@@ -121,7 +121,7 @@ impl TbaClient {
         })
     }
 
-    /// Send every response with new content to `recorder` (S1).
+    /// Send every response with new content to `recorder`.
     pub fn with_recorder(mut self, recorder: Recorder) -> Self {
         self.recorder = Some(recorder);
         self
@@ -134,7 +134,7 @@ impl TbaClient {
     }
 
     /// The key this client sends. The Pi hands it to a lead scout's device,
-    /// which fetches with its own signal (S7).
+    /// which fetches with its own signal.
     pub fn auth_key(&self) -> &str {
         &self.auth_key
     }
@@ -147,8 +147,8 @@ impl TbaClient {
     /// Read `TBA_AUTH_KEY`. Absent means the whole TBA sync is disabled, which
     /// is a supported configuration rather than an error.
     ///
-    /// `TBA_BASE_URL` points it somewhere else, such as a browser test's stub
-    /// (S7). Unset or blank is TBA.
+    /// `TBA_BASE_URL` points it somewhere else, such as a browser test's stub.
+    /// Unset or blank is TBA.
     pub fn from_env(uplink: Uplink) -> Option<Self> {
         let key = std::env::var("TBA_AUTH_KEY").ok()?;
         let client = Self::new(key.trim(), uplink).ok()?;
@@ -161,7 +161,7 @@ impl TbaClient {
     }
 
     /// Hold `body` as what `path` last returned under `etag`, so the next
-    /// request for it is conditional (S4).
+    /// request for it is conditional.
     ///
     /// For a client starting cold: it seeds the cache from the newest row per
     /// path in its upstream log, and a phone that fetched the schedule
@@ -329,7 +329,7 @@ impl TbaClient {
     }
 
     /// Every event TBA has for `year`: one request, to learn its keys for
-    /// FIRST's codes (I15).
+    /// FIRST's codes.
     pub async fn events(&self, year: i32) -> Result<Vec<TbaEvent>> {
         self.get_or_empty(&format!("/events/{year}")).await
     }

@@ -1,7 +1,7 @@
-//! Scouting observations against SQLite (U4).
+//! Scouting observations against SQLite.
 //!
 //! Only the write path and what the scouting form needs to read. The review
-//! queue (L8-L10) reads this table too, and adds its own queries here.
+//! queue reads this table too, and adds its own queries here.
 
 use crate::{NewObservation, Recorded, RepoError, Result, StoredObservation};
 use chrono::{DateTime, Utc};

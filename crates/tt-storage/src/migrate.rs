@@ -1,4 +1,4 @@
-//! Migration runner (D11).
+//! Migration runner.
 //!
 //! # The bug this is designed against
 //!
@@ -27,7 +27,7 @@ use tracing::{info, warn};
 /// diverging between machines.
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
-/// The newest migration this build carries: the schema it expects (S11).
+/// The newest migration this build carries: the schema it expects.
 ///
 /// This, not `PRAGMA user_version` (which no migration sets), is the number a
 /// client's sync must agree with: rows in the change log are shaped by it.

@@ -70,7 +70,7 @@ impl SqliteRepo {
     /// Connection is **lazy**: this returns successfully even if the file is
     /// unreadable or the disk is missing. That is required behaviour, not
     /// laziness on our part -- the server must boot and serve degraded pages when
-    /// storage is unavailable (REBUILD_SPEC.md 8, F5). Call [`SqliteRepo::health`]
+    /// storage is unavailable (REBUILD_SPEC.md 8). Call [`SqliteRepo::health`]
     /// to find out whether it actually works.
     pub fn connect(url: &str) -> Result<Self> {
         let options = SqliteConnectOptions::from_str(url)
@@ -79,9 +79,9 @@ impl SqliteRepo {
             // WAL: concurrent readers alongside the single writer.
             .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
             // FULL: a commit is on the disk before the scout is told "saved".
-            // Under NORMAL a power cut can roll back the last commits (Q3). It
-            // costs an fsync per commit, which the SSD (P3) takes at about one
-            // commit a minute without noticing (Q3b, LOAD_TEST.md).
+            // Under NORMAL a power cut can roll back the last commits. It
+            // costs an fsync per commit, which the SSD takes at about one
+            // commit a minute without noticing (LOAD_TEST.md).
             .synchronous(sqlx::sqlite::SqliteSynchronous::Full)
             // Enforce the FK constraints the schema declares. SQLite ignores them
             // unless asked -- an easy and expensive thing to forget.
@@ -100,7 +100,7 @@ impl SqliteRepo {
         Ok(Self::new(pool))
     }
 
-    /// The underlying pool, for the migration runner (D11).
+    /// The underlying pool, for the migration runner.
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
     }
@@ -523,8 +523,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_file_database_is_wal_with_full_sync() {
-        // P3. Memory databases cannot be WAL, so this needs a real file. FULL,
-        // not NORMAL, so a power cut cannot undo a confirmed save (Q3b).
+        // Memory databases cannot be WAL, so this needs a real file. FULL,
+        // not NORMAL, so a power cut cannot undo a confirmed save.
         let db = TempDb::new("wal");
         let repo = SqliteRepo::connect(&db.url()).expect("connect");
         let mode: String = sqlx::query_scalar("PRAGMA journal_mode")
@@ -541,7 +541,7 @@ mod tests {
 
     #[tokio::test]
     async fn there_is_one_writer_and_the_next_one_waits() {
-        // P3. The pool's one connection is the single writer: while a
+        // The pool's one connection is the single writer: while a
         // transaction is open, nothing else in the process can write, and a
         // second write waits for it rather than failing with SQLITE_BUSY.
         let db = TempDb::new("writer");
@@ -579,7 +579,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_backup_restores_into_a_fresh_database_with_everything_in_it() {
-        // Q4: the deliberate restore test.
+        // The deliberate restore test.
         let db = TempDb::new("backup");
         let repo = SqliteRepo::connect(&db.url()).expect("connect");
         migrate::apply(repo.pool()).await.expect("migrate");

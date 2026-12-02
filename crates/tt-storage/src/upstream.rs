@@ -1,4 +1,4 @@
-//! The upstream log (S1): FIRST and TBA responses, as received.
+//! The upstream log: FIRST and TBA responses, as received.
 //!
 //! An append skips a body identical to the newest for its path, and prunes the
 //! path to its newest [`UPSTREAM_KEEP_PER_PATH`], in the same transaction.
@@ -156,7 +156,7 @@ impl SqliteRepo {
         Ok(heads)
     }
 
-    /// The venue stream (S2). The log is written by triggers
+    /// The venue stream. The log is written by triggers
     /// (`migrations/0004_changes.sql`); this only reads it.
     pub(crate) async fn changes_since_impl(
         &self,

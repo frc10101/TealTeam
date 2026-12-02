@@ -1,4 +1,4 @@
-//! Scout assignments against SQLite (L1, L2).
+//! Scout assignments against SQLite.
 //!
 //! The grid's read, and the lead scout's writes: set, distribute, clear.
 

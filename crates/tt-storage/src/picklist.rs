@@ -1,4 +1,4 @@
-//! Pick lists (U20, L14).
+//! Pick lists.
 //!
 //! A list is a yrs document (`tt_model::picklist::PickDoc`), stored whole in
 //! `pick_list_docs`, and its rows in `pick_list_entries` are what it reads as.
@@ -51,8 +51,8 @@ async fn load(
         .collect())
 }
 
-/// The list's document. A list stored before L14 has none, and gets one
-/// from its rows, stored at once so it is only ever made once.
+/// The list's document. A list stored before pick lists were shared documents has none,
+/// and gets one from its rows, stored at once so it is only ever made once.
 async fn doc(
     conn: &mut SqliteConnection,
     owning_team: i32,

@@ -1,4 +1,4 @@
-//! Reading a submitted scouting form into a [`Payload`] (U4).
+//! Reading a submitted scouting form into a [`Payload`].
 //!
 //! The form is rendered from the season schema, so this is the other half: an
 //! HTML form post is a flat list of strings, and this turns it back into typed
@@ -6,7 +6,7 @@
 //! can re-render with everything the scout typed still in place.
 //!
 //! It lives here rather than in the server so the same reading runs in a
-//! service worker once submission works offline (C5).
+//! service worker if saving ever works offline again.
 //!
 //! # What an untouched input means
 //!
@@ -53,7 +53,7 @@ impl RawAnswers {
     }
 
     /// A saved payload as the form would post it, to show it in the form
-    /// again (C10b): only `schema`'s fields, a ticked toggle as `on`, and a
+    /// again: only `schema`'s fields, a ticked toggle as `on`, and a
     /// counter left out as blank rather than its minimum, so it stays left
     /// out.
     pub fn from_payload(schema: &SeasonSchema, payload: &Payload) -> Self {
@@ -177,10 +177,10 @@ pub fn read_answers(schema: &SeasonSchema, raw: &RawAnswers) -> Result<Payload, 
 }
 
 /// Answers that came by another road than the form's own post -- a tablet's
-/// unsent form, carried by QR (S13) -- typed as far as they go, for the
-/// push's rules to judge. On `schema`, the form it was typed into, a field
+/// unsent form, carried by the removed QR handoff -- typed as far as they go,
+/// for the push's rules to judge. On `schema`, the form it was typed into, a field
 /// reads as the form reads it, and one that does not read is kept as its
-/// text, so a refusal shows a lead what to correct (C10b). With no schema
+/// text, so a refusal shows a lead what to correct. With no schema
 /// (another version of the form), and for a name the schema does not have,
 /// the answer is guessed: `on` a ticked box, a whole number a count, the
 /// rest text.

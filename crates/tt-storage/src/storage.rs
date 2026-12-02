@@ -1,4 +1,4 @@
-//! Where the database actually lives (P3).
+//! Where the database actually lives.
 //!
 //! An SD card wears out under a database's small, constant writes, and the
 //! time it fails is mid-event: the Pi's database belongs on an NVMe or USB SSD

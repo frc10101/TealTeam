@@ -1,4 +1,4 @@
-//! FIRST Events API client (I1).
+//! FIRST Events API client.
 //!
 //! The authoritative source for which events exist and who is attending them.
 //! HTTP basic auth with a username and token from
@@ -34,7 +34,7 @@ pub struct FirstClient {
     token: String,
     season: i32,
     uplink: Uplink,
-    /// Where new responses go for the upstream log (S1).
+    /// Where new responses go for the upstream log.
     recorder: Option<Recorder>,
 }
 
@@ -66,7 +66,7 @@ impl FirstClient {
         })
     }
 
-    /// Send every response to `recorder` (S1). FIRST sends no ETags, so the
+    /// Send every response to `recorder`. FIRST sends no ETags, so the
     /// log itself drops a body that has not changed.
     pub fn with_recorder(mut self, recorder: Recorder) -> Self {
         self.recorder = Some(recorder);
@@ -250,7 +250,7 @@ impl FirstClient {
         }
     }
 
-    /// An event's match schedule (G4), qualifications then playoffs: one
+    /// An event's match schedule, qualifications then playoffs: one
     /// request each, because FIRST wants a level when no team is named.
     /// `season` is the event's, which a bulk load of last year need not share
     /// with the client.

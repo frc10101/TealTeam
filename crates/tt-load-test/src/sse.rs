@@ -1,4 +1,4 @@
-//! One scout's live stream (S8), held for the whole run.
+//! One scout's live stream, held for the whole run.
 //!
 //! A scouting page opens `/api/sync/stream` and a new page opens another, so
 //! the stream is closed and reopened on every save, resuming from
