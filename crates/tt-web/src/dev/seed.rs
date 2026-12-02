@@ -1,4 +1,4 @@
-//! The fake event and the people at it (DEV1).
+//! The fake event and the people at it.
 //!
 //! Everything goes through the `Repo` and the `SqliteRepo` methods the app
 //! itself calls, never raw SQL, so the rows are the ones the app would have

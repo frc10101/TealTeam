@@ -194,8 +194,8 @@ pub async fn bulk_load() -> anyhow::Result<()> {
     loaded
 }
 
-/// Say where the database file is, once, and loudly if it is on the SD card
-///. `connect` reports a URL that does not parse in its own words.
+/// Say where the database file is, once, and loudly if it is on the SD card.
+/// `connect` reports a URL that does not parse in its own words.
 fn log_storage(url: &str) {
     match tt_storage::storage::locate(url) {
         Some(at) if at.on_sd_card() => warn!(

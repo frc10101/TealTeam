@@ -1,4 +1,4 @@
-//! The dev environment's checks (DEV1): the real router, driven as every
+//! The dev environment's checks: the real router, driven as every
 //! seeded user, held to the rules the code and the docs state.
 //!
 //! Every check is a [`Check`] with PASS or FAIL, who it ran as, and what it
@@ -604,7 +604,8 @@ impl<'a> Harness<'a> {
         }
     }
 
-    /// The notes rule and the rest of what the docs say a viewer may read.
+    /// The notes-privacy rule (a team reads only its own notes) and the rest
+    /// of what the docs say a viewer may read.
     async fn sharing(&self) {
         let ours = format!("N{OUR_TEAM}-");
         let theirs = format!("N{OTHER_TEAM}-");

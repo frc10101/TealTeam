@@ -1,4 +1,4 @@
-//! The dev environment: `cargo run -- dev` (DEV1).
+//! The dev environment: `cargo run -- dev`.
 //!
 //! A server on a throwaway database in `./dev-data/`, full of fake but
 //! realistic data, so a person can click around as any role. Before it

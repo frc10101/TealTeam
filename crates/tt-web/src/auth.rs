@@ -128,8 +128,8 @@ pub struct LeadScout(pub User);
 pub struct Coach(pub User);
 /// A user who may read and change the pick list: a lead scout or a coach.
 pub struct Strategist(pub User);
-/// A user who may see the database viewer and anything else unrestricted
-///. The retired viewer had no check at all.
+/// A user who may see the database viewer and anything else unrestricted.
+/// The retired viewer had no check at all.
 pub struct Admin(pub User);
 
 /// What a failed guard does.

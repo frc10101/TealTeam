@@ -2,9 +2,9 @@
 //!
 //! Every note the viewer's team wrote on approved observations at the selected
 //! event, newest first or in match order, each with when it was recorded on
-//! the event's clock. Which notes are readable is the notes-privacy rule and nothing else;
-//! the filters only narrow that. Everything is in the URL, so a narrowed view
-//! can be bookmarked or linked to, as the team profile does.
+//! the event's clock. Which notes are readable is the notes-privacy rule and
+//! nothing else; the filters only narrow that. Everything is in the URL, so a
+//! narrowed view can be bookmarked or linked to, as the team profile does.
 
 use std::collections::HashMap;
 
