@@ -18,9 +18,9 @@ every planner, coder, reviewer and git agent.
 - Queue file: `docs/QUEUE.md` (committed; the git agent marks chunks merged)
 
 ## Gate
-Run every gate with a shared build folder, so worktrees reuse compiled
-dependencies instead of building from scratch:
-`export CARGO_TARGET_DIR=/c/Users/Willi/Dev/Robotics/CriticalHit/TealTeam/target`
+Each worktree builds in its OWN `target/` folder. Never set `CARGO_TARGET_DIR`
+to a shared folder: cargo then runs test programs another worktree built, so a
+gate can test the wrong code (found in A0 review). Slower first build, correct results.
 - Fast (coder, before every commit):
   `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
 - Full (reviewer in the worktree; git agent on main after merge): `./check.sh`
@@ -67,7 +67,7 @@ dependencies instead of building from scratch:
 
 ## Limits
 - Review round cap: 3 (the next verdict after that is ESCALATE)
-- Max coders in flight: 2, and at most one per lane (shared build folder)
+- Max coders in flight: 2, and at most one per lane
 
 ## Lanes (chunks in the same lane touch the same files: one coder at a time)
 - `storage`: `crates/tt-storage/src/backup.rs`
