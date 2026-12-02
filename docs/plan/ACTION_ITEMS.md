@@ -46,8 +46,6 @@ say what was done in the commit message.*
 
 From the end of [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md)'s Results:
 
-- Some code comments cite removed features by their old IDs (S8, S11, D7
-  and so on), or point at documents that have moved.
 - `graph.mjs` and `update-banner.mjs` are run by hand and are written against
   the 2026 form.
 - `static/js/draft.js` still saves and restores `tried`, which nothing reads since the QR handoff was removed. Harmless; delete it next time draft.js changes.
