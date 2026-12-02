@@ -268,6 +268,9 @@ body.has-tabs { padding-bottom: calc(var(--tap-match) + env(safe-area-inset-bott
   /* Icons beside the section names. */
   body.has-tabs .nav-links .nav-icon { display: block; }
   body.has-tabs .nav-links a { gap: 0.625rem; }
+  /* Help and the account get theirs too, a little tighter so they share a row. */
+  body.has-tabs .nav-account > a .nav-icon { display: block; }
+  body.has-tabs .nav-account > a { gap: 0.375rem; padding: 0 0.5rem; }
   /* The icons-only button, in the brand's row. Shown only when
      static/js/sidebar.js has run, so it is never a dead button. */
   body.has-tabs .nav-inner { position: relative; }
@@ -289,7 +292,7 @@ body.has-tabs { padding-bottom: calc(var(--tap-match) + env(safe-area-inset-bott
   /* Icons only: a narrow strip, and the page moves over to match. Each
      name stays in the page for screen readers, and shows on hover. */
   html[data-sidebar="icons"] body.has-tabs { padding-left: var(--sidebar-icons); }
-  html[data-sidebar="icons"] body.has-tabs .nav { width: var(--sidebar-icons); }
+  html[data-sidebar="icons"] body.has-tabs .nav { width: var(--sidebar-icons); overflow-x: hidden; }
   html[data-sidebar="icons"] body.has-tabs .nav-inner { padding: 0.75rem 0.375rem; gap: 0.25rem; }
   html[data-sidebar="icons"] body.has-tabs .nav-label {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
@@ -297,7 +300,7 @@ body.has-tabs { padding-bottom: calc(var(--tap-match) + env(safe-area-inset-bott
   }
   html[data-sidebar="icons"] body.has-tabs .nav-icon { display: block; }
   html[data-sidebar="icons"] body.has-tabs .brand { justify-content: center; }
-  html[data-sidebar="icons"] body.has-tabs .sidebar-toggle { position: static; width: 100%; }
+  html[data-sidebar="icons"] body.has-tabs .sidebar-toggle { position: static; width: 100%; min-width: 0; }
   html[data-sidebar="icons"] body.has-tabs .sidebar-toggle .nav-icon { transform: rotate(180deg); }
   html[data-sidebar="icons"] body.has-tabs .nav-links a,
   html[data-sidebar="icons"] body.has-tabs .nav-account > a,
