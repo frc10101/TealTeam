@@ -26,10 +26,7 @@ say what was done in the commit message.*
 3. **Finalise the 2026 season form with the lead scout.**
    `crates/tt-model/seasons/season.json` is still a generic placeholder (auto
    and teleop counts, an endgame choice). Fit it to the game's real scoring
-   and get the lead scout's approval. While there: the `no_show` field says
-   "Tick this and skip the rest", but `starting_position` is required, so a
-   no-show still needs a position. Either drop `required` from
-   `starting_position` or change the hint. How:
+   and get the lead scout's approval. How:
    [../guides/NEW_SEASON.md](../guides/NEW_SEASON.md).
 4. **Decide where the off-site backup copy goes**: whose laptop or stick
    gets a copy after each event, and who checks it happened. The server's
