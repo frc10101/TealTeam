@@ -1,6 +1,6 @@
-// The pick list, redrawn when someone else changes it (L14).
+// The pick list, redrawn when someone else changes it.
 //
-// Every change to the list goes out on the live stream (S8) as a
+// Every change to the list goes out on the live stream as a
 // pick_list_entry change, to the owning team only. A moment after the last
 // one, the page is fetched once and the list, the teams not on it, and the
 // add box's suggestions are swapped in. The lead's own changes are posted the

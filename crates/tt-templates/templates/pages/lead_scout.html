@@ -19,7 +19,7 @@
 {% if let Some(queue) = queue %}
   <section class="card" id="review">
     <div class="card-header"><h2>Waiting for review</h2></div>
-    {# Live (L8): scouts keep submitting while the lead reads. Oldest first,
+    {# Live: scouts keep submitting while the lead reads. Oldest first,
        so the top of the list is always the next one to look at. #}
     <div class="card-body" id="review-queue" data-live="{{ queue.live_href }}" data-live-every="30">
       {% if queue.unavailable %}
@@ -62,7 +62,7 @@
       </div>
     {% endif %}
 
-    {# Live (U8): the background sync goes on after "Sync now" returns, so this
+    {# Live: the background sync goes on after "Sync now" returns, so this
        re-reads itself from the lead-scout page every 30 seconds. The URL is
        this page's, not the address bar's, which after a press is the POST. #}
     <dl class="detail" id="upstream-status" data-live="/lead-scout{{ nav.event.query() }}" data-live-every="30">

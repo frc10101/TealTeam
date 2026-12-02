@@ -1,4 +1,4 @@
-//! The team profile (U11): one view model for everything known about a team at
+//! The team profile: one view model for everything known about a team at
 //! an event -- what the upstream feeds say, what scouts recorded, and its
 //! matches.
 //!
@@ -93,22 +93,22 @@ pub struct TeamAtEvent {
     pub stale: bool,
     /// Approved observations the summaries are drawn from.
     pub observed: usize,
-    /// When the newest of them was recorded: `"12 minutes ago"` (U14).
+    /// When the newest of them was recorded: `"12 minutes ago"`.
     pub latest_scouted: String,
     /// Observations still waiting for review, not counted.
     pub waiting: usize,
     pub sections: Vec<SummarySection>,
     /// The notes the viewer's team wrote on these observations, and only
-    /// those (U13).
+    /// those.
     pub notes: Vec<NoteLine>,
     /// Whose notes are shown: the viewer's team. `None` when the viewer has
     /// no team, and so reads none.
     pub notes_team: Option<i32>,
-    /// The notes view narrowed to this team (U22).
+    /// The notes view narrowed to this team.
     pub notes_href: String,
-    /// The graph view showing this team (U21).
+    /// The graph view showing this team.
     pub graph_href: String,
-    /// This team beside the best scouted here (DR1).
+    /// This team beside the best scouted here.
     pub compare_href: String,
     pub matches: Vec<TeamMatchLine>,
 }
@@ -233,13 +233,13 @@ pub struct SummarySection {
 pub struct SummaryLine {
     pub label: String,
     /// `"Center 2 · Left 1"`, `"avg 6.0 · best 9"`, `"1 of 2"`, or `"—"`;
-    /// with `"· 2 answered"` when fewer than all `observed` answered it (U14).
+    /// with `"· 2 answered"` when fewer than all `observed` answered it.
     pub text: String,
 }
 
-/// The U12 summaries, in words. `observed` is how many observations they
+/// The summaries, in words. `observed` is how many observations they
 /// were drawn from: a field fewer of them answered says how many did, so an
-/// average of two is never read as an average of ten (U14).
+/// average of two is never read as an average of ten.
 pub fn summary_sections(sections: &[SectionSummary], observed: usize) -> Vec<SummarySection> {
     sections
         .iter()

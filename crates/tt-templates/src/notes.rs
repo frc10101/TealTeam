@@ -1,4 +1,4 @@
-//! The notes view (U22): every note the viewer's team may read at the selected
+//! The notes view: every note the viewer's team may read at the selected
 //! event, each with when it was recorded, narrowed by team, scout, and words.
 
 use askama::Template;

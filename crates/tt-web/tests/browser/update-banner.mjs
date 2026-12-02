@@ -1,4 +1,4 @@
-// The update banner (S11), end to end in a real Chromium over the DevTools
+// The update banner, end to end in a real Chromium over the DevTools
 // protocol. Not part of ./check.sh: it needs Chromium and Node 20+.
 //
 //   Three builds in one folder, plus a database with an event and matches:

@@ -1,11 +1,11 @@
 {#
-  The lead scout's assignment grid (L1): matches down, the six driver stations
+  The lead scout's assignment grid: matches down, the six driver stations
   across. A table on anything wide; under 48rem each match becomes a card of
   red over blue, like the scouting page's robot picker.
 
-  Every change (L2) is a plain form post answered with a 303 back here, so the
+  Every change is a plain form post answered with a 303 back here, so the
   page works without JavaScript and a reload never posts twice. With it,
-  grid-live.js (S9) swaps only the cells a change touched: the lead's own
+  grid-live.js swaps only the cells a change touched: the lead's own
   saves, and anyone else's, pushed over the live stream. Tapping a
   match opens its editor: ?edit=<match key>, in the URL like everything else.
 
@@ -71,7 +71,7 @@
     {% if !unavailable.is_empty() %}
       <p>{{ unavailable }}</p>
     {% else if let Some(grid) = grid %}
-      {# Live (L6): submissions land while the lead watches, so coverage and
+      {# Live: submissions land while the lead watches, so coverage and
          both grids re-read themselves from this page every 30 seconds. #}
       <div class="stack" id="coverage" data-live="{{ live_href }}" data-live-every="30">
         {% if grid.assignable == 0 %}
@@ -104,7 +104,7 @@
             </table>
           </div>
         {% endif %}
-        {# Rotation (L13): who has been on too long, or has far more of the
+        {# Rotation: who has been on too long, or has far more of the
            event than somebody free. Each button posts the one robot to the
            match save, which grid-live.js does in place. #}
         {% if !rotation.is_empty() %}
@@ -142,8 +142,8 @@
       <h2>Assign {{ editor.label }}{% if editor.played %} <span class="badge badge-gray">played</span>{% endif %}</h2>
     </div>
     <div class="card-body">
-      {# data-inplace: with JavaScript, saving updates the grid where it is
-         (S9); without, the usual 303 back to this page. #}
+      {# data-inplace: with JavaScript, saving updates the grid where it is;
+         without, the usual 303 back to this page. #}
       <form method="post" action="/api/assignments/match{{ nav.event.query() }}" class="stack" data-inplace>
         <input type="hidden" name="match" value="{{ editor.match_key }}">
         <div class="editor-slots">
@@ -267,7 +267,8 @@
                 <button class="btn btn-secondary" type="submit">Rename</button>
               </div>
             </form>
-            {# T1: a lost tablet, or a scout's handoff codes photographed. #}
+            {# Sign out everywhere: for a lost tablet, or a password someone else
+               has seen. #}
             {% if device.last_user_id != 0 %}
               <form method="post" action="/api/users/{{ device.last_user_id }}/sign-out{{ nav.event.query() }}" class="device-sign-out">
                 <button class="btn btn-secondary btn-sm" type="submit">Sign {{ device.last_user }} out everywhere</button>

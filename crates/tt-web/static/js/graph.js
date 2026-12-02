@@ -1,4 +1,4 @@
-// The graph view (U21): draws the chosen teams and metrics with uPlot, and
+// The graph view: draws the chosen teams and metrics with uPlot, and
 // redraws the moment a chip is tapped, with no reload.
 //
 // The page holds every team on offer in #graph's data-graph, so a tap only

@@ -96,15 +96,15 @@ pub struct Nav {
     pub event: EventSwitcher,
     /// The connection chip in the header.
     pub link: LinkChips,
-    /// The offline shell (C1), which cannot know who is looking: no account
+    /// The offline shell, which cannot know who is looking: no account
     /// links at all, rather than a "Sign in" to someone who is signed in.
     pub offline_shell: bool,
-    /// What this page was built by (S11), for `static/js/link.js` to compare
+    /// What this page was built by, for `static/js/link.js` to compare
     /// with `/health`. Empty build: not stamped, nothing compared.
     pub version: PageVersion,
 }
 
-/// The versions a page was rendered under (S11).
+/// The versions a page was rendered under.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PageVersion {
     /// `BUILD_VERSION`: the binary's static files, templates, and worker.
@@ -144,7 +144,7 @@ impl Nav {
     }
 }
 
-/// The connection chip (I11): this device's link to the server.
+/// The connection chip: this device's link to the server.
 ///
 /// Every state `static/js/link.js` may switch to is rendered, one shown and the
 /// rest hidden, so the words stay in `tt_model::link` and the script only picks
@@ -163,7 +163,7 @@ pub struct LinkChip {
     pub class: &'static str,
     pub shown: bool,
     /// The label and meaning have `tt_model::link::COUNT` where the script
-    /// puts a number (C13's held entries).
+    /// puts a number (held entries).
     pub counted: bool,
 }
 
@@ -174,7 +174,7 @@ impl Default for LinkChips {
 }
 
 impl LinkChips {
-    /// What the page's outbox holds (C13) is the device's to count, so the
+    /// What the page's outbox holds is the device's to count, so the
     /// held state is rendered with a blank for `link.js` to fill.
     pub fn new() -> Self {
         let shown = Link::classify(true, false, 0);
@@ -202,7 +202,7 @@ impl LinkChips {
     }
 }
 
-/// The event switcher in the header (U2).
+/// The event switcher in the header.
 ///
 /// The selected event lives in the URL (`?event=2026mabil`), not on the
 /// session: a page is bookmarkable, two tabs can show two events, and nothing
@@ -256,7 +256,7 @@ impl EventSwitcher {
     }
 }
 
-/// What the home page says about the selected event (U3).
+/// What the home page says about the selected event.
 #[derive(Debug, Clone, Default)]
 pub struct EventPanel {
     pub summary: Option<EventSummary>,
@@ -360,7 +360,7 @@ pub struct SignUpPage {
     pub first_account: bool,
 }
 
-/// `GET /help` (U5): how to scout, and what the chip and the notices mean.
+/// `GET /help`: how to scout, and what the chip and the notices mean.
 /// Public, so a scout who cannot sign in can still read it.
 #[derive(Template)]
 #[template(path = "pages/help.html")]
@@ -369,7 +369,7 @@ pub struct HelpPage {
     pub nav: Nav,
 }
 
-/// The offline shell (C1): what the service worker shows when a page cannot
+/// The offline shell: what the service worker shows when a page cannot
 /// be fetched. Cached once per build for every device, so it is built from
 /// nothing about the viewer: an anonymous nav, and storage taken as working.
 #[derive(Template)]
@@ -391,7 +391,7 @@ impl Default for OfflinePage {
     }
 }
 
-/// Which dead end a browser reached (U10). Picks the wording on the error page;
+/// Which dead end a browser reached. Picks the wording on the error page;
 /// the status code itself stays whatever the server said.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -455,8 +455,8 @@ impl ErrorPage {
     }
 }
 
-/// The lead-scout panel. For now it carries the upstream card and the manual
-/// sync (I13); the queue, rankings, and assignments arrive with L1-L12.
+/// The lead-scout panel: the review queue, links to the lead scout's pages,
+/// the upstream card and the manual sync.
 #[derive(Template)]
 #[template(path = "pages/lead_scout.html")]
 pub struct LeadScoutPage {
@@ -467,13 +467,13 @@ pub struct LeadScoutPage {
     /// What is stored for the selected event, so a sync can be watched landing.
     /// `None` with no event, or when storage could not say.
     pub stored: Option<StoredCounts>,
-    /// The review queue (L8). `None` with no event selected.
+    /// The review queue. `None` with no event selected.
     pub queue: Option<ReviewQueue>,
     /// What the review that led here did.
     pub reviewed: String,
 }
 
-// ── Rankings (L11) and weights (L12) ────────────────────────────────────────
+// ── Rankings and weights ────────────────────────────────────────
 
 /// Teams at an event, by official rank or by what scouts recorded.
 #[derive(Template)]
@@ -492,10 +492,9 @@ pub struct RankingsPage {
     pub pending: usize,
     /// Point values the lead scout has changed from the schema.
     pub weights_changed: usize,
-    /// When the newest counted observation was recorded; empty with none (U14).
+    /// When the newest counted observation was recorded; empty with none.
     pub latest_scouted: String,
-    /// When the ranks were last synced or typed in; empty when there are none
-    /// (I12).
+    /// When the ranks were last synced or typed in; empty when there are none.
     pub ranks_updated: String,
     /// Old enough, while the event runs, that the ranks may have moved.
     pub ranks_stale: bool,
@@ -528,7 +527,7 @@ pub struct RankingView {
 /// Fewer observations than this and a score is marked as thin.
 pub const THIN_BELOW: usize = 3;
 
-/// Typing the rankings in off the audience display (I14).
+/// Typing the rankings in off the audience display.
 #[derive(Template)]
 #[template(path = "pages/rankings_entry.html")]
 pub struct RankingsEntryPage {
@@ -552,7 +551,7 @@ pub struct RankingsEntryPage {
     pub back_href: String,
 }
 
-/// The point values behind the scouting score (L12).
+/// The point values behind the scouting score.
 #[derive(Template)]
 #[template(path = "pages/weights.html")]
 pub struct WeightsPage {
@@ -588,7 +587,7 @@ pub struct WeightInput {
     pub error: String,
 }
 
-// ── Review (L8-L10) ─────────────────────────────────────────────────────────
+// ── Review ─────────────────────────────────────────────────────────
 
 /// Observations waiting for the lead scout, oldest first.
 #[derive(Debug, Clone, Default)]
@@ -632,7 +631,7 @@ pub struct ReviewPage {
     /// waiting by Kim, ..."` after an undo. Empty while never reviewed.
     pub verdict: String,
     pub answers: Vec<tt_model::review::AnswerGroup>,
-    /// Said in place of notes held back from this viewer (U13): whose they
+    /// Said in place of notes held back from this viewer: whose they
     /// are, e.g. "Only scouts on team 10101 can read these notes."
     pub hidden_notes: String,
     pub missing_notes: bool,
@@ -640,7 +639,7 @@ pub struct ReviewPage {
     pub other_version: String,
     pub pending: bool,
     /// The verdict on the previous observation, when "and see the next" led
-    /// here, or that this one was just put back to waiting (G3).
+    /// here, or that this one was just put back to waiting.
     pub notice: String,
     pub errors: Vec<String>,
     /// A decline reason coming back after a refused decline.
@@ -693,7 +692,7 @@ pub struct MySubmission {
     pub answers: Vec<tt_model::review::AnswerGroup>,
 }
 
-/// A scout's record that the lead scout declined, and how to answer it (L10).
+/// A scout's record that the lead scout declined, and how to answer it.
 #[derive(Debug, Clone)]
 pub struct DeclinedNotice {
     /// `"team 254 in Q2"`.
@@ -865,7 +864,7 @@ mod tests {
         assert!(html.contains("Storage unavailable"));
     }
 
-    // ── Event switcher and summary (U2, U3) ─────────────────────────────────
+    // ── Event switcher and summary ─────────────────────────────────
 
     fn event(key: &str, name: &str) -> Event {
         Event {
@@ -1131,7 +1130,7 @@ mod tests {
         assert!(html.contains("Password changed"));
     }
 
-    // ── Error pages (U10) ───────────────────────────────────────────────────
+    // ── Error pages ───────────────────────────────────────────────────
 
     #[test]
     fn the_status_picks_the_wording_on_an_error_page() {

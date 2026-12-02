@@ -1,5 +1,5 @@
 {#
-  The scouting page (U4). Three steps, all in the URL so any of them can be
+  The scouting page. Three steps, all in the URL so any of them can be
   bookmarked or reloaded: the match (?match=), the robot (&team=), then the
   form, which is drawn from the season schema -- nothing here names a 2026
   field, so next season needs a new seasons/*.json and no template change.
@@ -7,14 +7,14 @@
   Works without JavaScript: the match select has a Go button, and counters are
   plain number inputs until counter.js adds their − and + buttons.
 
-  With an assignment (L3-L5) the first two steps are skipped: the page opens on
+  With an assignment the first two steps are skipped: the page opens on
   "You are scouting 1678", and choosing another robot is a deliberate tap.
 #}
 {% extends "layout.html" %}
 
 {% block content %}
-{# S9: assignment-watch.js fills this in when the lead changes one of this
-   scout's robots. #}
+{# Live changes: assignment-watch.js fills this in when the lead changes one
+   of this scout's robots. #}
 {% if !watch.is_empty() %}<div id="assignment-watch" data-watch="{{ watch }}" hidden></div>{% endif %}
 {% if !saved.is_empty() %}
   <div class="alert alert-success" role="status"{% if !saved_draft.is_empty() %} data-draft-clear="{{ saved_draft }}"{% endif %}>
@@ -29,8 +29,8 @@
   <p class="alert alert-info" role="status">Your next assignment: <a href="{{ next.href }}">{{ next.label }}</a></p>
 {% endif %}
 {% for error in errors %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endfor %}
-{# C13: outbox.js says here what it holds, what it sent, and what the server
-   refused. #}
+{# Held forms: outbox.js says here what it holds, what it sent, and what the
+   server refused. #}
 <div id="outbox" class="stack" aria-live="polite" hidden></div>
 <p class="hint"><a href="/submission/mine{{ nav.event.query() }}">My submissions</a>: what you have recorded so far.</p>
 {% for d in declined %}
@@ -104,7 +104,7 @@
       </div>
 
       {% if let Some(keypad) = keypad %}
-        {# The escape hatch (L3): for a robot that is not in this match, or when
+        {# The escape hatch: for a robot that is not in this match, or when
            the number is quicker than the schedule. Opens that team's next match. #}
         <form method="get" class="keypad">
           <input type="hidden" name="event" value="{{ keypad.event_key }}">
@@ -124,7 +124,7 @@
 {% endif %}
 
 {% if let Some(form) = form %}
-  {# data-draft: where draft.js keeps unsaved answers (C3). data-draft-posted:
+  {# data-draft: where draft.js keeps unsaved answers. data-draft-posted:
      these are the answers just posted, newer than any draft. #}
   <form method="post" action="/api/submission{{ nav.event.query() }}" class="scout-form stack" id="scout-form"
         data-draft="{{ form.draft_key }}"{% if form.has_errors %} data-draft-posted{% endif %}>
@@ -176,8 +176,8 @@
   </section>
 {% endif %}
 
-{# C8: every robot still to come, so a scout whose network drops still knows
-   where to look. static/js/agenda.js keeps data-agenda on the device and
+{# The scout's own list: every robot still to come, so a scout whose network
+   drops still knows where to look. static/js/agenda.js keeps data-agenda on the device and
    draws the same rows on the offline page. #}
 {% if !upcoming.is_empty() %}
   <section class="card" id="my-assignments">

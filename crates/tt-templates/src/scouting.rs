@@ -1,4 +1,4 @@
-//! The scouting page (U4): pick a match, pick a robot, fill in the form
+//! The scouting page: pick a match, pick a robot, fill in the form
 //! drawn from the season file.
 
 use askama::Template;
@@ -19,16 +19,16 @@ pub struct SubmissionPage {
     pub picker: Option<MatchPicker>,
     /// Confirmation of the save that led here.
     pub saved: String,
-    /// The [`draft_key`] of that save, for `draft.js` to throw away (C3).
+    /// The [`draft_key`] of that save, for `draft.js` to throw away.
     pub saved_draft: String,
     /// What `assignment-watch.js` needs to tell a scout their assignment
-    /// changed (S9), as JSON; empty when there is nothing to watch.
+    /// changed, as JSON; empty when there is nothing to watch.
     pub watch: String,
     pub errors: Vec<String>,
     /// Something to know that is not a failure.
     pub notice: String,
     pub form: Option<ScoutForm>,
-    /// Following an assignment (L5): the robot is already chosen, and this
+    /// Following an assignment: the robot is already chosen, and this
     /// card stands in for the picker. Leaving it is a deliberate tap.
     pub assigned: Option<AssignedCard>,
     /// The scout chose a robot other than the one assigned to them in this
@@ -38,15 +38,15 @@ pub struct SubmissionPage {
     pub next_duty: Option<MatchLink>,
     /// Assigned robots in played matches the scout has not recorded.
     pub missed: Vec<MatchLink>,
-    /// Every robot the scout is assigned in a match still to come (C8), so
+    /// Every robot the scout is assigned in a match still to come, so
     /// the list is on the page when the network is not.
     pub upcoming: Vec<DutyRow>,
     /// The same list and the missed ones, as JSON, for `agenda.js` to keep on
     /// the device and show on the offline page. Empty with no event to scout.
     pub agenda: String,
-    /// The escape hatch (L3): type a team number instead of finding it.
+    /// The escape hatch: type a team number instead of finding it.
     pub keypad: Option<Keypad>,
-    /// Records of this scout's the lead scout declined, not yet redone (L10).
+    /// Records of this scout's the lead scout declined, not yet redone.
     pub declined: Vec<DeclinedNotice>,
 }
 
@@ -61,7 +61,7 @@ pub struct AssignedCard {
     pub choose_href: String,
 }
 
-/// One robot on a scout's list (C8): "Q14 · Red 2 · 1678 · 1:30 PM CDT".
+/// One robot on a scout's list: "Q14 · Red 2 · 1678 · 1:30 PM CDT".
 #[derive(Debug, Clone)]
 pub struct DutyRow {
     /// `"Q14"`.
@@ -89,7 +89,7 @@ pub struct Keypad {
 ///
 /// A robot is picked from the six in the match, never from the event's list of
 /// fifty: the wrong-robot entries the retired app suffered came from exactly
-/// that list. Assignments (L3-L5) will preselect a robot here rather than
+/// that list. Assignments will preselect a robot here rather than
 /// replace the picker.
 #[derive(Debug, Clone)]
 pub struct MatchPicker {
@@ -225,7 +225,7 @@ impl MatchPicker {
 pub struct ScoutForm {
     pub match_key: String,
     pub team_number: i32,
-    /// Idempotency key for the save (D7). Kept across a failed save, so a
+    /// Idempotency key for the save. Kept across a failed save, so a
     /// retry cannot store the observation twice.
     pub record_id: String,
     /// `"Q14 · Team 254 · Red 2"`.
@@ -239,12 +239,12 @@ pub struct ScoutForm {
     pub has_errors: bool,
     /// The scout has no team, so their notes will be readable by nobody.
     pub notes_unshared: bool,
-    /// Where `draft.js` keeps unsaved answers (C3): [`draft_key`].
+    /// Where `draft.js` keeps unsaved answers: [`draft_key`].
     pub draft_key: String,
 }
 
 /// The browser storage key for one scout's unsaved answers on one robot in
-/// one match, on one version of the form (C3). Everything that makes a form a
+/// one match, on one version of the form. Everything that makes a form a
 /// different form is in it, so a draft can only come back into its own.
 pub fn draft_key(
     user_id: i64,
@@ -315,8 +315,8 @@ pub enum FormInput {
         max_len: usize,
         value: String,
     },
-    /// Notes this viewer may not read (U13), named but not shown, and kept
-    /// as written when the form is saved (C10b).
+    /// Notes this viewer may not read, named but not shown, and kept
+    /// as written when the form is saved.
     Withheld {
         message: String,
     },

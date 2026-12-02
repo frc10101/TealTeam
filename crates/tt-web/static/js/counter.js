@@ -1,4 +1,4 @@
-// Counter buttons on the scouting form (U4).
+// Counter buttons on the scouting form.
 //
 // Every counter is a plain number input that works without this script. This
 // adds the large − and + buttons either side of it, which the template renders
@@ -19,7 +19,7 @@
         if (isNaN(current)) current = min;
         var next = current + Number(button.dataset.step);
         input.value = String(Math.min(max, Math.max(min, next)));
-        // Let anything watching the form (C3's draft saving) see the change.
+        // Let anything watching the form (draft saving) see the change.
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });

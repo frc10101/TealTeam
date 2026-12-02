@@ -1,4 +1,4 @@
-// The assignment grid, kept current one cell at a time (S9, REBUILD_SPEC.md
+// The assignment grid, kept current one cell at a time (REBUILD_SPEC.md
 // 12.8).
 //
 // Two things used to re-render the whole grid: the lead's own Save, and the
@@ -8,7 +8,7 @@
 //     to is read, and only the editor, the notice, and the saved match's cells
 //     are swapped in. Anything but a redirect -- a refused save and its
 //     reasons -- is posted again the ordinary way, so the page shows it.
-//   - An assignment change on the live stream (S8) marks its cell. A moment
+//   - An assignment change on the live stream marks its cell. A moment
 //     later one fetch of the grid refreshes just the marked cells.
 //
 // The cells are the page's own markup, found by id (`match_key:team`, which is

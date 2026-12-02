@@ -1,4 +1,4 @@
-//! The drive coach panel (U18): the coach's team's matches, from the local
+//! The drive coach panel: the coach's team's matches, from the local
 //! schedule, with who is on each side and how strong they look.
 
 use askama::Template;
@@ -25,9 +25,9 @@ pub struct DriveCoachPage {
     /// This page, which the schedule refreshes itself from.
     pub live_href: String,
     /// When OPR and DPR were last synced: `"12 minutes ago"`; empty when
-    /// none have been (U14).
+    /// none have been.
     pub stats_synced: String,
-    /// Old enough, while the event runs, that they may have moved (I12).
+    /// Old enough, while the event runs, that they may have moved.
     pub stats_stale: bool,
 }
 

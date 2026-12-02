@@ -25,9 +25,9 @@
   var TIMEOUT_MS = 5000;
 
   // The page itself just came from the server -- unless it is the offline
-  // shell (C1), which the service worker served from its cache because the
-  // server did not answer, or a page the worker made from the device's copy
-  // (C5). Those check at once, and reload the moment the server is back, so
+  // shell, which the service worker served from its cache because the
+  // server did not answer, or a page the worker made from the device's copy.
+  // Those check at once, and reload the moment the server is back, so
   // the scout gets the server's page. At /offline itself there is nothing
   // better to reload into, and doing so would reload forever.
   var shell =
@@ -109,7 +109,7 @@
       });
   }
 
-  // S11: the page's own versions, from the layout's <meta> tags.
+  // The update banner: the page's own versions, from the layout's <meta> tags.
   function stamp(name) {
     var meta = document.querySelector('meta[name="' + name + '"]');
     return meta ? meta.content : "";
@@ -119,7 +119,7 @@
   // A server running another build than the one this page came from: a
   // deploy happened. Block the page, and reload into the new version once
   // everything unsaved is kept. Listeners of tt:before-update may add
-  // promises to detail.waitFor -- the outbox (C7) will, to push first.
+  // promises to detail.waitFor -- the outbox will, to push first.
   var updating = false;
   function compare(health) {
     if (updating || !built.build || !health || !health.build) return;
@@ -181,7 +181,7 @@
     check();
   });
 
-  // For the outboxes (C13, C7): count again after a change, how many the
+  // For the outboxes: count again after a change, how many the
   // device's holds as a sync just found, a save sending itself (its submit is
   // prevented, so the listener above does not see it), and a save that got
   // no answer, which is worth a look at once.

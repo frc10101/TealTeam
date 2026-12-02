@@ -1,4 +1,4 @@
-// The graph view (U21), in a real Chromium at phone size, over the DevTools
+// The graph view, in a real Chromium at phone size, over the DevTools
 // protocol. Not part of ./check.sh: it needs Chromium, sqlite3, and Node 20+.
 //
 //   1. cargo build -p tt-web && mkdir -p /tmp/graph && cp target/debug/tt-web /tmp/graph/

@@ -1,4 +1,4 @@
-// Selects that act the moment they change (U2, U4, U8).
+// Selects that act the moment they change.
 //
 //   <form method="get"><select name="event" data-autosubmit>…</select>
 //   <noscript><button>Go</button></noscript></form>

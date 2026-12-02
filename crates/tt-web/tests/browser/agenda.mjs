@@ -1,4 +1,4 @@
-// A scout's assignments kept on the device (C8), end to end in a real
+// A scout's assignments kept on the device, end to end in a real
 // Chromium over the DevTools protocol. Not part of ./check.sh: it needs
 // Chromium, Node 20+, and the sqlite3 shell.
 //
@@ -96,7 +96,7 @@ await shot("page");
 const wide = await evaluate(`document.documentElement.scrollWidth <= innerWidth`);
 check("no sideways scroll at 390px", wide);
 
-// 2. The lead changes one of these robots while the page is open (S9).
+// 2. The lead changes one of these robots while the page is open.
 await evaluate(`document.dispatchEvent(new CustomEvent('tt:assignment-change', { detail: { entity: 'assignment', op: 'delete', entity_pk: '2026c8_qm9:1' } })), 0`);
 check("someone else's change leaves the copy alone", !(await kept()).changedAt);
 await evaluate(`document.dispatchEvent(new CustomEvent('tt:assignment-change', { detail: { entity: 'assignment', op: 'delete', entity_pk: '2026c8_qm3:1678' } })), 0`);

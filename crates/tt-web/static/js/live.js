@@ -1,4 +1,4 @@
-// Live regions (U8): parts of a page that keep themselves current.
+// Live regions: parts of a page that keep themselves current.
 //
 //   <div id="upstream-status" data-live="/lead-scout?event=2026mabil" data-live-every="30">
 //
@@ -8,8 +8,8 @@
 // markup exists once, in the page's template. Without this script the region is
 // simply what the page rendered.
 //
-// This replaces the retired app's Unpoly `[tt-src]` polling. S8's server push
-// can later trigger the same refresh instead of a timer.
+// This replaces the retired app's Unpoly `[tt-src]` polling. The live stream's server
+// push can later trigger the same refresh instead of a timer.
 (function () {
   "use strict";
 

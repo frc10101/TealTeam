@@ -1,4 +1,4 @@
-//! The lead scout's assignment page (L1-L6): the grid of who watches which
+//! The lead scout's assignment page: the grid of who watches which
 //! robot in each match, and the tools that change it.
 
 use askama::Template;
@@ -10,7 +10,7 @@ use tt_model::records::{MatchRecord, Team};
 use crate::*;
 
 /// The lead scout's assignment grid: every match, every robot, and who is
-/// watching it -- and the tools that change it (L2).
+/// watching it -- and the tools that change it.
 #[derive(Template)]
 #[template(path = "pages/assignments.html")]
 pub struct AssignmentsPage {
@@ -29,13 +29,13 @@ pub struct AssignmentsPage {
     /// Who auto-distribute can hand robots to.
     pub pool: Vec<PoolEntry>,
     pub devices: Vec<DeviceRow>,
-    /// How each assignee is doing (L6).
+    /// How each assignee is doing.
     pub coverage: Vec<TallyRow>,
-    /// Robots to move so the rota stays fair (L13).
+    /// Robots to move so the rota stays fair.
     pub rotation: Vec<RotationRow>,
     /// The grid's own address, which its live regions refresh from.
     pub live_href: String,
-    /// The live stream from now on (S9): `/api/sync/stream?changes=..`.
+    /// The live stream from now on: `/api/sync/stream?changes=..`.
     /// Empty without storage.
     pub stream_href: String,
 }
@@ -73,15 +73,15 @@ pub struct DeviceRow {
     pub last_seen: String,
     /// Who was signed in on it last. Empty when nobody was.
     pub last_user: String,
-    /// Their id, for signing them out everywhere (T1); 0 when nobody.
+    /// Their id, for signing them out everywhere; 0 when nobody.
     pub last_user_id: i64,
-    /// `"clock 3 s behind"`; empty until the tablet has measured (S12).
+    /// `"clock 3 s behind"`; empty until the tablet has measured.
     pub clock: String,
     /// More than a minute out.
     pub clock_off: bool,
 }
 
-/// The six selects for one match (L2).
+/// The six selects for one match.
 #[derive(Debug, Clone)]
 pub struct MatchEditor {
     pub match_key: String,
@@ -204,7 +204,7 @@ pub struct AssignmentGrid {
     pub assignable: usize,
     /// Assignments naming a robot no longer in its match, in words.
     pub stale: Vec<String>,
-    /// Robots in played matches, and how many of them somebody recorded (L6).
+    /// Robots in played matches, and how many of them somebody recorded.
     pub played_robots: usize,
     pub played_recorded: usize,
 }
@@ -245,7 +245,7 @@ pub struct GridCell {
     pub assignee: String,
     /// The assignee is a tablet rather than a person.
     pub by_device: bool,
-    /// Where the slot stands (L6): a CSS class, and words where there is news.
+    /// Where the slot stands: a CSS class, and words where there is news.
     pub state: &'static str,
     /// `"Recorded"`, `"Recorded ×2"`, `"Missed"`, `"Not scouted"`, or empty.
     pub state_label: String,
@@ -258,7 +258,7 @@ impl GridCell {
     }
 }
 
-/// One line of the coverage table: how an assignee is doing (L6).
+/// One line of the coverage table: how an assignee is doing.
 #[derive(Debug, Clone)]
 pub struct TallyRow {
     pub name: String,
@@ -269,7 +269,7 @@ pub struct TallyRow {
     pub to_come: usize,
 }
 
-/// A rotation suggestion (L13), in words, with the one-tap form that takes it.
+/// A rotation suggestion, in words, with the one-tap form that takes it.
 #[derive(Debug, Clone)]
 pub struct RotationRow {
     /// Why: "Sam is on 8 matches in a row, Q1 to Q8."
