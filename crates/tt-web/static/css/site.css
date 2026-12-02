@@ -21,6 +21,7 @@
   --radius-card: 1.125rem;
   --tap: 44px; /* Minimum touch target. Non-negotiable on a phone. */
   --tap-match: 56px; /* Anything tapped while a match is running (RI 2F). */
+  --sidebar: 15rem; /* The nav's width on a wide screen. */
 }
 
 /* Critical Hit's colours, from criticalhitrobotics.org: cyan, yellow and red
@@ -67,6 +68,8 @@
   --shadow-soft: 0 6px 18px rgb(0 0 0 / 0.35);
   /* The team site's red, yellow, cyan, in hard thirds. */
   --stripe: linear-gradient(90deg, var(--brand-red) 0 33.33%, var(--brand-yellow) 33.33% 66.66%, var(--brand-cyan) 66.66%);
+  /* The same stripe running top to bottom, for the sidebar's edge. */
+  --stripe-down: linear-gradient(180deg, var(--brand-red) 0 33.33%, var(--brand-yellow) 33.33% 66.66%, var(--brand-cyan) 66.66%);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
@@ -185,7 +188,8 @@ h3 { font-size: 1.125rem; }
 body.has-tabs { padding-bottom: calc(var(--tap-match) + env(safe-area-inset-bottom)); }
 
 /* Wider: the sections are a row of tabs across the header, under the brand,
-   the event, and the account, so the account never wraps on its own. */
+   the event, and the account, so the account never wraps on its own. From
+   64rem, signed in, the header becomes a sidebar (see below). */
 @media (min-width: 40rem) {
   .nav-links {
     position: static; order: 2; flex: 1 1 100%; flex-wrap: wrap; gap: 0.25rem;
@@ -203,18 +207,48 @@ body.has-tabs { padding-bottom: calc(var(--tap-match) + env(safe-area-inset-bott
 
 /* The event switcher (U2). On a phone it takes a full-width row at the bottom
    of the header, so the brand and links keep theirs; on anything wider it sits
-   between the brand and the links. */
+   between the brand and the links (in the sidebar on a wide screen). */
 .event-switcher { display: flex; gap: 0.5rem; flex: 1 1 100%; order: 1; }
 .event-switcher .form-select { flex: 1; min-width: 0; text-overflow: ellipsis; }
 @media (min-width: 40rem) {
   .event-switcher { flex: 1 1 12rem; max-width: 22rem; order: 0; }
 }
 
-/* The team box: beside the event on anything wider, its own row on a phone. */
+/* The team box: beside the event on anything wider, its own row on a phone
+   (in the sidebar on a wide screen). */
 .team-jump { display: flex; gap: 0.5rem; order: 1; flex: 1 1 100%; }
 .team-jump .form-input { flex: 1; min-width: 0; }
 @media (min-width: 40rem) {
   .team-jump { flex: 0 1 11rem; order: 0; }
+}
+
+/* Wide screens (a Chromebook or laptop): signed in, the header becomes a
+   sidebar down the left. Brand, connection chip and event at the top, the
+   sections as a column, the team box, and the account at the bottom. Same
+   HTML at every width, in the same order, so the keyboard goes top to
+   bottom. Signed out there are no sections, so the header stays across the
+   top. Screen only: paper never gets the gap. The sidebar scrolls by itself
+   when an admin's links outgrow a short screen. */
+@media screen and (min-width: 64rem) {
+  body.has-tabs { padding-left: var(--sidebar); }
+  body.has-tabs .nav {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 5;
+    width: var(--sidebar); overflow-y: auto;
+    border-bottom: 0; border-right: 3px solid; border-image: var(--stripe-down) 1;
+  }
+  body.has-tabs .nav-inner {
+    max-width: none; min-height: 100%; margin: 0; padding: 0.75rem;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.5rem;
+  }
+  body.has-tabs .link-chip { align-self: flex-start; }
+  body.has-tabs .event-switcher,
+  body.has-tabs .team-jump { flex: none; max-width: none; order: 0; }
+  body.has-tabs .nav-links { flex: none; order: 0; flex-direction: column; flex-wrap: nowrap; gap: 0.125rem; }
+  body.has-tabs .nav-links a { justify-content: flex-start; text-align: left; }
+  body.has-tabs .nav-links a[aria-current="page"] {
+    background: var(--stripe-down) left / 4px 100% no-repeat, var(--gray-800);
+  }
+  body.has-tabs .nav-account { margin: auto 0 0; flex-wrap: wrap; }
 }
 
 /* Screen-reader text: present for assistive technology, invisible otherwise. */

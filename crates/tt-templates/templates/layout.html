@@ -71,7 +71,9 @@
         {% endif %}
 
         {# The sections. On a phone they are a tab bar along the bottom of the
-           screen, where a thumb reaches (U16); wider, they sit in the header.
+           screen, where a thumb reaches (U16); wider, a row in the header; on a
+           wide screen, signed in, the whole header is a sidebar on the left
+           (all in site.css, same HTML).
            Signed out there is nowhere to go but here, so there is no bar. #}
         {% if nav.signed_in %}
           <nav class="nav-links" aria-label="Main">

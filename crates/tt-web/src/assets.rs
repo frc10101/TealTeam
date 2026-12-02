@@ -110,6 +110,22 @@ mod tests {
         assert_eq!(content_type("README"), "application/octet-stream");
     }
 
+    #[test]
+    fn wide_screens_get_a_sidebar_and_paper_gets_no_nav() {
+        let css = std::str::from_utf8(find("css/site.css").unwrap().bytes).unwrap();
+        let start = css
+            .find("@media screen and (min-width: 64rem)")
+            .expect("a wide-screen block");
+        let block = &css[start..];
+        assert!(block.contains("body.has-tabs .nav {") && block.contains("position: fixed"));
+        let tabs = css
+            .find(r#".nav-links a[aria-current="page"] { background: var(--stripe) bottom"#)
+            .expect("the tab row rule");
+        assert!(start > tabs, "the sidebar comes after the tab row");
+        let print = &css[css.find("@media print").expect("print block")..];
+        assert!(print.contains(".nav,"));
+    }
+
     /// Width and height from a PNG's header.
     fn png_size(bytes: &[u8]) -> (u32, u32) {
         assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n", "a PNG");
