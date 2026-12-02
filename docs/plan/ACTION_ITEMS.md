@@ -46,7 +46,6 @@ say what was done in the commit message.*
 
 From the end of [SIMPLIFY_PLAN.md](SIMPLIFY_PLAN.md)'s Results:
 
-- `tt_model::link` has an unused "needs review" state.
 - Some code comments cite removed features by their old IDs (S8, S11, D7
   and so on), or point at documents that have moved.
 - `GET /api/sync/pull` (the change feed a removed browser database read) is
