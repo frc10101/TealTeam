@@ -95,7 +95,11 @@ pub async fn snapshot(url: &str, dir: &Path, at: DateTime<Utc>) -> Result<PathBu
     }
 
     let io = |e: std::io::Error| RepoError::Unavailable(format!("{}: {e}", done.display()));
-    std::fs::File::open(&partial)
+    // Write access, because Windows will not flush a file opened only to
+    // read it ("Access is denied"). Linux does not mind either way.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&partial)
         .and_then(|f| f.sync_all())
         .map_err(io)?;
     std::fs::rename(&partial, &done).map_err(io)?;
