@@ -5,6 +5,11 @@ reference: what the two containers do, the day-to-day commands, and how to
 restore a backup. The step-by-step event checklist is
 [../guides/EVENT_SETUP.md](../guides/EVENT_SETUP.md).
 
+To run TealTeam on your own Windows, Mac or Linux computer, with fake data or
+to run the checks, see
+[../guides/RUN_WITH_DOCKER.md](../guides/RUN_WITH_DOCKER.md). That uses
+`docker-compose.dev.yml` and never this page's containers or volume.
+
 **Docker** runs a program in a sealed box called a **container**, built from a
 recipe (the `Dockerfile`). `docker compose` starts the containers listed in
 `docker-compose.yml` together.
@@ -45,9 +50,13 @@ One laptop runs two containers:
 - A network switch and Ethernet cables.
 - Internet **once**, to build the images. The event itself needs none.
 
-Docker Desktop on a Mac or Windows PC can run the server, but cannot give it a
-real Ethernet port, so the `lan` container waits and does nothing there. The
-event setup assumes Linux.
+**Linux only.** Docker Desktop on Windows or Mac runs containers in a virtual
+machine that cannot reach the laptop's real Ethernet port, so the `lan`
+container waits and does nothing, and the Chromebooks get no addresses. Making
+Windows the event server would take manual setup that has never been tested
+([../guides/RUN_WITH_DOCKER.md](../guides/RUN_WITH_DOCKER.md#part-4-the-event-server-linux-only)
+says what and why). Windows and Mac are for the practice server and the
+checks.
 
 ## Start it
 

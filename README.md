@@ -19,6 +19,7 @@ without JavaScript; a few small scripts add to them.
 | [docs/guides/NEW_SEASON.md](docs/guides/NEW_SEASON.md) | January: the new game's scouting form |
 | [docs/guides/NEW_FORM_FIELD.md](docs/guides/NEW_FORM_FIELD.md) | Add or change one form field mid-season |
 | [docs/guides/EVENT_SETUP.md](docs/guides/EVENT_SETUP.md) | The laptop server, from zero to event day |
+| [docs/guides/RUN_WITH_DOCKER.md](docs/guides/RUN_WITH_DOCKER.md) | The practice server and the checks in Docker, on Windows or Linux |
 | [docs/plan/ACTION_ITEMS.md](docs/plan/ACTION_ITEMS.md) | What is still to do |
 | [docs/README.md](docs/README.md) | Every other document |
 
@@ -33,6 +34,11 @@ cargo run -- check-season # the season's scouting form, in plain words
 ./check.sh                # every check: formatting, lint, tests, build
 ./check.sh --browser      # the same, plus the browser tests (needs chromium, node 20+, sqlite3)
 ```
+
+No Rust? With Docker on Windows, Mac or Linux:
+`docker compose -f docker-compose.dev.yml up --build` for the practice server,
+`docker compose -f docker-compose.dev.yml run --rm check --browser` for every
+check. Steps: [docs/guides/RUN_WITH_DOCKER.md](docs/guides/RUN_WITH_DOCKER.md).
 
 ## Running an event
 
